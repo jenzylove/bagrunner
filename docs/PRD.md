@@ -3,7 +3,6 @@
 **Hackathon:** Long Tail, CoinGecko API x Superteam (Solana)
 **Track:** Consumer Apps (one project, one track)
 **Deadline:** 15 Dec 2026, 23:59 UTC (Superteam Earn). Results 22 Dec.
-**Team:** Dollar (data, agent, backend, Solana) and a teammate (game, art, sound, frontend)
 
 ---
 
@@ -118,7 +117,7 @@ The engine is **Three.js via React Three Fiber**, with hero assets modelled in *
 | The Dump | Footstep rumble, red glow on the road behind you, a roar at its big moments |
 | Controls | Swipe on phone, arrow keys and A/D on laptop |
 
-Hero assets (Blender, teammate): the runner, the Dump, the SELL bridge (solid and crumbling states), gate arches. Filler props from CC0 kits (Kenney, Quaternius).
+Hero assets (Blender): the runner, the Dump, the SELL bridge (solid and crumbling states), gate arches. Filler props from CC0 kits (Kenney, Quaternius).
 
 ## 7. Data engine
 
@@ -136,7 +135,7 @@ Hero assets (Blender, teammate): the runner, the Dump, the SELL bridge (solid an
 
 **Own wallet packs** are built on demand from the same pipeline, cached, and rate limited.
 
-**CoinGecko endpoints (Analyst key; verify each on day 1):**
+**CoinGecko endpoints (Analyst key; each verified in the first spike):**
 
 | Use | Endpoint |
 |---|---|
@@ -227,16 +226,16 @@ Backend (Node / TypeScript)
 - [ ] Video under 3 minutes, public, own voice
 - [ ] Submitted on Superteam Earn, Consumer track only
 - [ ] X post tagging @coingecko_api and @superteam
-- [ ] Analyst API key claimed (form closes 12 Dec 23:59 UTC)
+- [x] Analyst API key claimed
 
 ## 14. Risks
 
 | Risk | Known / spike | Plan |
 |---|---|---|
-| Wallet trades and PnL coverage on Solana | **Needs a spike** (day 1, Analyst key) | Fall back to building trades from token trade feeds |
+| Wallet trades and PnL coverage on Solana | **Needs a spike** (first phase) | Fall back to building trades from token trade feeds |
 | Trades by time range depth for old windows | **Needs a spike** | Daily Wallet uses recent days; own wallet uses the last 24 h |
 | Not every wallet day is dramatic | Known | Agent scores drama; keep a vetted pool |
 | Identity labels contestable | Known | Receipts on every card, signals not accusations, short addresses |
 | Rate limits | Known | Precompute packs, cache, own wallet queue |
-| Game feel not premium | Known | Hero assets from day 1, scheduled juice and sound passes |
+| Game feel not premium | Known | Hero assets early, juice and sound passes are part of done |
 | Looks like a reskinned runner | Known | First 10 s of demo show the real wallet brief and a data power up |
