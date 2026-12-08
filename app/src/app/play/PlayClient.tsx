@@ -1,17 +1,24 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-const RunnerScene = dynamic(() => import("@/game/RunnerScene"), { ssr: false });
+const Game = dynamic(() => import("@/game/Game"), { ssr: false });
 
-export default function PlayClient() {
-  const [lane, setLane] = useState("HOLD");
-  return (
-    <main className="fixed inset-0 bg-[#05040c] touch-none select-none">
-      <RunnerScene onLane={setLane} />
-      <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 text-white/80 text-sm tracking-[0.3em]">{lane}</div>
-      <div className="pointer-events-none absolute bottom-3 right-4 text-[11px] text-white/40">Data by CoinGecko API</div>
-    </main>
-  );
+export default function PlayClient({ pack, next }: { pack?: string; next?: boolean }) {
+  const [id, setId] = useState<string | undefined>(next ? undefined : pack);
+  const [ready, setReady] = useState(!next);
+  useEffect(() => {
+    if (!next) return;
+    fetch("/api/daily")
+      .then((r) => r.json())
+      .then((idx: { daily: string; pool: string[] }) => {
+        const others = idx.pool.filter((p) => p !== pack);
+        setId(others[Math.floor(Math.random() * others.length)] ?? idx.daily);
+        setReady(true);
+      })
+      .catch(() => setReady(true));
+  }, [next, pack]);
+  if (!ready) return <main className="fixed inset-0 bg-ink" />;
+  return <Game packId={id} />;
 }
