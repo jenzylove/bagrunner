@@ -61,7 +61,6 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<Account>(null);
   const [error, setError] = useState<string | null>(null);
   const privy = useRef<PrivyHooks | null>(null);
-  const [, bump] = useState(0);
 
   useEffect(() => {
     try {
@@ -80,9 +79,10 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   }, [account]);
 
   const onPrivy = useCallback((h: PrivyHooks) => {
+    // keep the latest functions without re-rendering; only an address change updates state
     privy.current = h;
-    if (h.address) setAccount((a) => (a?.kind === "phantom" ? a : { address: h.address!, kind: "privy" }));
-    bump((n) => n + 1);
+    if (!h.address) return;
+    setAccount((a) => (a?.kind === "phantom" || (a?.kind === "privy" && a.address === h.address) ? a : { address: h.address!, kind: "privy" }));
   }, []);
 
   const connectPhantom = useCallback(async () => {
