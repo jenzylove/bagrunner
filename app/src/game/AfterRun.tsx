@@ -85,7 +85,7 @@ export function AfterRun({ pack, result, own }: { pack: RunPack; result: RunResu
     <div className="flex flex-col gap-3">
       {own && verdict && (
         <div className="glass rise rounded-3xl p-5 ring-2 ring-gold">
-          <div className="text-[10px] tracking-[0.35em] text-gold">YOUR DOLLAR VERDICT · YOUR REAL TRADES</div>
+          <div className="cond text-[11px] text-gold">YOUR DOLLAR VERDICT · YOUR REAL TRADES</div>
           <p className="font-display mt-2 text-lg leading-snug sm:text-xl">{verdict.headline}</p>
           <p className="mt-2 text-sm text-gold">{verdict.habit}</p>
           <div className="mt-3 grid gap-1">
@@ -102,7 +102,7 @@ export function AfterRun({ pack, result, own }: { pack: RunPack; result: RunResu
       )}
 
       <div className="glass rise rounded-3xl p-4 sm:p-5">
-        <div className="flex items-baseline justify-between text-[10px] tracking-[0.3em] text-paper/50">
+        <div className="flex items-baseline justify-between cond text-[11px] text-paper/65">
           <span>LEADERBOARD · THIS WALLET DAY</span>
           {board && <span>{board.plays} runs{beatPct !== null ? ` · ${beatPct}% beat them` : ""}</span>}
         </div>
@@ -137,8 +137,8 @@ export function AfterRun({ pack, result, own }: { pack: RunPack; result: RunResu
         </div>
       ) : (
         <div className="glass rise rounded-3xl p-5">
-          <div className="text-[10px] tracking-[0.3em] text-paper/50">
-            SIGNED IN · {account.address.slice(0, 4)}…{account.address.slice(-4)}
+          <div className="cond text-[11px] text-paper/65">
+            SIGNED IN · <span className="normal-case">{account.address.slice(0, 4)}…{account.address.slice(-4)}</span>
           </div>
           {score?.memoTx ? (
             <a href={`https://solscan.io/tx/${score.memoTx}`} target="_blank" rel="noreferrer" className="mt-2 block text-sm text-buy underline">

@@ -42,7 +42,7 @@ export function Brief({ pack, picked, setPicked, onRun, own = false }: { pack: R
           ) : (
             <div className="font-display grid h-10 w-10 place-items-center rounded-full bg-gold/20 text-gold">{sym.slice(0, 1)}</div>
           )}
-          <div className="font-display float text-[34px] leading-none sm:text-[40px]">{pack.wallet.short}</div>
+          <div className="wide float text-[32px] leading-none sm:text-[38px]">{pack.wallet.short}</div>
         </div>
         <div className="mt-2 text-sm text-paper/70">
           Traded <span className="text-gold">{sym}</span> on {pack.pool.dex} · from {clock(pack.window.start)}

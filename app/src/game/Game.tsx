@@ -146,7 +146,7 @@ export default function Game({ packId, own = false, onResult }: { packId?: strin
       {pack && result && <Finish pack={pack} result={result} onAgain={start} cta={<AfterRun key={runId} pack={pack} result={result} own={own} />} />}
 
       <button
-        className="pointer-events-auto absolute bottom-2 left-3 z-30 text-[11px] text-paper/45 hover:text-paper"
+        className="pointer-events-auto absolute bottom-2 left-3 z-30 rounded-full bg-ink/80 px-2.5 py-1 text-[11px] text-paper/60 hover:text-paper"
         onClick={() => {
           setMuted((m) => !m);
           sound?.setMuted(!muted);
@@ -155,7 +155,7 @@ export default function Game({ packId, own = false, onResult }: { packId?: strin
       >
         {muted ? "🔇 sound off" : "🔊 sound on"}
       </button>
-      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="absolute right-3 bottom-2 z-30 text-[11px] text-paper/45 hover:text-paper">
+      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="absolute right-3 bottom-2 z-30 rounded-full bg-ink/80 px-2.5 py-1 text-[11px] text-paper/60 hover:text-paper">
         Data by CoinGecko API
       </a>
     </main>
@@ -303,7 +303,7 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
 
       <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
         <div className="float">
-          <div className="cond text-[10px] text-paper/60">Your bag</div>
+          <div className="cond text-[11px] text-paper/80">Your bag</div>
           <div className="wide text-[26px] leading-none sm:text-4xl">{usd(s.usd)}</div>
           <div className={`mt-1 text-sm font-semibold ${change >= 0 ? "text-buy" : "text-sell"}`}>{pct(change)} today</div>
         </div>
@@ -317,7 +317,7 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
         </div>
 
         <div className={`float text-right ${dumpClose ? "text-dump" : ""}`}>
-          <div className="cond text-[10px] text-dump">The Dump</div>
+          <div className="cond text-[11px] text-dump">The Dump</div>
           <div className={`font-display text-[26px] leading-none sm:text-4xl ${dumpClose ? "animate-pulse" : ""}`}>{Math.max(0, s.gap).toFixed(0)}m</div>
           <div className="cond mt-1 text-[10px] text-paper/60 sm:hidden">{clock(s.realNow)}</div>
         </div>
@@ -351,7 +351,7 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
             const h = hintGate.hints[k];
             return (
               <div key={k} className="glass rise rounded-2xl border-l-2 border-cyan px-3 py-2">
-                <div className="cond flex items-center gap-1.5 text-[10px] text-cyan">
+                <div className="cond flex items-center gap-1.5 text-[11px] text-cyan">
                   <span className="text-sm">{POWERUPS[k].icon}</span>
                   {POWERUPS[k].name}
                 </div>
@@ -385,7 +385,7 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
               >
                 {POWERUPS[k].icon}
                 <span className="font-display absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[10px] text-ink">{n}</span>
-                <span className="cond absolute -bottom-4 hidden text-[9px] text-paper/50 sm:block">key {idx + 1}</span>
+                <span className="cond absolute -bottom-5 hidden text-[10px] text-paper/70 sm:block">key {idx + 1}</span>
               </button>
             );
           })}

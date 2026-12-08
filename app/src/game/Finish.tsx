@@ -37,7 +37,7 @@ export function Finish({ pack, result, onAgain, cta }: { pack: RunPack; result: 
     <div className="absolute inset-0 z-20 overflow-y-auto bg-ink/80 p-3 backdrop-blur-sm sm:p-6">
       <div className="mx-auto flex max-w-2xl flex-col gap-3 pb-16">
         <div className="rise pt-2 text-center">
-          <div className={`text-[10px] tracking-[0.35em] ${result.caught ? "text-dump" : "text-gold"}`}>
+          <div className={`cond text-[11px] ${result.caught ? "text-dump" : "text-gold"}`}>
             {result.caught ? `CAUGHT AT ${clock(realT(pack, result.caughtAt ?? 0))}` : "24 HOURS SURVIVED"}
           </div>
           <h1 className="font-display mt-2 text-3xl leading-tight sm:text-5xl">
@@ -88,13 +88,13 @@ export function Finish({ pack, result, onAgain, cta }: { pack: RunPack; result: 
           <div className={`flip-inner relative h-full w-full ${flipped ? "flipped" : ""}`}>
             <div className="flip-face glass absolute inset-0 grid place-items-center rounded-3xl ring-1 ring-gold/40">
               <div className="text-center">
-                <div className="text-[10px] tracking-[0.35em] text-paper/50">WALLET {pack.wallet.short}</div>
+                <div className="cond text-[11px] text-paper/65">Wallet <span className="normal-case">{pack.wallet.short}</span></div>
                 <div className="font-display mt-2 text-2xl sm:text-3xl">Who were they?</div>
                 <div className="mt-2 text-xs text-gold">Tap to reveal</div>
               </div>
             </div>
             <div className="flip-face flip-back glass absolute inset-0 rounded-3xl p-5 ring-2 ring-gold">
-              <div className="text-[10px] tracking-[0.35em] text-paper/50">WALLET {pack.wallet.short} · SIGNAL, NOT AN ACCUSATION</div>
+              <div className="cond text-[11px] text-paper/65">Wallet <span className="normal-case">{pack.wallet.short}</span> · SIGNAL, NOT AN ACCUSATION</div>
               <div className="font-display mt-1 text-3xl text-gold sm:text-4xl">{pack.identity.title}</div>
               <div className="mt-1 text-sm text-paper/80">{pack.identity.rule}</div>
               <div className="mt-3 grid gap-1">

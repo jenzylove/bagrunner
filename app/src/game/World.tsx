@@ -212,7 +212,7 @@ function Sky({ rt }: { rt: RtRef }) {
     col.copy(C.bg).lerp(C.warn, Math.max(r.fx.signal * 0.85, caught, r.frame ? clamp01(1 - r.frame.gap / 14) * 0.6 : 0));
     (scene.background as THREE.Color).copy(col);
     (scene.fog as THREE.Fog).color.copy(col);
-    if (moon.current) moon.current.position.set(18, r.hNow + 46, -260);
+    if (moon.current) moon.current.position.set(-70, r.hNow + 62, -260);
   });
   return (
     <mesh ref={moon}>
@@ -529,11 +529,19 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
     const H = r.pack.gates[i].hints;
     const t = state.clock.elapsedTime;
     const laneOf = (l: Lane | null) => (l === null ? null : laneX(l));
-    // Whale Watch: a giant shadow sweeps over the lane whales lean to
+    // gate local space: the gate is at z = 0 and the runner at z = rel, so the approach is 0..rel
+    const gd = r.gateDists[i];
+    const rel = gd - r.dist;
+    const yAt = (z: number) => heightAt(r, gd - z) - heightAt(r, gd);
+    const span = Math.max(6, rel - 6);
+    // Whale Watch: a giant shadow sweeps down the lane whales lean to, right in front of the runner
     if (whale.current) {
       const x = used.includes("whale") ? laneOf(H.whale.lean) : null;
       whale.current.visible = x !== null;
-      if (x !== null) whale.current.position.set(x + Math.sin(t * 0.9) * 0.6, 0.16, 10 + ((t * 9) % 26));
+      if (x !== null) {
+        const z = Math.max(2, rel - 8 - ((t * 16) % span));
+        whale.current.position.set(x + Math.sin(t * 0.9) * 0.6, yAt(z) + 0.16, z);
+      }
     }
     // Crowd Check: runners in the crowd's lane; cardboard cutouts when it is bots
     if (crowd.current) {
@@ -545,7 +553,8 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
           const mesh = m as THREE.Mesh;
           mesh.material = bots ? cardMat : humanMat;
           mesh.scale.set(bots ? 1.6 : 1, 1, bots ? 0.12 : 1);
-          mesh.position.set(x + ((k % 3) - 1) * 0.55, 0.6 + (bots ? 0 : Math.abs(Math.sin(t * 10 + k)) * 0.15), 3 + k * 1.6);
+          const z = Math.max(2, rel - 14) - Math.floor(k / 3) * 1.8;
+          mesh.position.set(x + ((k % 3) - 1) * 0.55, yAt(z) + 0.6 + (bots ? 0 : Math.abs(Math.sin(t * 10 + k)) * 0.15), z);
           mesh.rotation.z = bots ? Math.sin(t * 4 + k) * 0.15 : 0;
         });
       }
@@ -556,6 +565,12 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
       prints.current.visible = x !== null;
       if (x !== null) {
         prints.current.position.x = x;
+        const step = Math.max(1.2, (rel - 5) / 14);
+        prints.current.children.forEach((c, k) => {
+          const z = 2 + k * step;
+          c.position.set(k % 2 ? 0.28 : -0.28, yAt(z) + 0.14, z);
+          c.visible = z < rel - 1;
+        });
         footMat.opacity = 0.6 + Math.sin(t * 6) * 0.3;
       }
     }
@@ -564,7 +579,16 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
     <>
       <mesh ref={whale} rotation-x={-Math.PI / 2} scale={[1.6, 4.5, 1]} visible={false}>
         <circleGeometry args={[1.4, 32]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.72} depthWrite={false} />
+        <meshBasicMaterial color="#000" transparent opacity={0.8} depthWrite={false} />
+        {/* a deep blue glowing rim so the shadow reads on the dark road */}
+        <mesh position={[0, 0, 0.01]}>
+          <ringGeometry args={[1.3, 1.55, 48]} />
+          <meshBasicMaterial color={glow("#3b6bff", 2.4)} toneMapped={false} transparent opacity={0.9} depthWrite={false} />
+        </mesh>
+        <mesh position={[0, -0.9, 0.012]} scale={[0.5, 0.35, 1]}>
+          <circleGeometry args={[1.4, 3]} />
+          <meshBasicMaterial color={glow("#3b6bff", 1.6)} toneMapped={false} transparent opacity={0.5} depthWrite={false} />
+        </mesh>
       </mesh>
       <group ref={crowd} visible={false}>
         {Array.from({ length: 9 }, (_, k) => (
