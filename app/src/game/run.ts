@@ -1,5 +1,5 @@
 // The run engine: game clock, gates, the Dump's distance and the result. Pure and deterministic,
-// so the server can recompute any submitted score from the lane choices and the pack.
+// so the server can recompute any submitted score from the lane timeline and the pack.
 import { applyLane, bagUsd, priceBefore, round2 } from "@/pack/build";
 import type { Bag, Lane, RunPack } from "@/pack/types";
 
@@ -19,69 +19,176 @@ export const realT = (p: W, tau: number) => p.window.start + ((p.window.end - p.
 export const tauOf = (p: W, t: number) => ((t - p.window.start) / (p.window.end - p.window.start)) * RUN_SECONDS;
 
 export const DUMP = {
-  start: 30, // metres behind at the start
+  start: 32, // metres behind at the start
   max: 40,
   right: 6, // a right call pushes it back
-  wrongBig: -7, // the wrong lane on a real move
+  wrongBig: -6, // the wrong lane on a real move
   wrongFlat: -3, // the wrong lane on a flat stretch
+  hit: -3, // running into a red candle
   drift: 0.05, // it closes in a little every second
   drawdown: 30, // and much faster while the bag bleeds: metres per 100% drawdown from the peak
 };
 
-type P = Pick<RunPack, "bag" | "gates" | "prices" | "pool" | "rules" | "window">;
+type P = Pick<RunPack, "id" | "bag" | "gates" | "prices" | "pool" | "rules" | "window">;
 
-/** Bag after the gates passed before game time tau. */
-export function bagAt(p: P, lanes: Lane[], tau: number): Bag {
-  let bag: Bag = { tokens: p.bag.tokens, cash: p.bag.cash };
-  for (let i = 0; i < p.gates.length; i++) {
-    if (tauOf(p, p.gates[i].t) > tau) break;
-    bag = applyLane(bag, (lanes[i] ?? 0) as Lane, p.gates[i].price, p.pool.reserveUsd, p.rules);
+/** Lane switches as [game second, lane], in time order. The run starts in HOLD. */
+export type Timeline = [number, Lane][];
+
+export function laneAt(tl: Timeline, tau: number): Lane {
+  let lane: Lane = 0;
+  for (const [t, l] of tl) {
+    if (t > tau) break;
+    lane = l;
   }
-  return bag;
+  return lane;
+}
+
+/** A timeline that sits in each gate's chosen lane from half a second before it. For tests and tools. */
+export function timelineFromLanes(p: Pick<RunPack, "gates" | "window">, lanes: Lane[]): Timeline {
+  return p.gates.map((g, i) => [Math.max(0, round2(tauOf(p, g.t) - 0.5)), (lanes[i] ?? 0) as Lane] as [number, Lane]);
+}
+
+// ---------- the course between gates, built from the real price path ----------
+
+export type Item = { id: number; tau: number; lane: Lane; kind: "candle" | "coin" };
+
+function hash(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+export const COURSE = { step: 0.9, beforeGate: 3.2, afterGate: 0.8, lookbackMin: 15, coinsPerCharge: 10 };
+
+/**
+ * Red candle walls where the price really fell, coin rows where it really rose.
+ * Deterministic from the pack, so the server rebuilds the same course.
+ * Only past and present prices are used (the move over the 15 minutes up to that moment).
+ */
+export function course(p: Pick<RunPack, "id" | "gates" | "prices" | "window">): Item[] {
+  let seed = hash(p.id) || 1;
+  const rnd = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) ^ Math.imul(seed ^ (seed >>> 13), 3266489909)) >>> 0) / 4294967296;
+  const gateTaus = p.gates.map((g) => tauOf(p, g.t));
+  const slots: { tau: number; move: number }[] = [];
+  for (let tau = 3; tau < RUN_SECONDS - 1.5; tau = round2(tau + COURSE.step)) {
+    if (gateTaus.some((g) => tau > g - COURSE.beforeGate && tau < g + COURSE.afterGate)) continue;
+    const t = realT(p, tau);
+    const a = priceBefore(p.prices, t - COURSE.lookbackMin * 60);
+    const b = priceBefore(p.prices, t);
+    slots.push({ tau, move: a > 0 ? b / a - 1 : 0 });
+  }
+  const sorted = slots.map((x) => x.move).sort((x, y) => x - y);
+  const q = (f: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * f))] ?? 0;
+  const lo = Math.min(q(0.3), -0.008);
+  const veryLo = Math.min(q(0.1), -0.03);
+  const hi = Math.max(q(0.7), 0.008);
+  const items: Item[] = [];
+  let id = 0;
+  const lanes: Lane[] = [-1, 0, 1];
+  for (const s of slots) {
+    if (s.move <= lo) {
+      const n = s.move <= veryLo ? 2 : 1;
+      const order = [...lanes].sort(() => rnd() - 0.5);
+      for (let k = 0; k < n; k++) items.push({ id: id++, tau: s.tau, lane: order[k], kind: "candle" });
+    } else if (s.move >= hi) {
+      const lane = lanes[Math.floor(rnd() * 3)];
+      for (let k = 0; k < 4; k++) items.push({ id: id++, tau: round2(s.tau + k * 0.12), lane, kind: "coin" });
+    } else if (rnd() < 0.3) {
+      items.push({ id: id++, tau: s.tau, lane: lanes[Math.floor(rnd() * 3)], kind: "coin" });
+    }
+  }
+  // keep every item (coin rows included) out of the clear zone around each gate
+  const clear = (tau: number) => gateTaus.every((g) => !(tau > g - COURSE.beforeGate && tau < g + COURSE.afterGate));
+  return items.filter((i) => clear(i.tau)).sort((a, b) => a.tau - b.tau || a.id - b.id);
+}
+
+/** A simple player for tuning and tests: given gate lanes, dodges each red candle wall with probability `dodge`. */
+export function botTimeline(p: Pick<RunPack, "id" | "gates" | "prices" | "window">, gateLanes: Lane[], dodge = 0.85, rnd: () => number = Math.random): Timeline {
+  const items = course(p).filter((i) => i.kind === "candle");
+  const points: { tau: number; gate?: Lane; blocked?: Set<Lane> }[] = timelineFromLanes(p, gateLanes).map(([t, l]) => ({ tau: t, gate: l }));
+  const walls = new Map<number, Set<Lane>>();
+  for (const it of items) walls.set(it.tau, (walls.get(it.tau) ?? new Set<Lane>()).add(it.lane));
+  for (const [tau, blocked] of walls) points.push({ tau, blocked });
+  points.sort((a, b) => a.tau - b.tau);
+  const tl: Timeline = [];
+  let lane: Lane = 0;
+  for (const pt of points) {
+    if (pt.gate !== undefined) {
+      lane = pt.gate;
+      tl.push([pt.tau, lane]);
+    } else if (pt.blocked!.has(lane) && rnd() < dodge) {
+      const free = ([0, -1, 1] as Lane[]).filter((l) => !pt.blocked!.has(l)).sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane))[0];
+      lane = free;
+      tl.push([round2(pt.tau - 0.3), lane]);
+    }
+  }
+  return tl.sort((a, b) => a[0] - b[0]);
 }
 
 export const gateDelta = (lane: Lane, best: Lane) => (lane === best ? DUMP.right : best === 0 ? DUMP.wrongFlat : DUMP.wrongBig);
 
-export type Frame = { tau: number; usd: number; peak: number; gap: number; passed: number };
+export type Frame = { tau: number; usd: number; peak: number; gap: number; passed: number; hits: number; coins: number };
+export type ItemEvent = { item: Item; taken: boolean };
 
 /**
  * Walk the run on the fixed grid. Returns every grid frame up to the end or the catch.
- * Gap = start + gate effects - drift - drawdown penalty, capped at max.
+ * Gap = start + gate effects + candle hits - drift - drawdown penalty, capped at max.
  */
-export function walk(p: P, lanes: Lane[], untilTau = RUN_SECONDS): { frames: Frame[]; caughtAt: number | null } {
+export function walk(p: P, tl: Timeline, untilTau = RUN_SECONDS): { frames: Frame[]; caughtAt: number | null; lanes: Lane[] } {
   const s = stepper(p);
-  const frames = s.advance(untilTau, lanes);
-  return { frames, caughtAt: s.caughtAt() };
+  const frames = s.advance(untilTau, tl);
+  return { frames, caughtAt: s.caughtAt(), lanes: s.lanes() };
 }
 
 /**
  * Incremental version of `walk`, used by the live game loop so the browser and the server
- * evaluate exactly the same grid. Lanes for a gate must be recorded before advancing past it.
+ * evaluate exactly the same grid. Timeline events must never be added in the past.
  */
 export function stepper(p: P) {
   const gateTaus = p.gates.map((g) => tauOf(p, g.t));
+  const items = course(p);
   let k = 0;
+  let next = 0; // next course item
   let peak = 0;
   let bonus = 0;
   let passed = 0;
+  let hits = 0;
+  let coins = 0;
   let caught: number | null = null;
+  const gateLanes: Lane[] = [];
+  const events: ItemEvent[] = [];
   let bag: Bag = { tokens: p.bag.tokens, cash: p.bag.cash };
-  let last: Frame = { tau: 0, usd: 0, peak: 0, gap: DUMP.start, passed: 0 };
+  let last: Frame = { tau: 0, usd: 0, peak: 0, gap: DUMP.start, passed: 0, hits: 0, coins: 0 };
   const maxK = Math.round(RUN_SECONDS / GRID);
   return {
     gateTaus,
+    items,
     caughtAt: () => caught,
     last: () => last,
     bag: () => bag,
+    lanes: () => gateLanes.slice(),
+    /** Course items resolved since the last call (taken = hit for candles, collected for coins). */
+    drain: () => events.splice(0, events.length),
     done: () => caught !== null || k > maxK,
-    advance(untilTau: number, lanes: Lane[]): Frame[] {
+    advance(untilTau: number, tl: Timeline): Frame[] {
       const out: Frame[] = [];
       const until = Math.min(Math.round(Math.min(untilTau, RUN_SECONDS) / GRID + 1e-9), maxK);
       for (; caught === null && k <= until; k++) {
         const tau = round2(k * GRID);
+        while (next < items.length && items[next].tau <= tau) {
+          const it = items[next++];
+          const taken = laneAt(tl, it.tau) === it.lane;
+          if (taken && it.kind === "candle") {
+            hits++;
+            bonus += DUMP.hit;
+          }
+          if (taken && it.kind === "coin") coins++;
+          events.push({ item: it, taken });
+        }
         while (passed < p.gates.length && gateTaus[passed] <= tau) {
           const g = p.gates[passed];
-          const lane = (lanes[passed] ?? 0) as Lane;
+          const lane = laneAt(tl, gateTaus[passed]);
+          gateLanes.push(lane);
           bag = applyLane(bag, lane, g.price, p.pool.reserveUsd, p.rules);
           bonus += gateDelta(lane, g.best);
           passed++;
@@ -90,7 +197,7 @@ export function stepper(p: P) {
         peak = Math.max(peak, usd);
         const draw = peak > 0 ? Math.max(0, 1 - usd / peak) : 0;
         const gap = Math.min(DUMP.max, DUMP.start + bonus - DUMP.drift * tau - DUMP.drawdown * draw);
-        last = { tau, usd, peak, gap, passed };
+        last = { tau, usd, peak, gap, passed, hits, coins };
         out.push(last);
         if (gap <= 0) caught = tau;
       }
@@ -116,22 +223,24 @@ export type Outcome = {
   startUsd: number;
   correct: boolean[];
   lanes: Lane[];
+  hits: number;
+  coins: number;
 };
 
 /** The run's result. Caught runs keep the bag value at the moment of the catch. */
-export function outcome(p: P & Pick<RunPack, "ghost">, lanes: Lane[]): Outcome {
-  const { frames, caughtAt } = walk(p, lanes);
+export function outcome(p: P & Pick<RunPack, "ghost">, tl: Timeline): Outcome {
+  const { frames, caughtAt, lanes } = walk(p, tl);
   const last = frames[frames.length - 1];
-  const played = caughtAt === null ? p.gates.length : last.passed;
-  const used = lanes.slice(0, played) as Lane[];
   return {
     caught: caughtAt !== null,
     caughtAt,
     finalUsd: round2(last.usd),
     ghostUsd: p.ghost.final.usd,
     startUsd: p.bag.startUsd,
-    correct: p.gates.slice(0, played).map((g, i) => used[i] === g.best),
-    lanes: used,
+    correct: lanes.map((l, i) => l === p.gates[i].best),
+    lanes,
+    hits: last.hits,
+    coins: last.coins,
   };
 }
 

@@ -32,7 +32,7 @@ export function AfterRun({ pack, result, own }: { pack: RunPack; result: RunResu
     sent.current = true;
     post<{ entry: { id: string; player: string | null }; rank: number | null }>("/api/score", {
       packId: result.packId,
-      lanes: result.lanes,
+      timeline: result.timeline,
       claimedUsd: result.finalUsd,
       player: account?.address ?? null,
     })

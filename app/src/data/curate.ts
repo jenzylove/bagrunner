@@ -1,5 +1,5 @@
 // The curation agent: finds dramatic wallet days, builds packs, publishes the Daily Wallet. No hand touch.
-import { outcome } from "@/game/run";
+import { botTimeline, outcome } from "@/game/run";
 import type { Lane, RunPack } from "@/pack/types";
 import { callCount } from "./coingecko";
 import { buildPack, findCandidates } from "./runpack";
@@ -11,7 +11,7 @@ export function brutality(p: RunPack, tries = 200): number {
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let caught = 0;
-  for (let k = 0; k < tries; k++) if (outcome(p, p.gates.map(() => (Math.floor(rnd() * 3) - 1) as Lane)).caught) caught++;
+  for (let k = 0; k < tries; k++) if (outcome(p, botTimeline(p, p.gates.map(() => (Math.floor(rnd() * 3) - 1) as Lane), 0.8, rnd)).caught) caught++;
   return caught / tries;
 }
 

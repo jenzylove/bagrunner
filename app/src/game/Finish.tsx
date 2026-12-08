@@ -45,22 +45,22 @@ export function Finish({ pack, result, onAgain, cta }: { pack: RunPack; result: 
           </h1>
         </div>
 
-        <div className="glass rise grid grid-cols-2 gap-px overflow-hidden rounded-3xl">
+        <div className="rise grid grid-cols-2 border-y border-white/10">
           <div className="p-4 sm:p-6">
-            <div className="text-[10px] tracking-[0.3em] text-paper/50">YOUR BAG</div>
-            <div className={`font-display mt-1 text-2xl sm:text-4xl ${result.finalUsd >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(result.finalUsd)}</div>
+            <div className="cond text-[11px] text-paper/55">Your bag</div>
+            <div className={`wide mt-1 text-3xl sm:text-5xl ${result.finalUsd >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(result.finalUsd)}</div>
             <div className="text-xs text-paper/50">{pct((result.finalUsd / pack.bag.startUsd - 1) * 100)} · {right}/{result.lanes.length} right calls</div>
           </div>
           <div className="p-4 text-right sm:p-6">
-            <div className="text-[10px] tracking-[0.3em] text-paper/50">THEIRS (REAL)</div>
-            <div className={`font-display mt-1 text-2xl sm:text-4xl ${theirs >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(theirs)}</div>
+            <div className="cond text-[11px] text-paper/55">Theirs, for real</div>
+            <div className={`wide mt-1 text-3xl sm:text-5xl ${theirs >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(theirs)}</div>
             <div className="text-xs text-paper/50">{pct((theirs / pack.bag.startUsd - 1) * 100)} · from {usd(pack.bag.startUsd)}</div>
           </div>
         </div>
 
         {/* lane by lane replay */}
-        <div className="glass rise rounded-3xl p-4 sm:p-5">
-          <div className="mb-2 grid grid-cols-[64px_1fr_1fr_1fr] gap-2 text-[10px] tracking-[0.2em] text-paper/45">
+        <div className="rise py-1">
+          <div className="cond mb-2 grid grid-cols-[64px_1fr_1fr_1fr] gap-2 text-[10px] text-paper/50">
             <span>TIME</span>
             <span>YOU</span>
             <span>THEM</span>
@@ -69,7 +69,7 @@ export function Finish({ pack, result, onAgain, cta }: { pack: RunPack; result: 
           {pack.gates.map((g, i) => {
             const mine = result.lanes[i] as Lane | undefined;
             return (
-              <div key={i} className="grid grid-cols-[64px_1fr_1fr_1fr] items-center gap-2 border-t border-white/5 py-1.5 text-xs">
+              <div key={i} className="grid grid-cols-[64px_1fr_1fr_1fr] items-center gap-2 border-t border-white/5 py-2 text-[13px]">
                 <span className="text-paper/60">{clock(g.t).slice(0, 5)}</span>
                 <span className={mine === undefined ? "text-paper/30" : LANE_CLASS[mine]}>
                   {mine === undefined ? "caught" : `${LANE_EMOJI[mine]} ${LANE_NAME[mine]}`} {mine !== undefined && (mine === g.best ? "✓" : "")}

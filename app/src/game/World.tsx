@@ -15,7 +15,7 @@ import { heightAt, HEIGHT_PER_LN, nextGate, type Runtime, type Status } from "./
 
 type RtRef = React.MutableRefObject<Runtime | null>;
 
-export const FONT = "/fonts/unbounded-800.woff";
+export const FONT = "/fonts/bungee.woff";
 const C = {
   bg: new THREE.Color("#07050f"),
   warn: new THREE.Color("#2b0612"),
@@ -42,7 +42,6 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
   const { camera } = useThree();
   const cam = camera as THREE.PerspectiveCamera;
   const look = useMemo(() => new THREE.Vector3(), []);
-  const lastCoin = useRef(0);
   const lastCoinSound = useRef(0);
 
   useFrame((state, rawDt) => {
@@ -64,12 +63,32 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
         r.timeScale += (0.28 - r.timeScale) * 0.35;
       } else r.timeScale += (1 - r.timeScale) * 0.08;
       r.tau += dt * r.timeScale;
-      while (r.lanes.length < r.gateTaus.length && r.gateTaus[r.lanes.length] <= r.tau) r.lanes.push(r.lane.lane);
       const before = r.frame.passed;
-      const frames = r.step.advance(r.tau, r.lanes);
+      const frames = r.step.advance(r.tau, r.timeline);
       if (frames.length) r.frame = frames[frames.length - 1];
+      // the course: red candle walls hit, coins collected (resolved by the same stepper the server uses)
+      for (const ev of r.step.drain()) {
+        if (ev.item.kind === "candle") {
+          r.itemState.set(ev.item.id, ev.taken ? "hit" : "missed");
+          if (ev.taken) {
+            r.sound.thud();
+            buzz(70);
+            r.fx.shake = Math.max(r.fx.shake, 0.9);
+            r.fx.flash = 0.7;
+            r.fx.flashRight = false;
+            r.fx.stumble = 0.5;
+          }
+        } else if (ev.taken) {
+          r.itemState.set(ev.item.id, "got");
+          if (now - lastCoinSound.current > 60) {
+            lastCoinSound.current = now;
+            r.sound.coin();
+          }
+        }
+      }
+      const gateLanes = r.step.lanes();
       for (let i = before; i < r.frame.passed; i++) {
-        const lane = r.lanes[i];
+        const lane = gateLanes[i];
         const right = lane === p.gates[i].best;
         r.events.push({ i, lane, right, at: r.tau });
         r.slow = 0.45;
@@ -112,24 +131,11 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
         r.fx.shake = Math.max(r.fx.shake, 0.35);
       }
       r.sound.intensity = clamp01(1 - r.frame.gap / 30);
-      // coins: gains while holding the token
-      const bag = r.step.bag();
-      if (bag.tokens > 0 && r.mom > 0.004 && r.tau - lastCoin.current > 0.22) {
-        lastCoin.current = r.tau;
-        r.coins.push({ d: r.dist + 70, lane: r.lane.lane, alive: true, born: r.tau });
-      }
-      const x = currentX(r.lane, now);
-      for (const c of r.coins) {
-        if (c.alive && c.d <= r.dist + 0.6 && c.d > r.dist - 2 && Math.abs(laneX(c.lane) - x) < 1.1) {
-          c.alive = false;
-          r.coinsCollected++;
-          if (now - lastCoinSound.current > 70) {
-            lastCoinSound.current = now;
-            r.sound.coin();
-          }
-        }
-      }
-      r.coins = r.coins.filter((c) => c.d > r.dist - 4 && (c.alive || c.d > r.dist - 1));
+      r.coinsCollected = r.frame.coins;
+      r.fx.stumble = Math.max(0, r.fx.stumble - dt);
+      // burst coins from a right call fly into the bag (visual only)
+      r.coins = r.coins.filter((c) => c.d > r.dist - 4);
+      for (const c of r.coins) if (c.alive && c.d <= r.dist + 0.6) c.alive = false;
     } else if (r.status === "caught" || r.status === "finished") {
       r.endT += dt;
       if (r.status === "finished") r.tau += dt * Math.max(0, 1 - r.endT / 1.5) * 0.6;
@@ -393,7 +399,9 @@ function Runner({ rt }: { rt: RtRef }) {
     const s = Math.sin(phase.current);
     root.current.position.set(x, r.hNow + 0.05 + Math.abs(Math.cos(phase.current)) * 0.12 * Math.min(1, sp), 0);
     root.current.rotation.z += (-vx * 0.018 - root.current.rotation.z) * 0.3;
-    if (r.status === "caught") {
+    if (r.fx.stumble > 0 && r.status === "running") {
+      root.current.rotation.x = -0.12 + Math.sin(r.fx.stumble * 18) * 0.35;
+    } else if (r.status === "caught") {
       root.current.rotation.x += (-0.9 - root.current.rotation.x) * 0.08;
       root.current.position.y = r.hNow + 0.05;
     } else root.current.rotation.x = -0.12 * Math.min(1, sp);
@@ -735,7 +743,74 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
   );
 }
 
-// ---------------- coins ----------------
+// ---------------- the course: red candle walls and coin rows from the real price path ----------------
+
+function Course({ rt }: { rt: RtRef }) {
+  const bodies = useRef<THREE.InstancedMesh>(null);
+  const wicks = useRef<THREE.InstancedMesh>(null);
+  const coins = useRef<THREE.InstancedMesh>(null);
+  const tmp = useMemo(() => new THREE.Object3D(), []);
+  const MAXC = 40;
+  const MAXK = 90;
+  useFrame((state) => {
+    const r = rt.current;
+    if (!r || !bodies.current || !wicks.current || !coins.current) return;
+    const t = state.clock.elapsedTime;
+    let nb = 0;
+    let nc = 0;
+    const visible = r.status !== "brief";
+    for (const it of visible ? r.step.items : []) {
+      const d = distAt(it.tau);
+      const rel = d - r.dist;
+      if (rel < -8 || rel > 175) continue;
+      const st = r.itemState.get(it.id);
+      const y = heightAt(r, d);
+      if (it.kind === "candle" && nb < MAXC) {
+        // a red candlestick: thick body, thin wick; a hit one topples
+        const fall = st === "hit" ? Math.min(1.4, -rel * 0.25) : 0;
+        tmp.position.set(laneX(it.lane), y + 1.25, -rel);
+        tmp.rotation.set(-fall, 0, st === "hit" ? fall * 0.4 : 0);
+        tmp.scale.set(1, 1, 1);
+        tmp.updateMatrix();
+        bodies.current.setMatrixAt(nb, tmp.matrix);
+        tmp.position.set(laneX(it.lane), y + 1.25, -rel);
+        tmp.updateMatrix();
+        wicks.current.setMatrixAt(nb, tmp.matrix);
+        nb++;
+      } else if (it.kind === "coin" && nc < MAXK && st !== "got") {
+        tmp.position.set(laneX(it.lane), y + 0.9 + Math.sin(t * 4 + it.id) * 0.08, -rel);
+        tmp.rotation.set(Math.PI / 2, 0, t * 4 + it.id);
+        tmp.scale.setScalar(1);
+        tmp.updateMatrix();
+        coins.current.setMatrixAt(nc++, tmp.matrix);
+      }
+    }
+    bodies.current.count = nb;
+    wicks.current.count = nb;
+    coins.current.count = nc;
+    bodies.current.instanceMatrix.needsUpdate = true;
+    wicks.current.instanceMatrix.needsUpdate = true;
+    coins.current.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <>
+      <instancedMesh ref={bodies} args={[undefined, undefined, MAXC]} frustumCulled={false}>
+        <boxGeometry args={[1.5, 1.9, 0.5]} />
+        <meshStandardMaterial color="#3a0610" emissive={C.sell} emissiveIntensity={1.4} roughness={0.35} metalness={0.2} />
+      </instancedMesh>
+      <instancedMesh ref={wicks} args={[undefined, undefined, MAXC]} frustumCulled={false}>
+        <boxGeometry args={[0.12, 3.4, 0.12]} />
+        <meshBasicMaterial color={glow(C.sell, 2.6)} toneMapped={false} />
+      </instancedMesh>
+      <instancedMesh ref={coins} args={[undefined, undefined, MAXK]} frustumCulled={false}>
+        <cylinderGeometry args={[0.34, 0.34, 0.08, 20]} />
+        <meshBasicMaterial color={glow(C.gold, 2.2)} toneMapped={false} />
+      </instancedMesh>
+    </>
+  );
+}
+
+// ---------------- coin bursts ----------------
 
 function Coins({ rt }: { rt: RtRef }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
@@ -806,6 +881,7 @@ export default function World({ rt, onStatus }: { rt: RtRef; onStatus: (s: Statu
       {Array.from({ length: gates }, (_, i) => (
         <Gate key={i} rt={rt} i={i} />
       ))}
+      <Course rt={rt} />
       <Coins rt={rt} />
       <Fx rt={rt} />
     </>

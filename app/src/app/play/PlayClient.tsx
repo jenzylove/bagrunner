@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { AccountProvider } from "@/wallet/Account";
 
 const Game = dynamic(() => import("@/game/Game"), { ssr: false });
 
@@ -22,8 +21,6 @@ export default function PlayClient({ pack, next, own }: { pack?: string; next?: 
   }, [next, pack]);
   if (!ready) return <main className="fixed inset-0 bg-ink" />;
   return (
-    <AccountProvider>
-      <Game packId={id} own={own} />
-    </AccountProvider>
+<Game packId={id} own={own} />
   );
 }

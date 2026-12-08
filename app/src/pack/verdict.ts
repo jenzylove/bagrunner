@@ -1,20 +1,25 @@
 // Score checks and the own wallet dollar verdict. Pure, unit tested.
-import { outcome } from "@/game/run";
+import { outcome, type Timeline } from "@/game/run";
 import { round2, simulate } from "./build";
 import type { Lane, RunPack } from "./types";
 
-export type Checked = { ok: true; finalUsd: number; caught: boolean; right: number; lanes: Lane[] } | { ok: false; reason: string };
+export type Checked = { ok: true; finalUsd: number; caught: boolean; right: number; lanes: Lane[]; hits: number; coins: number } | { ok: false; reason: string };
 
-/** The server's recompute: lanes are the only input that counts. A claimed bag that differs is rejected. */
-export function verifyScore(pack: RunPack, lanes: unknown, claimedUsd: unknown): Checked {
-  if (!Array.isArray(lanes) || lanes.length > pack.gates.length || lanes.some((l) => l !== -1 && l !== 0 && l !== 1))
-    return { ok: false, reason: "Lane choices are not valid for this run." };
-  const o = outcome(pack, lanes as Lane[]);
-  if (!o.caught && lanes.length !== pack.gates.length) return { ok: false, reason: "A finished run needs a lane for every moment." };
-  if (o.caught && lanes.length !== o.lanes.length) return { ok: false, reason: "Lanes after the catch are not allowed." };
+/** The server's recompute: the lane timeline is the only input that counts. A claimed bag that differs is rejected. */
+export function verifyScore(pack: RunPack, timeline: unknown, claimedUsd: unknown): Checked {
+  const bad = { ok: false as const, reason: "The lane timeline is not valid for this run." };
+  if (!Array.isArray(timeline) || timeline.length > 4000) return bad;
+  let prev = -1;
+  for (const ev of timeline) {
+    if (!Array.isArray(ev) || ev.length !== 2) return bad;
+    const [t, l] = ev;
+    if (typeof t !== "number" || !Number.isFinite(t) || t < prev || t < 0 || t > 200 || (l !== -1 && l !== 0 && l !== 1)) return bad;
+    prev = t;
+  }
+  const o = outcome(pack, timeline as Timeline);
   if (typeof claimedUsd !== "number" || Math.abs(claimedUsd - o.finalUsd) > 0.011)
     return { ok: false, reason: "The claimed bag does not match the recomputed run." };
-  return { ok: true, finalUsd: o.finalUsd, caught: o.caught, right: o.correct.filter(Boolean).length, lanes: o.lanes };
+  return { ok: true, finalUsd: o.finalUsd, caught: o.caught, right: o.correct.filter(Boolean).length, lanes: o.lanes, hits: o.hits, coins: o.coins };
 }
 
 export type Leak = { kind: "sold_early" | "bought_top" | "held_drop" | "missed_rise"; gate: number; text: string };

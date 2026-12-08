@@ -3,7 +3,7 @@ import { priceBefore } from "@/pack/build";
 import type { HintKind, Lane, RunPack } from "@/pack/types";
 import { Sound } from "./audio";
 import { initialLane, type LaneState } from "./lanes";
-import { distAt, realT, stepper, tauAtDist, type Frame } from "./run";
+import { COURSE, distAt, realT, stepper, tauAtDist, type Frame, type Timeline } from "./run";
 
 export type Status = "brief" | "intro" | "running" | "caught" | "finished";
 
@@ -18,8 +18,10 @@ export type Runtime = {
   timeScale: number;
   slow: number; // real seconds of slow motion left
   lane: LaneState;
-  lanes: Lane[];
+  timeline: Timeline;
   step: ReturnType<typeof stepper>;
+  itemState: Map<number, "hit" | "got" | "missed">;
+  spareUsed: number;
   frame: Frame;
   gateTaus: number[];
   gateDists: number[];
@@ -31,7 +33,7 @@ export type Runtime = {
   charges: Record<HintKind, number>;
   revealed: Map<number, HintKind[]>;
   events: GateEvent[];
-  fx: { shake: number; flash: number; flashRight: boolean; fov: number; signal: number };
+  fx: { shake: number; flash: number; flashRight: boolean; fov: number; signal: number; stumble: number };
   coins: Coin[];
   coinsCollected: number;
   powerupsUsed: number;
@@ -41,7 +43,7 @@ export type Runtime = {
   roared: Set<number>;
 };
 
-export const CHARGES = 2;
+export const CHARGES = 1;
 export const HEIGHT_PER_LN = 5;
 
 export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound): Runtime {
@@ -54,8 +56,10 @@ export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound): 
     timeScale: 1,
     slow: 0,
     lane: initialLane(),
-    lanes: [],
+    timeline: [],
     step,
+    itemState: new Map(),
+    spareUsed: 0,
     frame: step.advance(0, [])[0],
     gateTaus: step.gateTaus,
     gateDists: step.gateTaus.map(distAt),
@@ -67,7 +71,7 @@ export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound): 
     charges: Object.fromEntries(picked.map((k) => [k, CHARGES])) as Record<HintKind, number>,
     revealed: new Map(),
     events: [],
-    fx: { shake: 0, flash: 0, flashRight: true, fov: 62, signal: 0 },
+    fx: { shake: 0, flash: 0, flashRight: true, fov: 62, signal: 0, stumble: 0 },
     coins: [],
     coinsCollected: 0,
     powerupsUsed: 0,
@@ -104,13 +108,26 @@ export function powerWindow(rt: Runtime): number {
   return dt <= 7 && dt >= 0.6 ? i : -1;
 }
 
+/** Charges earned from coins: one for every COURSE.coinsPerCharge coins, usable on any power up. */
+export const spareCharges = (rt: Runtime) => Math.floor(rt.frame.coins / COURSE.coinsPerCharge) - rt.spareUsed;
+
+/** Record a lane switch at the current game time. Never adds an event in the past. */
+export function recordLane(rt: Runtime, lane: Lane) {
+  const tl = rt.timeline;
+  // strictly after the current moment, so it can never change an item or gate already resolved this frame
+  const t = (Math.floor(rt.tau * 1000) + 1) / 1000;
+  if (tl.length && tl[tl.length - 1][0] === t) tl[tl.length - 1] = [t, lane];
+  else tl.push([t, lane]);
+}
+
 export function usePowerup(rt: Runtime, kind: HintKind): boolean {
   const i = powerWindow(rt);
-  if (i < 0 || !rt.charges[kind]) return false;
+  if (i < 0 || (!rt.charges[kind] && spareCharges(rt) <= 0)) return false;
   const used = rt.revealed.get(i) ?? [];
   if (used.includes(kind)) return false;
   rt.revealed.set(i, [...used, kind]);
-  rt.charges[kind]--;
+  if (rt.charges[kind]) rt.charges[kind]--;
+  else rt.spareUsed++;
   rt.powerupsUsed++;
   rt.sound.hint();
   return true;

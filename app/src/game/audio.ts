@@ -221,6 +221,10 @@ export class Sound {
     this.tone("sawtooth", 140, 45, 0.5, 0.45);
     this.burst(0.45, 0.4, 400, 90, "lowpass");
   }
+  thud() {
+    this.tone("sine", 120, 50, 0.25, 0.5);
+    this.burst(0.2, 0.3, 300, 80, "lowpass");
+  }
   roar() {
     this.burst(1.3, 0.55, 520, 70, "bandpass");
     this.tone("sawtooth", 70, 38, 1.2, 0.35);

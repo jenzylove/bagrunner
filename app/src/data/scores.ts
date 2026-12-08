@@ -12,6 +12,9 @@ export type ScoreEntry = {
   player: string | null; // Solana address, when signed in
   name: string;
   lanes: Lane[];
+  timeline?: [number, Lane][];
+  hits?: number;
+  coins?: number;
   finalUsd: number;
   caught: boolean;
   right: number;
@@ -47,10 +50,10 @@ export async function getScore(id: string): Promise<ScoreEntry | null> {
   return readJSON<ScoreEntry>(`scores/${id}.json`);
 }
 
-export async function submitScore(input: { packId: string; lanes: unknown; claimedUsd: unknown; player?: string | null }) {
+export async function submitScore(input: { packId: string; timeline: unknown; claimedUsd: unknown; player?: string | null }) {
   const pack = await getPack(input.packId);
   if (!pack) return { ok: false as const, status: 404, reason: "Unknown run." };
-  const checked = verifyScore(pack, input.lanes, input.claimedUsd);
+  const checked = verifyScore(pack, input.timeline, input.claimedUsd);
   if (!checked.ok) return { ok: false as const, status: 422, reason: checked.reason };
   const player = typeof input.player === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(input.player) ? input.player : null;
   const entry: ScoreEntry = {
@@ -59,6 +62,9 @@ export async function submitScore(input: { packId: string; lanes: unknown; claim
     player,
     name: shortName(player),
     lanes: checked.lanes,
+    timeline: input.timeline as [number, Lane][],
+    hits: checked.hits,
+    coins: checked.coins,
     finalUsd: checked.finalUsd,
     caught: checked.caught,
     right: checked.right,

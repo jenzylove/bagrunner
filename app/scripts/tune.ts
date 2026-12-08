@@ -1,6 +1,6 @@
 // Balance check: how often do different players get caught by the Dump on the real packs?
 import { readdirSync, readFileSync } from "node:fs";
-import { outcome } from "@/game/run";
+import { botTimeline, course, outcome } from "@/game/run";
 import type { Lane, RunPack } from "@/pack/types";
 
 const dir = "public/packs";
@@ -17,14 +17,16 @@ for (const p of packs) {
   let caught = 0;
   let sum = 0;
   for (let k = 0; k < 300; k++) {
-    const o = outcome(p, p.gates.map(() => (Math.floor(rnd() * 3) - 1) as Lane));
+    const o = outcome(p, botTimeline(p, p.gates.map(() => (Math.floor(rnd() * 3) - 1) as Lane), 0.8, rnd));
     if (o.caught) caught++;
     sum += o.finalUsd;
   }
   const f = (l: Lane[]) => {
-    const o = outcome(p, l);
-    return `${o.caught ? `CAUGHT@${o.caughtAt}` : "ok"} $${o.finalUsd}`;
+    const o = outcome(p, botTimeline(p, l, 1, rnd));
+    return `${o.caught ? `CAUGHT@${o.caughtAt}` : "ok"} $${o.finalUsd} hits ${o.hits} coins ${o.coins}`;
   };
+  const c = course(p);
+  console.log(`  course: ${c.filter((i) => i.kind === "candle").length} candles, ${c.filter((i) => i.kind === "coin").length} coins`);
   console.log(
     `${p.id.padEnd(32)} start $${p.bag.startUsd} tok ${p.bag.tokenPct}% | best ${f(best)} | ghost ${f(ghost)} | hold ${f(hold)} | random caught ${Math.round((caught / 300) * 100)}% avg $${Math.round(sum / 300)} | moves ${p.gates.map((g) => g.next.changePct.toFixed(0)).join(",")}`,
   );
