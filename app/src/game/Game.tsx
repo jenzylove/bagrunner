@@ -1,7 +1,7 @@
 "use client";
 
 import { PerformanceMonitor } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import dynamic from "next/dynamic";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { priceBefore } from "@/pack/build";
@@ -46,6 +46,8 @@ export default function Game({ packId, own = false, mode = "daily", onResult }: 
   // adaptive quality: phones that cannot hold the frame rate get a lower resolution and lighter effects
   const [dpr, setDpr] = useState(1.5);
   const [lite, setLite] = useState(false);
+  const statusRef = useRef<Status>("brief");
+  statusRef.current = status;
   // ?fps=1 shows a frame rate counter, for checking real phones
   const showFps = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fps");
   const rt = useRef<Runtime | null>(null);
@@ -132,6 +134,7 @@ export default function Game({ packId, own = false, mode = "daily", onResult }: 
       {pack && (
         <Canvas
           key={pack.id}
+          frameloop={status === "brief" ? "demand" : "always"}
           dpr={dpr}
           camera={{ fov: 62, near: 0.1, far: 400, position: [0, 3, 8] }}
           gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
@@ -140,17 +143,20 @@ export default function Game({ packId, own = false, mode = "daily", onResult }: 
           <Suspense fallback={null}>
             <PerformanceMonitor
               onDecline={() => {
+                if (statusRef.current === "brief") return; // the dossier renders slowly on purpose
                 setLite(true);
                 setDpr((d) => Math.max(0.75, d - 0.35));
               }}
               onIncline={() => setDpr((d) => Math.min(1.5, d + 0.25))}
               flipflops={3}
               onFallback={() => {
+                if (statusRef.current === "brief") return;
                 setLite(true);
                 setDpr(0.75);
               }}
             >
               <World rt={rt} onStatus={onStatus} lite={lite} />
+              {status === "brief" && <IdleTicker fps={20} />}
             </PerformanceMonitor>
           </Suspense>
         </Canvas>
@@ -487,4 +493,14 @@ function FpsMeter({ dpr, lite }: { dpr: number; lite: boolean }) {
       {fps} fps · dpr {dpr.toFixed(2)}{lite ? " · lite" : ""}
     </div>
   );
+}
+
+/** While the dossier is up, the city behind it only needs a slow drift: render on request at a low rate. */
+function IdleTicker({ fps }: { fps: number }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const id = setInterval(() => invalidate(), 1000 / fps);
+    return () => clearInterval(id);
+  }, [invalidate, fps]);
+  return null;
 }
