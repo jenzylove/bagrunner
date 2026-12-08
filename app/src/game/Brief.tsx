@@ -12,7 +12,12 @@ export function Brief({ pack, picked, setPicked, onRun, own = false }: { pack: R
   const walletMoments = pack.gates.filter((g) => g.kind === "wallet").length;
   return (
     <div className="absolute inset-0 z-20 flex items-end justify-center overflow-y-auto bg-gradient-to-t from-ink via-ink/70 to-transparent p-3 sm:items-center sm:p-6">
-      <div className="glass rise w-full max-w-lg rounded-3xl p-5 sm:p-7">
+      <div className="w-full max-w-lg">
+      <div className="mb-3 flex items-end justify-between px-1">
+        <div className="font-display text-2xl tracking-tight sm:text-3xl">BAG<span className="text-gold">RUNNER</span></div>
+        <a href="/proof" className="pointer-events-auto text-[11px] text-paper/55 hover:text-paper">How it works · proof →</a>
+      </div>
+      <div className="glass rise w-full rounded-3xl p-5 sm:p-7">
         <div className="flex items-center justify-between text-[10px] tracking-[0.3em] text-paper/50">
           <span>{own ? "YOUR WALLET · YOUR REAL DAY" : "DAILY WALLET · DOSSIER"}</span>
           <span>{dayLabel(pack.window.start)}</span>
@@ -74,6 +79,7 @@ export function Brief({ pack, picked, setPicked, onRun, own = false }: { pack: R
         <p className="mt-3 text-center text-[10px] text-paper/40">
           A real Solana wallet&apos;s real day. Hints only use data from before each moment. No sign up.
         </p>
+      </div>
       </div>
     </div>
   );

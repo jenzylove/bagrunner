@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": false },
+  "crons": [{ "path": "/api/cron/curate", "schedule": "0 6 * * *" }],
+  "functions": { "src/app/api/**/*": { "maxDuration": 300 } }
+}
