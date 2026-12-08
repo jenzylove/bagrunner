@@ -17,7 +17,7 @@ const post = async <T,>(url: string, body: unknown): Promise<T> => {
   return j as T;
 };
 
-export function AfterRun({ pack, result, own }: { pack: RunPack; result: RunResult; own: boolean }) {
+export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result: RunResult; own: boolean; onScore?: (id: string) => void }) {
   const { account, privyEnabled, connectPhantom, loginPrivy, signTx, error: accErr } = useAccount();
   const [score, setScore] = useState<{ id: string; rank: number | null; player: string | null; memoTx?: string } | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
@@ -36,7 +36,10 @@ export function AfterRun({ pack, result, own }: { pack: RunPack; result: RunResu
       claimedUsd: result.finalUsd,
       player: account?.address ?? null,
     })
-      .then((r) => setScore({ id: r.entry.id, rank: r.rank, player: r.entry.player }))
+      .then((r) => {
+        setScore({ id: r.entry.id, rank: r.rank, player: r.entry.player });
+        onScore?.(r.entry.id);
+      })
       .catch((e) => setMsg(e.message))
       .finally(() => fetch(`/api/board/${result.packId}`).then((r) => r.json()).then(setBoard).catch(() => {}));
     if (own) fetch(`/api/verdict/${pack.id}`).then((r) => r.json()).then(setVerdict).catch(() => {});
@@ -86,7 +89,7 @@ export function AfterRun({ pack, result, own }: { pack: RunPack; result: RunResu
       {own && verdict && (
         <div className="glass rise rounded-3xl p-5 ring-2 ring-gold">
           <div className="cond text-[11px] text-gold">YOUR DOLLAR VERDICT · YOUR REAL TRADES</div>
-          <p className="font-display mt-2 text-lg leading-snug sm:text-xl">{verdict.headline}</p>
+          <p className="mt-2 text-lg font-semibold leading-snug sm:text-xl">{verdict.headline}</p>
           <p className="mt-2 text-sm text-gold">{verdict.habit}</p>
           <div className="mt-3 grid gap-1">
             {verdict.leaks.map((l) => (

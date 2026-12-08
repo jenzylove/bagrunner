@@ -22,6 +22,7 @@ export async function POST(req: Request) {
     return Response.json({ id: pack.id });
   } catch (e) {
     const msg = (e as Error).message;
+    console.error("own wallet build failed", address.slice(0, 4), msg);
     const friendly = /gates|window|no trades|no wallet trades/.test(msg)
       ? "Your last 3 days do not have enough trading moments for a run yet. Trade a token a few times and come back."
       : "We could not build your run right now. Try again in a minute.";

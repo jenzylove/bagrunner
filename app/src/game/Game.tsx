@@ -40,6 +40,7 @@ export default function Game({ packId, own = false, onResult }: { packId?: strin
   const [runId, setRunId] = useState(0);
   const [result, setResult] = useState<RunResult | null>(null);
   const [muted, setMuted] = useState(false);
+  const [scoreId, setScoreId] = useState<string | null>(null);
   const rt = useRef<Runtime | null>(null);
   const sound = useMemo(() => (typeof window === "undefined" ? null : new Sound()), []);
 
@@ -76,6 +77,7 @@ export default function Game({ packId, own = false, onResult }: { packId?: strin
     rt.current.status = "intro";
     sound.roar();
     setResult(null);
+    setScoreId(null);
     setStatus("intro");
     setRunId((n) => n + 1);
   }, [pack, picked, sound]);
@@ -143,7 +145,9 @@ export default function Game({ packId, own = false, onResult }: { packId?: strin
       {pack && (status === "intro" || status === "running" || ((status === "caught" || status === "finished") && !result)) && (
         <Hud rt={rt} key={runId} />
       )}
-      {pack && result && <Finish pack={pack} result={result} onAgain={start} cta={<AfterRun key={runId} pack={pack} result={result} own={own} />} />}
+      {pack && result && (
+        <Finish pack={pack} result={result} onAgain={start} scoreId={scoreId} cta={<AfterRun key={runId} pack={pack} result={result} own={own} onScore={setScoreId} />} />
+      )}
 
       <button
         className="pointer-events-auto absolute bottom-2 left-3 z-30 rounded-full bg-ink/80 px-2.5 py-1 text-[11px] text-paper/60 hover:text-paper"

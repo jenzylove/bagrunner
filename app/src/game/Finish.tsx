@@ -5,6 +5,7 @@ import type { Lane, RunPack } from "@/pack/types";
 import type { RunResult } from "./Game";
 import { clock, LANE_CLASS, LANE_EMOJI, LANE_NAME, pct, usd } from "./format";
 import { realT } from "./run";
+import { Replay } from "./Replay";
 
 export function shareText(pack: RunPack, res: RunResult, url: string) {
   const strip = pack.gates.map((g, i) => (i < res.lanes.length ? LANE_EMOJI[res.lanes[i]] : "⬛")).join("");
@@ -13,13 +14,15 @@ export function shareText(pack: RunPack, res: RunResult, url: string) {
   return `BAGRUNNER · ${pack.token.symbol}\n${head}\nMy bag ${usd(res.finalUsd)} · theirs ${usd(pack.ghost.final.usd)}\nThey were: ${pack.identity.title}\nme   ${strip}\nthem ${theirs}\n${url}`;
 }
 
-export function Finish({ pack, result, onAgain, cta }: { pack: RunPack; result: RunResult; onAgain: () => void; cta?: React.ReactNode }) {
+export function Finish({ pack, result, onAgain, cta, scoreId }: { pack: RunPack; result: RunResult; onAgain: () => void; cta?: React.ReactNode; scoreId?: string | null }) {
   const [flipped, setFlipped] = useState(false);
   const [copied, setCopied] = useState(false);
   const theirs = pack.ghost.final.usd;
   const beat = !result.caught && result.finalUsd > theirs;
   const right = result.lanes.filter((l, i) => l === pack.gates[i].best).length;
-  const url = typeof window !== "undefined" ? `${window.location.origin}/play?pack=${pack.id}` : "";
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  // a scored run gets its own link with a result card; before the score lands, share the run itself
+  const url = scoreId ? `${origin}/s/${scoreId}` : `${origin}/play?pack=${pack.id}`;
 
   const share = async () => {
     const text = shareText(pack, result, url);
@@ -29,6 +32,21 @@ export function Finish({ pack, result, onAgain, cta }: { pack: RunPack; result: 
         await navigator.clipboard.writeText(text);
         setCopied(true);
         setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {}
+  };
+
+  const saveImage = async () => {
+    if (!scoreId) return;
+    try {
+      const blob = await fetch(`/api/og/score/${scoreId}`).then((r) => r.blob());
+      const file = new File([blob], "bagrunner.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text: shareText(pack, result, url) });
+      else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "bagrunner.png";
+        a.click();
       }
     } catch {}
   };
@@ -48,15 +66,17 @@ export function Finish({ pack, result, onAgain, cta }: { pack: RunPack; result: 
         <div className="rise grid grid-cols-2 border-y border-white/10">
           <div className="p-4 sm:p-6">
             <div className="cond text-[11px] text-paper/55">Your bag</div>
-            <div className={`wide mt-1 text-3xl sm:text-5xl ${result.finalUsd >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(result.finalUsd)}</div>
+            <div className={`wide mt-1 text-[clamp(1.35rem,6.6vw,3rem)] leading-tight ${result.finalUsd >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(result.finalUsd)}</div>
             <div className="text-xs text-paper/50">{pct((result.finalUsd / pack.bag.startUsd - 1) * 100)} · {right}/{result.lanes.length} right calls</div>
           </div>
           <div className="p-4 text-right sm:p-6">
             <div className="cond text-[11px] text-paper/55">Theirs, for real</div>
-            <div className={`wide mt-1 text-3xl sm:text-5xl ${theirs >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(theirs)}</div>
+            <div className={`wide mt-1 text-[clamp(1.35rem,6.6vw,3rem)] leading-tight ${theirs >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(theirs)}</div>
             <div className="text-xs text-paper/50">{pct((theirs / pack.bag.startUsd - 1) * 100)} · from {usd(pack.bag.startUsd)}</div>
           </div>
         </div>
+
+        <Replay pack={pack} result={result} />
 
         {/* lane by lane replay */}
         <div className="rise py-1">
@@ -111,12 +131,15 @@ export function Finish({ pack, result, onAgain, cta }: { pack: RunPack; result: 
 
         {cta}
 
-        <div className="grid grid-cols-2 gap-2">
-          <button onClick={onAgain} className="font-display rounded-2xl bg-gold py-3.5 text-ink">
+        <div className="grid grid-cols-3 gap-2">
+          <button onClick={onAgain} className="font-display rounded-full bg-gold py-3.5 text-ink">
             RUN AGAIN
           </button>
-          <button onClick={share} className="font-display rounded-2xl bg-white/10 py-3.5">
+          <button onClick={share} className="font-display rounded-full bg-white/10 py-3.5">
             {copied ? "COPIED" : "SHARE"}
+          </button>
+          <button onClick={saveImage} disabled={!scoreId} className="font-display rounded-full bg-white/10 py-3.5 disabled:opacity-40">
+            CARD
           </button>
         </div>
         <div className="flex justify-center gap-5 text-xs text-paper/55">
