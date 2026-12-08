@@ -11,7 +11,7 @@ import { Finish } from "./Finish";
 import { clock, HINT_ORDER, LANE_NAME, pct, POWERUPS, usd } from "./format";
 import { laneName, steer, swipeDir } from "./lanes";
 import { realT, RUN_SECONDS } from "./run";
-import { COURSE, type Timeline } from "./run";
+import { COURSE, type Mode, type Timeline } from "./run";
 import { createRuntime, nextGate, powerWindow, recordLane, spareCharges, usePowerup, type Runtime, type Status } from "./runtime";
 import { preloadModels } from "./Models";
 import World from "./World";
@@ -23,6 +23,7 @@ const AfterRun = dynamic(() => import("./AfterRunWithAccount"), { ssr: false, lo
 export type RunResult = {
   packId: string;
   lanes: Lane[];
+  mode: Mode;
   timeline: Timeline;
   hits: number;
   caught: boolean;
@@ -32,7 +33,7 @@ export type RunResult = {
   powerupsUsed: number;
 };
 
-export default function Game({ packId, own = false, onResult }: { packId?: string; own?: boolean; onResult?: (r: RunResult, pack: RunPack) => void }) {
+export default function Game({ packId, own = false, mode = "daily", onResult }: { packId?: string; own?: boolean; mode?: Mode; onResult?: (r: RunResult, pack: RunPack) => void }) {
   const [pack, setPack] = useState<RunPack | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("brief");
@@ -55,7 +56,7 @@ export default function Game({ packId, own = false, onResult }: { packId?: strin
         }
         const p: RunPack = await fetch(`/api/pack/${id}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("pack not found"))));
         if (dead) return;
-        rt.current = createRuntime(p, picked, sound!);
+        rt.current = createRuntime(p, picked, sound!, mode);
         setPack(p);
       } catch (e) {
         if (!dead) setError((e as Error).message);
@@ -73,14 +74,14 @@ export default function Game({ packId, own = false, onResult }: { packId?: strin
     if (!pack || !sound) return;
     sound.start();
     sound.pauseMusic(false);
-    rt.current = createRuntime(pack, picked, sound);
+    rt.current = createRuntime(pack, picked, sound, mode);
     rt.current.status = "intro";
     sound.roar();
     setResult(null);
     setScoreId(null);
     setStatus("intro");
     setRunId((n) => n + 1);
-  }, [pack, picked, sound]);
+  }, [pack, picked, sound, mode]);
 
   const onStatus = useCallback(
     (s: Status) => {
@@ -90,6 +91,7 @@ export default function Game({ packId, own = false, onResult }: { packId?: strin
       const res: RunResult = {
         packId: r.pack.id,
         lanes: r.step.lanes(),
+        mode: r.mode,
         timeline: r.timeline.slice(),
         hits: r.frame.hits,
         caught: s === "caught",
@@ -141,7 +143,7 @@ export default function Game({ packId, own = false, onResult }: { packId?: strin
         </div>
       )}
 
-      {pack && status === "brief" && <Brief pack={pack} picked={picked} setPicked={setPicked} onRun={start} own={own} />}
+      {pack && status === "brief" && <Brief pack={pack} picked={picked} setPicked={setPicked} onRun={start} own={own} mode={mode} />}
       {pack && (status === "intro" || status === "running" || ((status === "caught" || status === "finished") && !result)) && (
         <Hud rt={rt} key={runId} />
       )}
@@ -323,6 +325,7 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
         <div className={`float text-right ${dumpClose ? "text-dump" : ""}`}>
           <div className="cond text-[11px] text-dump">The Dump</div>
           <div className={`font-display text-[26px] leading-none sm:text-4xl ${dumpClose ? "animate-pulse" : ""}`}>{Math.max(0, s.gap).toFixed(0)}m</div>
+          {r.mode === "trenches" && <div className="cond mt-1 text-[11px] text-dump">Trenches</div>}
           <div className="cond mt-1 text-[10px] text-paper/60 sm:hidden">{clock(s.realNow)}</div>
         </div>
       </div>
@@ -395,7 +398,7 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
           })}
         </div>
         <div className="float mt-3 flex items-center gap-4 text-[12px]">
-          <span className="text-gold">● {s.coins} coins</span>
+          <span className="text-gold">● {s.coins} coin{s.coins === 1 ? "" : "s"}</span>
           <span className="text-paper/55">{toCharge} to a free power up</span>
         </div>
       </div>

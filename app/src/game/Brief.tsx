@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { HintKind, RunPack } from "@/pack/types";
 import { clock, dayLabel, HINT_ORDER, POWERUPS, usd } from "./format";
 
-export function Brief({ pack, picked, setPicked, onRun, own = false }: { pack: RunPack; picked: HintKind[]; setPicked: (k: HintKind[]) => void; onRun: () => void; own?: boolean }) {
+export function Brief({ pack, picked, setPicked, onRun, own = false, mode = "daily" }: { pack: RunPack; picked: HintKind[]; setPicked: (k: HintKind[]) => void; onRun: () => void; own?: boolean; mode?: "daily" | "trenches" }) {
   const [focus, setFocus] = useState<HintKind>(picked[picked.length - 1] ?? "whale");
   const toggle = (k: HintKind) => {
     setFocus(k);
@@ -27,7 +27,7 @@ export function Brief({ pack, picked, setPicked, onRun, own = false }: { pack: R
         </div>
 
         <div className="cond text-[11px] text-paper/55">
-          {own ? "Your wallet · your real day" : "Today's wallet"} · {dayLabel(pack.window.start)}
+          {own ? "Your wallet · your real day" : mode === "trenches" ? "The Trenches · one of the hardest real days" : "Today's wallet"} · {dayLabel(pack.window.start)}
         </div>
         <div className="mt-2 flex items-center gap-3">
           {pack.token.image ? (
@@ -89,6 +89,15 @@ export function Brief({ pack, picked, setPicked, onRun, own = false }: { pack: R
           RUN
         </button>
         <p className="mt-3 text-center text-[12px] text-paper/45">A real Solana wallet&apos;s real day. Hints only use data from before each moment. No sign up.</p>
+        {mode === "trenches" ? (
+          <p className="mt-2 text-center text-[12px] text-dump">Trenches: the Dump starts closer, closes faster and every red candle hurts more.</p>
+        ) : (
+          !own && (
+            <a href="/play?mode=trenches" className="pointer-events-auto mt-2 block text-center text-[12px] text-paper/55 hover:text-dump">
+              Too easy? Run the Trenches →
+            </a>
+          )
+        )}
       </div>
     </div>
   );

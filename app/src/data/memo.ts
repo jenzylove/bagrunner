@@ -18,7 +18,7 @@ export function feePayer(): Keypair | null {
 }
 
 export const memoText = (s: ScoreEntry) =>
-  `BAGRUNNER v1 run=${s.packId} bag=${s.finalUsd.toFixed(2)} ${s.caught ? "caught" : "finished"} lanes=${s.lanes.map((l) => (l === -1 ? "S" : l === 0 ? "H" : "B")).join("")} score=${s.id}`;
+  `BAGRUNNER v1 run=${s.packId}${s.mode === "trenches" ? " mode=trenches" : ""} bag=${s.finalUsd.toFixed(2)} ${s.caught ? "caught" : "finished"} lanes=${s.lanes.map((l) => (l === -1 ? "S" : l === 0 ? "H" : "B")).join("")} score=${s.id}`;
 
 function build(payer: PublicKey, player: PublicKey, text: string, blockhash: string) {
   const tx = new Transaction({ feePayer: payer, recentBlockhash: blockhash });

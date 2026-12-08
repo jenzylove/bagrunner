@@ -26,6 +26,21 @@ describe("run clock and timeline", () => {
 });
 
 describe.runIf(packs.length > 0)("runs on real packs", () => {
+  it("the Trenches catch random players more often, and never catch a perfect run", () => {
+    let seed = 5;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let daily = 0, trenches = 0;
+    for (const p of packs) {
+      expect(outcome(p, botTimeline(p, p.gates.map((g) => g.best), 1), "trenches").caught).toBe(false);
+      for (let k = 0; k < 40; k++) {
+        const tl = botTimeline(p, p.gates.map(() => (Math.floor(rnd() * 3) - 1) as Lane), 0.8, rnd);
+        if (outcome(p, tl).caught) daily++;
+        if (outcome(p, tl, "trenches").caught) trenches++;
+      }
+    }
+    expect(trenches).toBeGreaterThan(daily);
+  });
+
   it("switches made between frames, the way the browser records them, replay identically on the server", () => {
     let seed = 3;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

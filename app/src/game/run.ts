@@ -29,6 +29,11 @@ export const DUMP = {
   drawdown: 30, // and much faster while the bag bleeds: metres per 100% drawdown from the peak
 };
 
+/** Trenches: the hardest real days, a hungrier Dump, walls that hurt more. Part of the score, so the server replays it. */
+export type Mode = "daily" | "trenches";
+export const TRENCHES = { ...DUMP, start: 26, wrongBig: -7, hit: -5, drift: 0.09, drawdown: 36 };
+export const dumpFor = (mode: Mode) => (mode === "trenches" ? TRENCHES : DUMP);
+
 type P = Pick<RunPack, "id" | "bag" | "gates" | "prices" | "pool" | "rules" | "window">;
 
 /** Lane switches as [game second, lane], in time order. The run starts in HOLD. */
@@ -130,7 +135,7 @@ export function botTimeline(p: Pick<RunPack, "id" | "gates" | "prices" | "window
   return tl.sort((a, b) => a[0] - b[0]);
 }
 
-export const gateDelta = (lane: Lane, best: Lane) => (lane === best ? DUMP.right : best === 0 ? DUMP.wrongFlat : DUMP.wrongBig);
+export const gateDelta = (lane: Lane, best: Lane, d: typeof DUMP = DUMP) => (lane === best ? d.right : best === 0 ? d.wrongFlat : d.wrongBig);
 
 export type Frame = { tau: number; usd: number; peak: number; gap: number; passed: number; hits: number; coins: number };
 export type ItemEvent = { item: Item; taken: boolean };
@@ -139,8 +144,8 @@ export type ItemEvent = { item: Item; taken: boolean };
  * Walk the run on the fixed grid. Returns every grid frame up to the end or the catch.
  * Gap = start + gate effects + candle hits - drift - drawdown penalty, capped at max.
  */
-export function walk(p: P, tl: Timeline, untilTau = RUN_SECONDS): { frames: Frame[]; caughtAt: number | null; lanes: Lane[] } {
-  const s = stepper(p);
+export function walk(p: P, tl: Timeline, untilTau = RUN_SECONDS, mode: Mode = "daily"): { frames: Frame[]; caughtAt: number | null; lanes: Lane[] } {
+  const s = stepper(p, mode);
   const frames = s.advance(untilTau, tl);
   return { frames, caughtAt: s.caughtAt(), lanes: s.lanes() };
 }
@@ -149,7 +154,8 @@ export function walk(p: P, tl: Timeline, untilTau = RUN_SECONDS): { frames: Fram
  * Incremental version of `walk`, used by the live game loop so the browser and the server
  * evaluate exactly the same grid. Timeline events must never be added in the past.
  */
-export function stepper(p: P) {
+export function stepper(p: P, mode: Mode = "daily") {
+  const D = dumpFor(mode);
   const gateTaus = p.gates.map((g) => tauOf(p, g.t));
   const items = course(p);
   let k = 0;
@@ -163,7 +169,7 @@ export function stepper(p: P) {
   const gateLanes: Lane[] = [];
   const events: ItemEvent[] = [];
   let bag: Bag = { tokens: p.bag.tokens, cash: p.bag.cash };
-  let last: Frame = { tau: 0, usd: 0, peak: 0, gap: DUMP.start, passed: 0, hits: 0, coins: 0 };
+  let last: Frame = { tau: 0, usd: 0, peak: 0, gap: D.start, passed: 0, hits: 0, coins: 0 };
   const maxK = Math.round(RUN_SECONDS / GRID);
   return {
     gateTaus,
@@ -186,7 +192,7 @@ export function stepper(p: P) {
           const taken = laneAt(tl, it.tau) === it.lane;
           if (taken && it.kind === "candle") {
             hits++;
-            bonus += DUMP.hit;
+            bonus += D.hit;
           }
           if (taken && it.kind === "coin") coins++;
           events.push({ item: it, taken });
@@ -196,13 +202,13 @@ export function stepper(p: P) {
           const lane = laneAt(tl, gateTaus[passed]);
           gateLanes.push(lane);
           bag = applyLane(bag, lane, g.price, p.pool.reserveUsd, p.rules);
-          bonus += gateDelta(lane, g.best);
+          bonus += gateDelta(lane, g.best, D);
           passed++;
         }
         const usd = bagUsd(bag, priceBefore(p.prices, realT(p, tau)));
         peak = Math.max(peak, usd);
         const draw = peak > 0 ? Math.max(0, 1 - usd / peak) : 0;
-        const gap = Math.min(DUMP.max, DUMP.start + bonus - DUMP.drift * tau - DUMP.drawdown * draw);
+        const gap = Math.min(D.max, D.start + bonus - D.drift * tau - D.drawdown * draw);
         last = { tau, usd, peak, gap, passed, hits, coins };
         out.push(last);
         if (gap <= 0) caught = tau;
@@ -234,8 +240,8 @@ export type Outcome = {
 };
 
 /** The run's result. Caught runs keep the bag value at the moment of the catch. */
-export function outcome(p: P & Pick<RunPack, "ghost">, tl: Timeline): Outcome {
-  const { frames, caughtAt, lanes } = walk(p, tl);
+export function outcome(p: P & Pick<RunPack, "ghost">, tl: Timeline, mode: Mode = "daily"): Outcome {
+  const { frames, caughtAt, lanes } = walk(p, tl, RUN_SECONDS, mode);
   const last = frames[frames.length - 1];
   return {
     caught: caughtAt !== null,

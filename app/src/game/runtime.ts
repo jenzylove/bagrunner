@@ -3,7 +3,7 @@ import { priceBefore } from "@/pack/build";
 import type { HintKind, Lane, RunPack } from "@/pack/types";
 import { Sound } from "./audio";
 import { initialLane, type LaneState } from "./lanes";
-import { COURSE, distAt, realT, stepper, tauAtDist, type Frame, type Timeline } from "./run";
+import { COURSE, distAt, realT, stepper, tauAtDist, type Frame, type Mode, type Timeline } from "./run";
 
 export type Status = "brief" | "intro" | "running" | "caught" | "finished";
 
@@ -13,6 +13,7 @@ export type Coin = { d: number; lane: Lane; alive: boolean; born: number };
 
 export type Runtime = {
   pack: RunPack;
+  mode: Mode;
   status: Status;
   tau: number;
   timeScale: number;
@@ -46,11 +47,12 @@ export type Runtime = {
 export const CHARGES = 1;
 export const HEIGHT_PER_LN = 5;
 
-export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound): Runtime {
-  const step = stepper(pack);
+export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound, mode: Mode = "daily"): Runtime {
+  const step = stepper(pack, mode);
   const p0 = priceBefore(pack.prices, pack.window.start + 60) || 1;
   return {
     pack,
+    mode,
     status: "brief",
     tau: 0,
     timeScale: 1,

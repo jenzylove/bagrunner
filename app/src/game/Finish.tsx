@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Lane, RunPack } from "@/pack/types";
 import type { RunResult } from "./Game";
 import { clock, LANE_CLASS, LANE_EMOJI, LANE_NAME, pct, usd } from "./format";
 import { realT } from "./run";
 import { Replay } from "./Replay";
+import { runnerTitle, saveRun, TITLE_AFTER, type Title } from "./titles";
 
 export function shareText(pack: RunPack, res: RunResult, url: string) {
   const strip = pack.gates.map((g, i) => (i < res.lanes.length ? LANE_EMOJI[res.lanes[i]] : "⬛")).join("");
@@ -17,6 +18,14 @@ export function shareText(pack: RunPack, res: RunResult, url: string) {
 export function Finish({ pack, result, onAgain, cta, scoreId }: { pack: RunPack; result: RunResult; onAgain: () => void; cta?: React.ReactNode; scoreId?: string | null }) {
   const [flipped, setFlipped] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [title, setTitle] = useState<{ t: Title | null; runs: number } | null>(null);
+  const saved = useRef(false);
+  useEffect(() => {
+    if (saved.current) return;
+    saved.current = true;
+    const h = saveRun(result.lanes.map((lane, i) => ({ lane, best: pack.gates[i].best })));
+    setTitle({ t: runnerTitle(h), runs: h.length });
+  }, [pack, result]);
   const theirs = pack.ghost.final.usd;
   const beat = !result.caught && result.finalUsd > theirs;
   const right = result.lanes.filter((l, i) => l === pack.gates[i].best).length;
@@ -75,6 +84,22 @@ export function Finish({ pack, result, onAgain, cta, scoreId }: { pack: RunPack;
             <div className="text-xs text-paper/50">{pct((theirs / pack.bag.startUsd - 1) * 100)} · from {usd(pack.bag.startUsd)}</div>
           </div>
         </div>
+
+        {title && (
+          <div className="rise flex items-baseline justify-between gap-3 border-b border-white/10 pb-3">
+            <span className="cond text-[11px] text-paper/65">Runner title</span>
+            {title.t ? (
+              <span className="text-right">
+                <span className="font-display text-gold">{title.t.name}</span>
+                <span className="block text-[12px] text-paper/60">{title.t.why}</span>
+              </span>
+            ) : (
+              <span className="text-[13px] text-paper/70">
+                {TITLE_AFTER - title.runs} more run{TITLE_AFTER - title.runs === 1 ? "" : "s"} to earn yours
+              </span>
+            )}
+          </div>
+        )}
 
         <Replay pack={pack} result={result} />
 
@@ -143,7 +168,7 @@ export function Finish({ pack, result, onAgain, cta, scoreId }: { pack: RunPack;
           </button>
         </div>
         <div className="flex justify-center gap-5 text-xs text-paper/55">
-          <a href="/play?next=1" className="hover:text-paper">
+          <a href={result.mode === "trenches" ? "/play?next=1&mode=trenches" : "/play?next=1"} className="hover:text-paper">
             Another wallet →
           </a>
           <a href={`/proof/${pack.id}`} className="hover:text-paper">

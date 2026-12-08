@@ -34,6 +34,7 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
       packId: result.packId,
       timeline: result.timeline,
       claimedUsd: result.finalUsd,
+      mode: result.mode,
       player: account?.address ?? null,
     })
       .then((r) => {
@@ -41,7 +42,7 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
         onScore?.(r.entry.id);
       })
       .catch((e) => setMsg(e.message))
-      .finally(() => fetch(`/api/board/${result.packId}`).then((r) => r.json()).then(setBoard).catch(() => {}));
+      .finally(() => fetch(`/api/board/${result.mode === "trenches" ? `${result.packId}--trenches` : result.packId}`).then((r) => r.json()).then(setBoard).catch(() => {}));
     if (own) fetch(`/api/verdict/${pack.id}`).then((r) => r.json()).then(setVerdict).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

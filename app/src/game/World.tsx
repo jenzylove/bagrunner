@@ -736,6 +736,71 @@ function Coins({ rt }: { rt: RtRef }) {
   );
 }
 
+// ---------------- live trending billboards (what is hot on Solana right now, from CoinGecko) ----------------
+
+const BOARD_GAP = 70;
+
+function Billboards({ rt }: { rt: RtRef }) {
+  const [items, setItems] = useState<{ symbol: string; h24: number }[]>([]);
+  useEffect(() => {
+    fetch("/api/trending")
+      .then((r) => r.json())
+      .then((j) => setItems(j.items ?? []))
+      .catch(() => {});
+  }, []);
+  const refs = useRef<(THREE.Group | null)[]>([]);
+  const span = Math.max(1, items.length) * BOARD_GAP;
+  useFrame(() => {
+    const r = rt.current;
+    if (!r) return;
+    items.forEach((_, k) => {
+      const g = refs.current[k];
+      if (!g) return;
+      const rel = ((((k * BOARD_GAP + 40 - r.dist) % span) + span) % span) - 10;
+      const d = r.dist + rel;
+      const side = k % 2 ? 1 : -1;
+      g.visible = r.status !== "brief" || rel < 120;
+      g.position.set(side * (LANE_WIDTH * 1.5 + 4.4), heightAt(r, d) + 5.4, -rel);
+      g.scale.setScalar(1.75);
+      g.rotation.y = -side * 0.55;
+    });
+  });
+  if (!items.length) return null;
+  return (
+    <>
+      {items.map((it, k) => {
+        const up = it.h24 >= 0;
+        const col = glow(up ? C.buy : C.sell, 2.2);
+        return (
+          <group key={it.symbol + k} ref={(el) => void (refs.current[k] = el)}>
+            <mesh position={[0, -2.6, -0.2]}>
+              <boxGeometry args={[0.18, 4, 0.18]} />
+              <meshStandardMaterial color="#1a1428" metalness={0.6} roughness={0.4} />
+            </mesh>
+            <mesh>
+              <boxGeometry args={[4.4, 2.3, 0.12]} />
+              <meshStandardMaterial color="#0b0816" roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 0, 0.07]}>
+              <planeGeometry args={[4.5, 2.4]} />
+              <meshBasicMaterial color={glow(k % 2 ? C.cyan : C.magenta, 1.6)} toneMapped={false} wireframe />
+            </mesh>
+            <Text font={FONT} fontSize={0.62} position={[0, 0.35, 0.08]} color="#f3efff" anchorX="center" anchorY="middle" maxWidth={4.1}>
+              {it.symbol.toUpperCase()}
+            </Text>
+            <Text font={FONT} fontSize={0.5} position={[0, -0.35, 0.08]} color={col} anchorX="center" anchorY="middle">
+              {`${up ? "+" : ""}${it.h24.toFixed(1)}%`}
+            </Text>
+            <Text font={FONT} fontSize={0.16} position={[0, -0.92, 0.08]} color="#9aa0c8" anchorX="center" anchorY="middle">
+              LIVE NOW · TRENDING ON COINGECKO
+            </Text>
+          </group>
+        );
+      })}
+    </>
+  );
+}
+
 // ---------------- post fx that react to hits ----------------
 
 function Fx({ rt }: { rt: RtRef }) {
@@ -772,6 +837,7 @@ export default function World({ rt, onStatus }: { rt: RtRef; onStatus: (s: Statu
         <Gate key={i} rt={rt} i={i} />
       ))}
       <Course rt={rt} />
+      <Billboards rt={rt} />
       <Coins rt={rt} />
       <Fx rt={rt} />
     </>

@@ -1,5 +1,6 @@
 // Scores, leaderboards and the live "beat the real wallet" counter. Server only.
 import { randomUUID } from "node:crypto";
+import type { Mode } from "@/game/run";
 import { verifyScore } from "@/pack/verdict";
 import type { Lane, RunPack } from "@/pack/types";
 import { readJSON, writeJSON } from "./store";
@@ -20,6 +21,7 @@ export type ScoreEntry = {
   right: number;
   beatThem: boolean;
   at: number;
+  mode?: Mode;
   memoTx?: string;
 };
 
@@ -37,8 +39,12 @@ export async function getPack(id: string): Promise<RunPack | null> {
   return readJSON<RunPack>(`packs/${id}.json`);
 }
 
-export async function getBoard(packId: string): Promise<Board> {
-  return (await readJSON<Board>(`boards/${packId}.json`)) ?? { packId, plays: 0, beatThem: 0, caught: 0, entries: [] };
+/** Daily and Trenches runs of the same wallet day rank on separate boards. */
+export const boardId = (packId: string, mode: Mode = "daily") => (mode === "trenches" ? `${packId}--trenches` : packId);
+
+export async function getBoard(id: string): Promise<Board> {
+  if (!/^[A-Za-z0-9-]{3,100}$/.test(id)) return { packId: id, plays: 0, beatThem: 0, caught: 0, entries: [] };
+  return (await readJSON<Board>(`boards/${id}.json`)) ?? { packId: id, plays: 0, beatThem: 0, caught: 0, entries: [] };
 }
 
 export async function getStats(): Promise<Stats> {
@@ -50,10 +56,11 @@ export async function getScore(id: string): Promise<ScoreEntry | null> {
   return readJSON<ScoreEntry>(`scores/${id}.json`);
 }
 
-export async function submitScore(input: { packId: string; timeline: unknown; claimedUsd: unknown; player?: string | null }) {
+export async function submitScore(input: { packId: string; timeline: unknown; claimedUsd: unknown; player?: string | null; mode?: unknown }) {
+  const mode: Mode = input.mode === "trenches" ? "trenches" : "daily";
   const pack = await getPack(input.packId);
   if (!pack) return { ok: false as const, status: 404, reason: "Unknown run." };
-  const checked = verifyScore(pack, input.timeline, input.claimedUsd);
+  const checked = verifyScore(pack, input.timeline, input.claimedUsd, mode);
   if (!checked.ok) return { ok: false as const, status: 422, reason: checked.reason };
   const player = typeof input.player === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(input.player) ? input.player : null;
   const entry: ScoreEntry = {
@@ -69,10 +76,11 @@ export async function submitScore(input: { packId: string; timeline: unknown; cl
     caught: checked.caught,
     right: checked.right,
     beatThem: !checked.caught && checked.finalUsd > pack.ghost.final.usd,
+    mode,
     at: Math.floor(Date.now() / 1000),
   };
   await writeJSON(`scores/${entry.id}.json`, entry);
-  const board = await getBoard(pack.id);
+  const board = await getBoard(boardId(pack.id, mode));
   board.plays++;
   if (entry.beatThem) board.beatThem++;
   if (entry.caught) board.caught++;
@@ -83,7 +91,7 @@ export async function submitScore(input: { packId: string; timeline: unknown; cl
   if (!prev) entries = [...entries, entry];
   else if (better(entry, prev) < 0) entries = [...entries.filter((e) => e.player !== player), entry];
   board.entries = entries.sort(better).slice(0, 100);
-  await writeJSON(`boards/${pack.id}.json`, board);
+  await writeJSON(`boards/${boardId(pack.id, mode)}.json`, board);
   const stats = await getStats();
   stats.plays++;
   if (entry.beatThem) stats.beatThem++;
@@ -99,10 +107,10 @@ export async function attachMemo(scoreId: string, tx: string) {
   if (!s) return;
   s.memoTx = tx;
   await writeJSON(`scores/${s.id}.json`, s);
-  const board = await getBoard(s.packId);
+  const board = await getBoard(boardId(s.packId, s.mode));
   const e = board.entries.find((x) => x.id === s.id);
   if (e) {
     e.memoTx = tx;
-    await writeJSON(`boards/${s.packId}.json`, board);
+    await writeJSON(`boards/${boardId(s.packId, s.mode)}.json`, board);
   }
 }

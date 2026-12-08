@@ -1,12 +1,12 @@
 // Score checks and the own wallet dollar verdict. Pure, unit tested.
-import { outcome, type Timeline } from "@/game/run";
+import { outcome, type Mode, type Timeline } from "@/game/run";
 import { round2, simulate } from "./build";
 import type { Lane, RunPack } from "./types";
 
 export type Checked = { ok: true; finalUsd: number; caught: boolean; right: number; lanes: Lane[]; hits: number; coins: number } | { ok: false; reason: string };
 
 /** The server's recompute: the lane timeline is the only input that counts. A claimed bag that differs is rejected. */
-export function verifyScore(pack: RunPack, timeline: unknown, claimedUsd: unknown): Checked {
+export function verifyScore(pack: RunPack, timeline: unknown, claimedUsd: unknown, mode: Mode = "daily"): Checked {
   const bad = { ok: false as const, reason: "The lane timeline is not valid for this run." };
   if (!Array.isArray(timeline) || timeline.length > 4000) return bad;
   let prev = -1;
@@ -16,7 +16,7 @@ export function verifyScore(pack: RunPack, timeline: unknown, claimedUsd: unknow
     if (typeof t !== "number" || !Number.isFinite(t) || t < prev || t < 0 || t > 200 || (l !== -1 && l !== 0 && l !== 1)) return bad;
     prev = t;
   }
-  const o = outcome(pack, timeline as Timeline);
+  const o = outcome(pack, timeline as Timeline, mode);
   if (typeof claimedUsd !== "number" || Math.abs(claimedUsd - o.finalUsd) > 0.011)
     return { ok: false, reason: "The claimed bag does not match the recomputed run." };
   return { ok: true, finalUsd: o.finalUsd, caught: o.caught, right: o.correct.filter(Boolean).length, lanes: o.lanes, hits: o.hits, coins: o.coins };

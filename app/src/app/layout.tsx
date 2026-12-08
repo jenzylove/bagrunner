@@ -9,8 +9,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(site),
   title: "BAGRUNNER",
   description: "Take over a real Solana wallet's real day. Outrun the Dump. See if you'd have done better than them.",
-  openGraph: { title: "BAGRUNNER", description: "Take over a real Solana wallet's real day. Outrun the Dump.", type: "website" },
-  twitter: { card: "summary_large_image", title: "BAGRUNNER", description: "Take over a real Solana wallet's real day. Outrun the Dump." },
+  openGraph: { title: "BAGRUNNER", description: "Take over a real Solana wallet's real day. Outrun the Dump.", type: "website", images: [{ url: "/api/og/daily", width: 800, height: 800 }] },
+  twitter: { card: "summary", title: "BAGRUNNER", description: "Take over a real Solana wallet's real day. Outrun the Dump.", images: ["/api/og/daily"] },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, themeColor: "#07050f" };
