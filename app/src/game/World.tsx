@@ -4,11 +4,12 @@ import { Text } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Bloom, ChromaticAberration, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { BlendFunction } from "postprocessing";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { priceBefore } from "@/pack/build";
 import type { Lane } from "@/pack/types";
 import { buzz } from "./audio";
+import { DumpModel, GateArchModel, RunnerModel, SellBridgeModel, useCoinMesh } from "./Models";
 import { currentX, LANE_WIDTH, laneX, switchProgress } from "./lanes";
 import { distAt, momentum, realT, RUN_SECONDS, speedAt } from "./run";
 import { heightAt, HEIGHT_PER_LN, nextGate, type Runtime, type Status } from "./runtime";
@@ -371,110 +372,38 @@ function City({ rt }: { rt: RtRef }) {
   );
 }
 
-// ---------------- the runner ----------------
+// ---------------- the runner (Blender model) ----------------
 
 function Runner({ rt }: { rt: RtRef }) {
   const root = useRef<THREE.Group>(null);
-  const armL = useRef<THREE.Group>(null);
-  const armR = useRef<THREE.Group>(null);
-  const legL = useRef<THREE.Group>(null);
-  const legR = useRef<THREE.Group>(null);
   const prevX = useRef(0);
-  const phase = useRef(0);
-  const suit = useMemo(() => new THREE.MeshStandardMaterial({ color: "#efeaff", roughness: 0.35, metalness: 0.2, emissive: "#3b2a7a", emissiveIntensity: 0.5 }), []);
-  const trim = useMemo(() => new THREE.MeshBasicMaterial({ color: glow(C.cyan, 2.6), toneMapped: false }), []);
-  const visor = useMemo(() => new THREE.MeshBasicMaterial({ color: glow(C.magenta, 2.4), toneMapped: false }), []);
-
   useFrame((_, rawDt) => {
     const r = rt.current;
     if (!r || !root.current) return;
     const dt = Math.min(rawDt, 0.05);
-    const now = performance.now();
-    const x = currentX(r.lane, now);
+    const x = currentX(r.lane, performance.now());
     const vx = (x - prevX.current) / Math.max(dt, 1e-3);
     prevX.current = x;
-    const running = r.status === "running" || r.status === "intro" || r.status === "finished";
-    const sp = r.status === "brief" ? 0.5 : running ? speedAt(r.tau) / 16 : 0;
-    phase.current += dt * 11 * sp * (r.status === "running" ? r.timeScale : 1);
-    const s = Math.sin(phase.current);
-    root.current.position.set(x, r.hNow + 0.05 + Math.abs(Math.cos(phase.current)) * 0.12 * Math.min(1, sp), 0);
+    root.current.position.set(x, r.hNow + 0.1, 0);
     root.current.rotation.z += (-vx * 0.018 - root.current.rotation.z) * 0.3;
-    if (r.fx.stumble > 0 && r.status === "running") {
-      root.current.rotation.x = -0.12 + Math.sin(r.fx.stumble * 18) * 0.35;
-    } else if (r.status === "caught") {
-      root.current.rotation.x += (-0.9 - root.current.rotation.x) * 0.08;
-      root.current.position.y = r.hNow + 0.05;
-    } else root.current.rotation.x = -0.12 * Math.min(1, sp);
-    if (r.status === "brief") root.current.rotation.y = 0;
-    armL.current!.rotation.x = s * 1.1;
-    armR.current!.rotation.x = -s * 1.1;
-    legL.current!.rotation.x = -s * 0.95;
-    legR.current!.rotation.x = s * 0.95;
+    if (r.status === "caught") root.current.rotation.x += (-0.9 - root.current.rotation.x) * 0.08;
+    else root.current.rotation.x = 0;
   });
-
   return (
-    <group ref={root}>
-      <group position={[0, 1.05, 0]}>
-        <mesh material={suit} castShadow>
-          <capsuleGeometry args={[0.32, 0.55, 6, 14]} />
-        </mesh>
-        <mesh material={trim} position={[0, 0.05, -0.31]}>
-          <boxGeometry args={[0.42, 0.05, 0.04]} />
-        </mesh>
-        {/* backpack: the bag */}
-        <mesh position={[0, 0.08, 0.34]}>
-          <boxGeometry args={[0.42, 0.5, 0.26]} />
-          <meshStandardMaterial color="#ffc83d" emissive="#ff9d00" emissiveIntensity={0.6} roughness={0.4} />
-        </mesh>
-        <group position={[0, 0.72, 0]}>
-          <mesh material={suit}>
-            <sphereGeometry args={[0.27, 20, 16]} />
-          </mesh>
-          <mesh material={visor} position={[0, 0.02, -0.2]}>
-            <boxGeometry args={[0.38, 0.11, 0.12]} />
-          </mesh>
-        </group>
-        <group ref={armL} position={[-0.42, 0.3, 0]}>
-          <mesh material={suit} position={[0, -0.32, 0]}>
-            <capsuleGeometry args={[0.09, 0.45, 4, 8]} />
-          </mesh>
-        </group>
-        <group ref={armR} position={[0.42, 0.3, 0]}>
-          <mesh material={suit} position={[0, -0.32, 0]}>
-            <capsuleGeometry args={[0.09, 0.45, 4, 8]} />
-          </mesh>
-        </group>
-      </group>
-      <group ref={legL} position={[-0.16, 0.72, 0]}>
-        <mesh material={suit} position={[0, -0.34, 0]}>
-          <capsuleGeometry args={[0.11, 0.5, 4, 8]} />
-        </mesh>
-        <mesh material={trim} position={[0, -0.66, -0.06]}>
-          <boxGeometry args={[0.2, 0.08, 0.3]} />
-        </mesh>
-      </group>
-      <group ref={legR} position={[0.16, 0.72, 0]}>
-        <mesh material={suit} position={[0, -0.34, 0]}>
-          <capsuleGeometry args={[0.11, 0.5, 4, 8]} />
-        </mesh>
-        <mesh material={trim} position={[0, -0.66, -0.06]}>
-          <boxGeometry args={[0.2, 0.08, 0.3]} />
-        </mesh>
-      </group>
-      <pointLight color="#9d7bff" intensity={5} distance={6} position={[0, 1.5, -0.8]} />
+    <group ref={root} scale={1.25}>
+      <RunnerModel rt={rt} />
+      <pointLight color="#9d7bff" intensity={5} distance={6} position={[0, 1.6, -0.8]} />
     </group>
   );
 }
 
-// ---------------- the Dump ----------------
+// ---------------- the Dump (Blender model) ----------------
 
 function Dump({ rt }: { rt: RtRef }) {
   const body = useRef<THREE.Group>(null);
-  const armL = useRef<THREE.Group>(null);
-  const armR = useRef<THREE.Group>(null);
   const hands = useRef<THREE.Group>(null);
   const light = useRef<THREE.PointLight>(null);
-  const skin = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1a0508", roughness: 0.8, metalness: 0.3, emissive: "#5a0008", emissiveIntensity: 0.6, flatShading: true }), []);
+  const skin = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1a0508", roughness: 0.85, metalness: 0.2, emissive: "#5a0008", emissiveIntensity: 0.6, flatShading: true }), []);
   const crack = useMemo(() => new THREE.MeshBasicMaterial({ color: glow(C.dump, 3), toneMapped: false }), []);
   const z = useRef(30);
 
@@ -484,17 +413,14 @@ function Dump({ rt }: { rt: RtRef }) {
     const t = state.clock.elapsedTime;
     const gap = r.frame?.gap ?? 30;
     let target = 7 + gap * 0.9;
-    if (r.status === "intro") target = 15 - smooth(r.introT / 2.6) * 0 + 1;
+    if (r.status === "intro") target = 16;
     if (r.status === "brief") target = 26;
-    if (r.status === "caught") target = 3.2;
+    if (r.status === "caught") target = 4.5;
     z.current += (target - z.current) * (r.status === "caught" ? 0.06 : 0.1);
     const x = r.status === "caught" ? currentX(r.lane, performance.now()) : 0;
-    body.current.position.set(x * 0.6, r.hNow - 0.5 + Math.abs(Math.sin(t * 3.2)) * 0.5, z.current);
-    body.current.rotation.y = Math.PI + Math.sin(t * 1.6) * 0.08;
-    const reach = r.status === "caught" ? -1.9 : -0.4 + Math.sin(t * 3.2) * 0.5;
-    armL.current!.rotation.x = reach;
-    armR.current!.rotation.x = r.status === "caught" ? -1.9 : -0.4 - Math.sin(t * 3.2) * 0.5;
-    // giant hands reach into view when it is close
+    body.current.position.set(x * 0.6, r.hNow, z.current);
+    body.current.rotation.y = Math.sin(t * 1.6) * 0.06;
+    // its giant fists reach into view when it is close
     const close = r.status === "running" ? clamp01(1 - gap / 11) : 0;
     if (hands.current) {
       hands.current.visible = close > 0.01;
@@ -509,70 +435,22 @@ function Dump({ rt }: { rt: RtRef }) {
 
   return (
     <>
-      <group ref={body} scale={2.6}>
-        <mesh material={skin} position={[0, 3.2, 0]}>
-          <dodecahedronGeometry args={[1.3, 0]} />
-        </mesh>
-        <mesh material={skin} position={[0, 4.7, 0.1]}>
-          <icosahedronGeometry args={[0.75, 0]} />
-        </mesh>
-        {/* eyes and mouth */}
-        <mesh material={crack} position={[-0.28, 4.8, 0.62]}>
-          <boxGeometry args={[0.28, 0.1, 0.1]} />
-        </mesh>
-        <mesh material={crack} position={[0.28, 4.8, 0.62]}>
-          <boxGeometry args={[0.28, 0.1, 0.1]} />
-        </mesh>
-        <mesh material={crack} position={[0, 4.42, 0.6]}>
-          <boxGeometry args={[0.5, 0.06, 0.1]} />
-        </mesh>
-        {/* glowing cracks: a falling chart on its chest */}
-        {[
-          [-0.6, 3.7, 0.4],
-          [-0.2, 3.3, -0.5],
-          [0.2, 2.9, 0.3],
-          [0.6, 2.5, -0.6],
-        ].map(([x, y, rz], k) => (
-          <mesh key={k} material={crack} position={[x, y, 1.12]} rotation={[0, 0, rz - 0.7]}>
-            <boxGeometry args={[0.6, 0.07, 0.05]} />
-          </mesh>
-        ))}
-        <group ref={armL} position={[-1.5, 3.8, 0]}>
-          <mesh material={skin} position={[0, -1.2, 0.3]}>
-            <boxGeometry args={[0.6, 2.4, 0.6]} />
-          </mesh>
-          <mesh material={skin} position={[0, -2.6, 0.5]}>
-            <dodecahedronGeometry args={[0.55, 0]} />
-          </mesh>
-        </group>
-        <group ref={armR} position={[1.5, 3.8, 0]}>
-          <mesh material={skin} position={[0, -1.2, 0.3]}>
-            <boxGeometry args={[0.6, 2.4, 0.6]} />
-          </mesh>
-          <mesh material={skin} position={[0, -2.6, 0.5]}>
-            <dodecahedronGeometry args={[0.55, 0]} />
-          </mesh>
-        </group>
-        <mesh material={skin} position={[-0.6, 1, 0]}>
-          <boxGeometry args={[0.7, 2.2, 0.7]} />
-        </mesh>
-        <mesh material={skin} position={[0.6, 1, 0]}>
-          <boxGeometry args={[0.7, 2.2, 0.7]} />
-        </mesh>
+      <group ref={body} scale={1.35}>
+        <DumpModel rt={rt} />
       </group>
       <group ref={hands}>
         {[-1, 1].map((s) => (
           <group key={s} position={[s * 3.4, 0, 0]} rotation={[0, 0, s * -0.5]}>
             <mesh material={skin}>
-              <boxGeometry args={[1.6, 0.5, 2]} />
+              <dodecahedronGeometry args={[1.1, 0]} />
             </mesh>
             {[-0.55, -0.18, 0.18, 0.55].map((f) => (
-              <mesh key={f} material={skin} position={[f, -0.1, -1.4]} rotation={[0.5, 0, 0]}>
-                <boxGeometry args={[0.26, 0.26, 1.2]} />
+              <mesh key={f} material={skin} position={[f, -0.1, -1.1]} rotation={[0.5, 0, 0]}>
+                <boxGeometry args={[0.3, 0.3, 1.1]} />
               </mesh>
             ))}
-            <mesh material={crack} position={[0, 0.26, 0]}>
-              <boxGeometry args={[1.2, 0.04, 0.08]} />
+            <mesh material={crack} position={[0, 0.5, 0.3]} rotation={[0, 0, 0.6]}>
+              <boxGeometry args={[1.2, 0.05, 0.08]} />
             </mesh>
           </group>
         ))}
@@ -588,17 +466,8 @@ function Arch({ lane }: { lane: Lane }) {
   const col = glow(LANE_COLORS[lane], 2.4);
   return (
     <group position={[laneX(lane), 0, 0]}>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 1.08, 1.7, 0]}>
-          <boxGeometry args={[0.16, 3.4, 0.16]} />
-          <meshBasicMaterial color={col} toneMapped={false} />
-        </mesh>
-      ))}
-      <mesh position={[0, 3.4, 0]}>
-        <boxGeometry args={[2.32, 0.2, 0.2]} />
-        <meshBasicMaterial color={col} toneMapped={false} />
-      </mesh>
-      <Text font={FONT} fontSize={lane === 1 ? 0.42 : 0.5} position={[0, 4.05, 0]} color={col} anchorX="center" anchorY="middle" outlineWidth={0.02} outlineColor="#000">
+      <GateArchModel color={LANE_COLORS[lane]} />
+      <Text font={FONT} fontSize={lane === 1 ? 0.42 : 0.5} position={[0, 4.15, 0]} color={col} anchorX="center" anchorY="middle" outlineWidth={0.02} outlineColor="#000">
         {LANE_LABELS[lane]}
       </Text>
       {/* lane floor glow */}
@@ -650,8 +519,6 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
   const whale = useRef<THREE.Mesh>(null);
   const crowd = useRef<THREE.Group>(null);
   const prints = useRef<THREE.Group>(null);
-  const bridge = useRef<THREE.Mesh>(null);
-  const debris = useRef<THREE.Group>(null);
   const footMat = useMemo(() => new THREE.MeshBasicMaterial({ color: glow(C.gold, 2.6), toneMapped: false, transparent: true }), []);
   const humanMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#9fe8ff", emissive: "#22e4ff", emissiveIntensity: 0.8 }), []);
   const cardMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#b48a5a", roughness: 1 }), []);
@@ -692,20 +559,6 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
         footMat.opacity = 0.6 + Math.sin(t * 6) * 0.3;
       }
     }
-    // Liquidity Sonar: a solid glowing bridge, or a crumbling one shedding debris
-    const sonar = used.includes("sonar") ? H.sonar : null;
-    if (bridge.current) {
-      bridge.current.visible = !!sonar;
-      (bridge.current.material as THREE.MeshBasicMaterial).color.copy(glow(sonar?.lean === -1 ? C.sell : C.cyan, 1.6));
-      (bridge.current.material as THREE.MeshBasicMaterial).opacity = sonar?.lean === -1 ? 0.25 + Math.random() * 0.25 : 0.45;
-    }
-    if (debris.current) {
-      debris.current.visible = !!sonar && sonar.lean === -1;
-      debris.current.children.forEach((c, k) => {
-        c.position.y = 3.4 - ((t * 2.2 + k * 0.37) % 3.4);
-        c.rotation.set(t * 3 + k, t * 2, 0);
-      });
-    }
   });
   return (
     <>
@@ -727,19 +580,26 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
           </mesh>
         ))}
       </group>
-      <mesh ref={bridge} rotation-x={-Math.PI / 2} position={[laneX(-1), 0.2, 1]} visible={false}>
-        <planeGeometry args={[2.1, 10]} />
-        <meshBasicMaterial transparent toneMapped={false} depthWrite={false} />
-      </mesh>
-      <group ref={debris} position={[laneX(-1), 0, 0]} visible={false}>
-        {Array.from({ length: 8 }, (_, k) => (
-          <mesh key={k} position={[((k % 4) - 1.5) * 0.5, 0, (k % 3) * 0.3]}>
-            <boxGeometry args={[0.22, 0.22, 0.22]} />
-            <meshBasicMaterial color={glow(C.sell, 2)} toneMapped={false} />
-          </mesh>
-        ))}
-      </group>
+      <SonarBridge rt={rt} i={i} />
     </>
+  );
+}
+
+function SonarBridge({ rt, i }: { rt: RtRef; i: number }) {
+  const [state, setState] = useState<"none" | "solid" | "crumbling">("none");
+  useFrame(() => {
+    const r = rt.current;
+    if (!r) return;
+    const sonar = r.revealed.get(i)?.includes("sonar") ? r.pack.gates[i].hints.sonar : null;
+    const next = !sonar ? "none" : sonar.lean === -1 ? "crumbling" : "solid";
+    if (next !== state) setState(next);
+  });
+  const r = rt.current;
+  if (state === "none" || !r) return null;
+  return (
+    <group position={[laneX(-1), 0.12, 5]}>
+      <SellBridgeModel crumbling={state === "crumbling"} rt={rt} gateDist={r.gateDists[i]} />
+    </group>
   );
 }
 
@@ -749,6 +609,8 @@ function Course({ rt }: { rt: RtRef }) {
   const bodies = useRef<THREE.InstancedMesh>(null);
   const wicks = useRef<THREE.InstancedMesh>(null);
   const coins = useRef<THREE.InstancedMesh>(null);
+  const coinMarks = useRef<THREE.InstancedMesh>(null);
+  const coin = useCoinMesh();
   const tmp = useMemo(() => new THREE.Object3D(), []);
   const MAXC = 40;
   const MAXK = 90;
@@ -779,15 +641,21 @@ function Course({ rt }: { rt: RtRef }) {
         nb++;
       } else if (it.kind === "coin" && nc < MAXK && st !== "got") {
         tmp.position.set(laneX(it.lane), y + 0.9 + Math.sin(t * 4 + it.id) * 0.08, -rel);
-        tmp.rotation.set(Math.PI / 2, 0, t * 4 + it.id);
+        tmp.rotation.set(0, t * 3 + it.id, 0);
         tmp.scale.setScalar(1);
         tmp.updateMatrix();
-        coins.current.setMatrixAt(nc++, tmp.matrix);
+        coins.current.setMatrixAt(nc, tmp.matrix);
+        coinMarks.current?.setMatrixAt(nc, tmp.matrix);
+        nc++;
       }
     }
     bodies.current.count = nb;
     wicks.current.count = nb;
     coins.current.count = nc;
+    if (coinMarks.current) {
+      coinMarks.current.count = nc;
+      coinMarks.current.instanceMatrix.needsUpdate = true;
+    }
     bodies.current.instanceMatrix.needsUpdate = true;
     wicks.current.instanceMatrix.needsUpdate = true;
     coins.current.instanceMatrix.needsUpdate = true;
@@ -802,10 +670,8 @@ function Course({ rt }: { rt: RtRef }) {
         <boxGeometry args={[0.12, 3.4, 0.12]} />
         <meshBasicMaterial color={glow(C.sell, 2.6)} toneMapped={false} />
       </instancedMesh>
-      <instancedMesh ref={coins} args={[undefined, undefined, MAXK]} frustumCulled={false}>
-        <cylinderGeometry args={[0.34, 0.34, 0.08, 20]} />
-        <meshBasicMaterial color={glow(C.gold, 2.2)} toneMapped={false} />
-      </instancedMesh>
+      <instancedMesh ref={coins} args={[coin.geometry, coin.material, MAXK]} frustumCulled={false} />
+      {coin.extra[0] && <instancedMesh ref={coinMarks} args={[coin.extra[0].geometry, coin.extra[0].material, MAXK]} frustumCulled={false} />}
     </>
   );
 }

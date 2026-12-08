@@ -87,9 +87,14 @@ export function course(p: Pick<RunPack, "id" | "gates" | "prices" | "window">): 
   const lanes: Lane[] = [-1, 0, 1];
   for (const s of slots) {
     if (s.move <= lo) {
+      // fixed number of random draws (never a random sort comparator: engines call it a different
+      // number of times, which would give the browser and the server different courses)
       const n = s.move <= veryLo ? 2 : 1;
-      const order = [...lanes].sort(() => rnd() - 0.5);
-      for (let k = 0; k < n; k++) items.push({ id: id++, tau: s.tau, lane: order[k], kind: "candle" });
+      const first = lanes[Math.floor(rnd() * 3)];
+      const rest = lanes.filter((l) => l !== first);
+      const second = rest[Math.floor(rnd() * 2)];
+      items.push({ id: id++, tau: s.tau, lane: first, kind: "candle" });
+      if (n === 2) items.push({ id: id++, tau: s.tau, lane: second, kind: "candle" });
     } else if (s.move >= hi) {
       const lane = lanes[Math.floor(rnd() * 3)];
       for (let k = 0; k < 4; k++) items.push({ id: id++, tau: round2(s.tau + k * 0.12), lane, kind: "coin" });
@@ -172,7 +177,8 @@ export function stepper(p: P) {
     done: () => caught !== null || k > maxK,
     advance(untilTau: number, tl: Timeline): Frame[] {
       const out: Frame[] = [];
-      const until = Math.min(Math.round(Math.min(untilTau, RUN_SECONDS) / GRID + 1e-9), maxK);
+      // floor, never round: a grid point after `untilTau` must not be resolved before the player can still switch
+      const until = Math.min(Math.floor(Math.min(untilTau, RUN_SECONDS) / GRID + 1e-9), maxK);
       for (; caught === null && k <= until; k++) {
         const tau = round2(k * GRID);
         while (next < items.length && items[next].tau <= tau) {

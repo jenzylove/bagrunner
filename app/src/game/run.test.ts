@@ -26,6 +26,32 @@ describe("run clock and timeline", () => {
 });
 
 describe.runIf(packs.length > 0)("runs on real packs", () => {
+  it("switches made between frames, the way the browser records them, replay identically on the server", () => {
+    let seed = 3;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const p of packs) {
+      for (let run = 0; run < 20; run++) {
+        const s = stepper(p);
+        const tl: Timeline = [];
+        let tau = 0;
+        while (!s.done() && tau < RUN_SECONDS + 0.5) {
+          tau += 0.008 + rnd() * 0.03;
+          s.advance(tau, tl);
+          if (rnd() < 0.08) {
+            // like recordLane: strictly after the current moment
+            const t = (Math.floor(tau * 1000) + 1) / 1000;
+            tl.push([t, (Math.floor(rnd() * 3) - 1) as Lane]);
+          }
+        }
+        s.advance(RUN_SECONDS, tl);
+        const o = outcome(p, tl);
+        expect(Math.round(s.last().usd * 100) / 100).toBe(o.finalUsd);
+        expect(s.caughtAt()).toBe(o.caughtAt);
+        expect(s.last().hits).toBe(o.hits);
+      }
+    }
+  });
+
   it("never catches a player who takes every right lane and dodges every wall", () => {
     for (const p of packs) {
       const o = outcome(p, botTimeline(p, p.gates.map((g) => g.best), 1));

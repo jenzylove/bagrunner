@@ -13,7 +13,10 @@ import { laneName, steer, swipeDir } from "./lanes";
 import { realT, RUN_SECONDS } from "./run";
 import { COURSE, type Timeline } from "./run";
 import { createRuntime, nextGate, powerWindow, recordLane, spareCharges, usePowerup, type Runtime, type Status } from "./runtime";
+import { preloadModels } from "./Models";
 import World from "./World";
+
+if (typeof window !== "undefined") preloadModels();
 
 const AfterRun = dynamic(() => import("./AfterRunWithAccount"), { ssr: false, loading: () => <div className="h-24" /> });
 
