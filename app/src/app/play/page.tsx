@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "BAGRUNNER · Run" };
 async function Play({ searchParams }: { searchParams: PageProps<"/play">["searchParams"] }) {
   const sp = await searchParams;
   const pack = typeof sp.pack === "string" ? sp.pack : undefined;
-  return <PlayClient pack={pack} next={sp.next === "1"} />;
+  return <PlayClient pack={pack} next={sp.next === "1"} own={sp.own === "1"} />;
 }
 
 export default function PlayPage(props: PageProps<"/play">) {

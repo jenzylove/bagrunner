@@ -1,0 +1,163 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { RunPack } from "@/pack/types";
+import type { Verdict } from "@/pack/verdict";
+import { useAccount } from "@/wallet/Account";
+import type { RunResult } from "./Game";
+import { usd } from "./format";
+
+type Entry = { id: string; name: string; finalUsd: number; caught: boolean; memoTx?: string };
+type Board = { plays: number; beatThem: number; entries: Entry[] };
+
+const post = async <T,>(url: string, body: unknown): Promise<T> => {
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? "Something went wrong. Try again.");
+  return j as T;
+};
+
+export function AfterRun({ pack, result, own }: { pack: RunPack; result: RunResult; own: boolean }) {
+  const { account, privyEnabled, connectPhantom, loginPrivy, signTx, error: accErr } = useAccount();
+  const [score, setScore] = useState<{ id: string; rank: number | null; player: string | null; memoTx?: string } | null>(null);
+  const [board, setBoard] = useState<Board | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const sent = useRef(false);
+
+  // submit once: the server recomputes the bag from the lanes
+  useEffect(() => {
+    if (sent.current) return;
+    sent.current = true;
+    post<{ entry: { id: string; player: string | null }; rank: number | null }>("/api/score", {
+      packId: result.packId,
+      lanes: result.lanes,
+      claimedUsd: result.finalUsd,
+      player: account?.address ?? null,
+    })
+      .then((r) => setScore({ id: r.entry.id, rank: r.rank, player: r.entry.player }))
+      .catch((e) => setMsg(e.message))
+      .finally(() => fetch(`/api/board/${result.packId}`).then((r) => r.json()).then(setBoard).catch(() => {}));
+    if (own) fetch(`/api/verdict/${pack.id}`).then((r) => r.json()).then(setVerdict).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // signing in after a guest run claims the score
+  useEffect(() => {
+    if (!account || !score || score.player) return;
+    post<{ entry: { player: string } }>("/api/score/claim", { scoreId: score.id, player: account.address })
+      .then((r) => setScore((s) => (s ? { ...s, player: r.entry.player } : s)))
+      .catch(() => {});
+  }, [account, score]);
+
+  const signScore = async () => {
+    if (!score || !account) return;
+    setBusy("sign");
+    setMsg(null);
+    try {
+      const { tx } = await post<{ tx: string }>("/api/memo/prepare", { scoreId: score.id, player: account.address });
+      const signed = await signTx(tx);
+      const { memoTx } = await post<{ memoTx: string }>("/api/memo/submit", { scoreId: score.id, player: account.address, tx: signed });
+      setScore({ ...score, memoTx });
+    } catch (e) {
+      setMsg((e as Error).message.includes("User rejected") ? "Signing was cancelled." : (e as Error).message);
+    }
+    setBusy(null);
+  };
+
+  const runOwn = async () => {
+    if (!account) return;
+    setBusy("own");
+    setMsg(null);
+    try {
+      const { id } = await post<{ id: string }>("/api/own", { address: account.address });
+      window.location.href = `/play?pack=${id}&own=1`;
+    } catch (e) {
+      setMsg((e as Error).message);
+      setBusy(null);
+    }
+  };
+
+  const beatPct = board && board.plays ? Math.round((board.beatThem / board.plays) * 100) : null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {own && verdict && (
+        <div className="glass rise rounded-3xl p-5 ring-2 ring-gold">
+          <div className="text-[10px] tracking-[0.35em] text-gold">YOUR DOLLAR VERDICT · YOUR REAL TRADES</div>
+          <p className="font-display mt-2 text-lg leading-snug sm:text-xl">{verdict.headline}</p>
+          <p className="mt-2 text-sm text-gold">{verdict.habit}</p>
+          <div className="mt-3 grid gap-1">
+            {verdict.leaks.map((l) => (
+              <div key={l.gate} className="text-xs text-paper/70">
+                · {l.text}
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-[10px] text-paper/40">
+            Best lanes follow BAGRUNNER&apos;s rules (half the bag per move, real price path). Past trades only, not advice.
+          </p>
+        </div>
+      )}
+
+      <div className="glass rise rounded-3xl p-4 sm:p-5">
+        <div className="flex items-baseline justify-between text-[10px] tracking-[0.3em] text-paper/50">
+          <span>LEADERBOARD · THIS WALLET DAY</span>
+          {board && <span>{board.plays} runs{beatPct !== null ? ` · ${beatPct}% beat them` : ""}</span>}
+        </div>
+        {score?.rank && <div className="font-display mt-1 text-lg">You are #{score.rank}</div>}
+        <div className="mt-2 grid gap-1">
+          {(board?.entries ?? []).slice(0, 5).map((e, i) => (
+            <div key={e.id} className={`flex justify-between text-xs ${e.id === score?.id ? "text-gold" : "text-paper/70"}`}>
+              <span>
+                {i + 1}. {e.name} {e.memoTx && <span title="Signed on Solana">✍️</span>}
+              </span>
+              <span>{e.caught ? `caught · ${usd(e.finalUsd)}` : usd(e.finalUsd)}</span>
+            </div>
+          ))}
+          {!board && <div className="text-xs text-paper/40">Loading…</div>}
+        </div>
+      </div>
+
+      {!account ? (
+        <div className="glass rise rounded-3xl p-5">
+          <div className="font-display text-lg">Run again? Save your bag.</div>
+          <p className="mt-1 text-xs text-paper/60">Sign in to keep your score on the board and sign it on Solana.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {privyEnabled && (
+              <button onClick={loginPrivy} className="font-display rounded-2xl bg-paper py-3 text-sm text-ink">
+                Google or email
+              </button>
+            )}
+            <button onClick={connectPhantom} className="font-display rounded-2xl bg-[#ab9ff2] py-3 text-sm text-ink">
+              Phantom
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="glass rise rounded-3xl p-5">
+          <div className="text-[10px] tracking-[0.3em] text-paper/50">
+            SIGNED IN · {account.address.slice(0, 4)}…{account.address.slice(-4)}
+          </div>
+          {score?.memoTx ? (
+            <a href={`https://solscan.io/tx/${score.memoTx}`} target="_blank" rel="noreferrer" className="mt-2 block text-sm text-buy underline">
+              Score signed on Solana. View the memo transaction →
+            </a>
+          ) : (
+            <button onClick={signScore} disabled={!score || busy !== null} className="font-display mt-3 w-full rounded-2xl bg-white/10 py-3 text-sm disabled:opacity-40">
+              {busy === "sign" ? "Signing…" : "Sign my score on Solana"}
+            </button>
+          )}
+          {!own && (
+            <button onClick={runOwn} disabled={busy !== null} className="font-display mt-2 w-full rounded-2xl bg-gold py-4 text-ink disabled:opacity-60">
+              {busy === "own" ? "Reading your last 3 days from CoinGecko…" : "Now run your own wallet"}
+            </button>
+          )}
+          <p className="mt-2 text-[10px] text-paper/40">Signing a score is free for you. It proves who claimed it, the server checks the number.</p>
+        </div>
+      )}
+      {(msg || accErr) && <p className="text-center text-xs text-sell">{msg ?? accErr}</p>}
+    </div>
+  );
+}

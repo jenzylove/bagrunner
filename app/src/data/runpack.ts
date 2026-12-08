@@ -13,6 +13,7 @@ import {
   trendingPools,
   walletPnl,
   walletRecentTimes,
+  walletAnyTrades,
   walletTokenTrades,
 } from "./coingecko";
 
@@ -78,7 +79,22 @@ export async function buildPack(wallet: string, token: string, opts: { now?: num
   return assemble(raw, rules);
 }
 
-export type Candidate = { wallet: string; token: string; symbol: string; dex: string; moments: number; trades: number };
+/** For an own wallet run: the non major token this wallet traded most (by USD) in its latest trades. */
+export async function busiestToken(wallet: string, now = Math.floor(Date.now() / 1000)): Promise<string | null> {
+  const page = await walletAnyTrades(wallet, now - 3 * DAY, now);
+  const by = new Map<string, { usd: number; n: number }>();
+  for (const a of page) {
+    for (const tok of [a.from_token_address, a.to_token_address]) {
+      if (MAJORS.has(tok)) continue;
+      const cur = by.get(tok) ?? { usd: 0, n: 0 };
+      by.set(tok, { usd: cur.usd + Number(a.volume_in_usd), n: cur.n + 1 });
+    }
+  }
+  const best = [...by].filter(([, v]) => v.n >= 2).sort((a, b) => b[1].usd - a[1].usd)[0];
+  return best ? best[0] : null;
+}
+
+export type Candidate ={ wallet: string; token: string; symbol: string; dex: string; moments: number; trades: number };
 
 /** The curation agent's first pass: dramatic tokens, then wallets with several real moments on them. */
 export async function findCandidates(opts: { pools?: number; walletsPerPool?: number; now?: number; log?: (s: string) => void } = {}): Promise<Candidate[]> {

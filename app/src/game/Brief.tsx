@@ -3,7 +3,7 @@
 import type { HintKind, RunPack } from "@/pack/types";
 import { clock, dayLabel, HINT_ORDER, POWERUPS, usd } from "./format";
 
-export function Brief({ pack, picked, setPicked, onRun }: { pack: RunPack; picked: HintKind[]; setPicked: (k: HintKind[]) => void; onRun: () => void }) {
+export function Brief({ pack, picked, setPicked, onRun, own = false }: { pack: RunPack; picked: HintKind[]; setPicked: (k: HintKind[]) => void; onRun: () => void; own?: boolean }) {
   const toggle = (k: HintKind) => {
     if (picked.includes(k)) setPicked(picked.filter((x) => x !== k));
     else if (picked.length < 3) setPicked([...picked, k]);
@@ -14,7 +14,7 @@ export function Brief({ pack, picked, setPicked, onRun }: { pack: RunPack; picke
     <div className="absolute inset-0 z-20 flex items-end justify-center overflow-y-auto bg-gradient-to-t from-ink via-ink/70 to-transparent p-3 sm:items-center sm:p-6">
       <div className="glass rise w-full max-w-lg rounded-3xl p-5 sm:p-7">
         <div className="flex items-center justify-between text-[10px] tracking-[0.3em] text-paper/50">
-          <span>DAILY WALLET · DOSSIER</span>
+          <span>{own ? "YOUR WALLET · YOUR REAL DAY" : "DAILY WALLET · DOSSIER"}</span>
           <span>{dayLabel(pack.window.start)}</span>
         </div>
         <div className="mt-3 flex items-center gap-3">

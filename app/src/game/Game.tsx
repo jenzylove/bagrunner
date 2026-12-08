@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { priceBefore } from "@/pack/build";
 import type { HintKind, Lane, RunPack } from "@/pack/types";
 import { Sound } from "./audio";
+import { AfterRun } from "./AfterRun";
 import { Brief } from "./Brief";
 import { Finish } from "./Finish";
 import { clock, HINT_ORDER, LANE_NAME, pct, POWERUPS, usd } from "./format";
@@ -23,7 +24,7 @@ export type RunResult = {
   powerupsUsed: number;
 };
 
-export default function Game({ packId, onResult }: { packId?: string; onResult?: (r: RunResult, pack: RunPack) => void }) {
+export default function Game({ packId, own = false, onResult }: { packId?: string; own?: boolean; onResult?: (r: RunResult, pack: RunPack) => void }) {
   const [pack, setPack] = useState<RunPack | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("brief");
@@ -43,7 +44,7 @@ export default function Game({ packId, onResult }: { packId?: string; onResult?:
           const idx = await fetch("/api/daily").then((r) => (r.ok ? r.json() : Promise.reject(new Error("no daily wallet"))));
           id = idx.daily as string;
         }
-        const p: RunPack = await fetch(`/packs/${id}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("pack not found"))));
+        const p: RunPack = await fetch(`/api/pack/${id}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("pack not found"))));
         if (dead) return;
         rt.current = createRuntime(p, picked, sound!);
         setPack(p);
@@ -128,11 +129,11 @@ export default function Game({ packId, onResult }: { packId?: string; onResult?:
         </div>
       )}
 
-      {pack && status === "brief" && <Brief pack={pack} picked={picked} setPicked={setPicked} onRun={start} />}
+      {pack && status === "brief" && <Brief pack={pack} picked={picked} setPicked={setPicked} onRun={start} own={own} />}
       {pack && (status === "intro" || status === "running" || ((status === "caught" || status === "finished") && !result)) && (
         <Hud rt={rt} key={runId} />
       )}
-      {pack && result && <Finish pack={pack} result={result} onAgain={start} />}
+      {pack && result && <Finish pack={pack} result={result} onAgain={start} cta={<AfterRun key={runId} pack={pack} result={result} own={own} />} />}
 
       <button
         className="pointer-events-auto absolute bottom-2 left-3 z-30 text-[11px] text-paper/45 hover:text-paper"

@@ -100,6 +100,12 @@ export async function walletTokenTrades(wallet: string, token: string, from: num
   return raw.map((r) => normTrade(r, token)).filter((x): x is Trade => !!x).sort((a, b) => a.t - b.t);
 }
 
+/** The wallet's trades on any token in a time range (raw attributes). */
+export async function walletAnyTrades(wallet: string, from: number, to: number, maxPages = 3) {
+  const raw = await walk<RawTrade>(`/onchain/networks/${NET}/wallets/${wallet}/trades`, { from, to, per_page: 100 }, maxPages, 600);
+  return raw.map((r) => r.attributes);
+}
+
 /** The wallet's latest trades on any token (times only), for the bot signal. */
 export async function walletRecentTimes(wallet: string): Promise<number[]> {
   const page = await cg<Page<RawTrade>>(`/onchain/networks/${NET}/wallets/${wallet}/trades`, { per_page: 100 }, { cacheSec: 3600 });
