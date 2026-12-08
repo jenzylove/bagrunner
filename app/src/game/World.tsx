@@ -132,6 +132,9 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
         r.fx.shake = Math.max(r.fx.shake, 0.35);
       }
       r.sound.intensity = clamp01(1 - r.frame.gap / 30);
+      // each Dump footstep shakes the camera a little once it is close
+      const stomp = Math.sin(state.clock.elapsedTime * Math.PI * 2 * 1.05);
+      if (r.frame.gap < 14 && stomp > 0.97) r.fx.shake = Math.max(r.fx.shake, 0.25 + clamp01(1 - r.frame.gap / 14) * 0.5);
       r.coinsCollected = r.frame.coins;
       r.fx.stumble = Math.max(0, r.fx.stumble - dt);
       // burst coins from a right call fly into the bag (visual only)
@@ -488,6 +491,7 @@ function Gate({ rt, i }: { rt: RtRef; i: number }) {
     const d = r.gateDists[i];
     const rel = d - r.dist;
     g.current.visible = rel > -6 && rel < 190 && r.status !== "brief";
+    g.current.matrixWorldAutoUpdate = g.current.visible;
     if (!g.current.visible) return;
     g.current.position.set(0, heightAt(r, d), -rel);
     const passed = rel < 0;
@@ -526,6 +530,7 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
     const r = rt.current;
     if (!r) return;
     const used = r.revealed.get(i) ?? [];
+    if (!used.length || r.gateDists[i] - r.dist > 200 || r.gateDists[i] < r.dist - 8) return;
     const H = r.pack.gates[i].hints;
     const t = state.clock.elapsedTime;
     const laneOf = (l: Lane | null) => (l === null ? null : laneX(l));
@@ -803,7 +808,7 @@ function Billboards({ rt }: { rt: RtRef }) {
 
 // ---------------- post fx that react to hits ----------------
 
-function Fx({ rt }: { rt: RtRef }) {
+function Fx({ rt, lite }: { rt: RtRef; lite: boolean }) {
   const offset = useMemo(() => new THREE.Vector2(0, 0), []);
   useFrame(() => {
     const r = rt.current;
@@ -812,15 +817,21 @@ function Fx({ rt }: { rt: RtRef }) {
     offset.set(k, k * 0.6);
   });
   return (
-    <EffectComposer multisampling={0}>
-      <Bloom intensity={1.05} luminanceThreshold={0.55} mipmapBlur />
-      <ChromaticAberration offset={offset} blendFunction={BlendFunction.NORMAL} radialModulation={false} modulationOffset={0} />
-      <Vignette eskil={false} offset={0.22} darkness={0.8} />
-    </EffectComposer>
+    lite ? (
+      <EffectComposer multisampling={0}>
+        <Bloom intensity={1} luminanceThreshold={0.6} mipmapBlur levels={4} />
+      </EffectComposer>
+    ) : (
+      <EffectComposer multisampling={0}>
+        <Bloom intensity={1.05} luminanceThreshold={0.55} mipmapBlur />
+        <ChromaticAberration offset={offset} blendFunction={BlendFunction.NORMAL} radialModulation={false} modulationOffset={0} />
+        <Vignette eskil={false} offset={0.22} darkness={0.8} />
+      </EffectComposer>
+    )
   );
 }
 
-export default function World({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) {
+export default function World({ rt, onStatus, lite = false }: { rt: RtRef; onStatus: (s: Status) => void; lite?: boolean }) {
   const gates = rt.current?.pack.gates.length ?? 0;
   return (
     <>
@@ -839,7 +850,7 @@ export default function World({ rt, onStatus }: { rt: RtRef; onStatus: (s: Statu
       <Course rt={rt} />
       <Billboards rt={rt} />
       <Coins rt={rt} />
-      <Fx rt={rt} />
+      <Fx rt={rt} lite={lite} />
     </>
   );
 }

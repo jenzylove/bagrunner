@@ -91,6 +91,8 @@ export class Sound {
     const riff = [0, 0, 12, 0, 3, 0, 15, 3, 7, 7, 19, 7, 5, 5, 17, 10];
     const root = [36, 36, 39, 34][Math.floor(b / 16) % 4];
     if (s % 2 === 0 || this.intensity > 0.5) this.bass(t, root + riff[s] - (riff[s] > 11 && this.intensity < 0.3 ? 12 : 0));
+    // the Dump's footsteps: a heavy low thud every half bar, louder as it closes in
+    if (this.intensity > 0.2 && s % 8 === 0) this.rumble(t, 0.15 + this.intensity * 0.6);
     // drum build before a gate
     if (this.signal > 0.05) {
       const every = this.signal > 0.66 ? 1 : this.signal > 0.33 ? 2 : 4;
@@ -155,6 +157,29 @@ export class Sound {
     o.connect(g).connect(this.music);
     o.start(t);
     o.stop(t + 0.22);
+  }
+
+  private rumble(t: number, v: number) {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(70, t);
+    o.frequency.exponentialRampToValueAtTime(28, t + 0.35);
+    this.env(g, t, v, 0.45);
+    o.connect(g).connect(this.music);
+    o.start(t);
+    o.stop(t + 0.5);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.value = 160;
+    const g2 = ctx.createGain();
+    this.env(g2, t, v * 0.5, 0.3);
+    src.connect(f).connect(g2).connect(this.music);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + 0.32);
   }
 
   private bass(t: number, midi: number) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import dynamic from "next/dynamic";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -42,6 +43,11 @@ export default function Game({ packId, own = false, mode = "daily", onResult }: 
   const [result, setResult] = useState<RunResult | null>(null);
   const [muted, setMuted] = useState(false);
   const [scoreId, setScoreId] = useState<string | null>(null);
+  // adaptive quality: phones that cannot hold the frame rate get a lower resolution and lighter effects
+  const [dpr, setDpr] = useState(1.5);
+  const [lite, setLite] = useState(false);
+  // ?fps=1 shows a frame rate counter, for checking real phones
+  const showFps = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fps");
   const rt = useRef<Runtime | null>(null);
   const sound = useMemo(() => (typeof window === "undefined" ? null : new Sound()), []);
 
@@ -126,13 +132,26 @@ export default function Game({ packId, own = false, mode = "daily", onResult }: 
       {pack && (
         <Canvas
           key={pack.id}
-          dpr={[1, 1.6]}
+          dpr={dpr}
           camera={{ fov: 62, near: 0.1, far: 400, position: [0, 3, 8] }}
           gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
           className="!absolute inset-0"
         >
           <Suspense fallback={null}>
-            <World rt={rt} onStatus={onStatus} />
+            <PerformanceMonitor
+              onDecline={() => {
+                setLite(true);
+                setDpr((d) => Math.max(0.75, d - 0.35));
+              }}
+              onIncline={() => setDpr((d) => Math.min(1.5, d + 0.25))}
+              flipflops={3}
+              onFallback={() => {
+                setLite(true);
+                setDpr(0.75);
+              }}
+            >
+              <World rt={rt} onStatus={onStatus} lite={lite} />
+            </PerformanceMonitor>
           </Suspense>
         </Canvas>
       )}
@@ -161,6 +180,7 @@ export default function Game({ packId, own = false, mode = "daily", onResult }: 
       >
         {muted ? "🔇 sound off" : "🔊 sound on"}
       </button>
+      {showFps && <FpsMeter dpr={dpr} lite={lite} />}
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="absolute right-3 bottom-2 z-30 rounded-full bg-ink/80 px-2.5 py-1 text-[11px] text-paper/60 hover:text-paper">
         Data by CoinGecko API
       </a>
@@ -256,7 +276,7 @@ function useSnap(rt: React.MutableRefObject<Runtime | null>): Snap | null {
     let last = 0;
     const tick = (t: number) => {
       raf = requestAnimationFrame(tick);
-      if (t - last < 80) return;
+      if (t - last < 120) return;
       last = t;
       const r = rt.current;
       if (!r) return;
@@ -357,7 +377,7 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
           {s.revealed.map((k) => {
             const h = hintGate.hints[k];
             return (
-              <div key={k} className="glass rise rounded-2xl border-l-2 border-cyan px-3 py-2">
+              <div key={k} className="rise rounded-2xl border-l-2 border-cyan bg-ink/85 px-3 py-2">
                 <div className="cond flex items-center gap-1.5 text-[11px] text-cyan">
                   <span className="text-sm">{POWERUPS[k].icon}</span>
                   {POWERUPS[k].name}
@@ -443,3 +463,28 @@ function Spark({ pack, until }: { pack: RunPack; until: number }) {
 }
 
 export { RUN_SECONDS };
+
+function FpsMeter({ dpr, lite }: { dpr: number; lite: boolean }) {
+  const [fps, setFps] = useState(0);
+  useEffect(() => {
+    let n = 0;
+    let raf = 0;
+    let t0 = performance.now();
+    const f = (t: number) => {
+      n++;
+      if (t - t0 >= 1000) {
+        setFps(Math.round((n * 1000) / (t - t0)));
+        n = 0;
+        t0 = t;
+      }
+      raf = requestAnimationFrame(f);
+    };
+    raf = requestAnimationFrame(f);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <div className="pointer-events-none absolute top-24 right-3 z-40 rounded bg-ink/90 px-2 py-1 font-mono text-[11px] text-buy">
+      {fps} fps · dpr {dpr.toFixed(2)}{lite ? " · lite" : ""}
+    </div>
+  );
+}
