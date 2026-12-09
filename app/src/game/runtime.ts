@@ -43,6 +43,7 @@ export type Runtime = {
   endT: number;
   roared: Set<number>;
   idle: number; // distance covered by the title glide
+  teach: "pending" | "active" | "done"; // first run only: the first gate teaches power ups
   lnSum: Float64Array; // prefix sums of ln(price) per minute, for a smooth road
 };
 
@@ -84,6 +85,7 @@ export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound, m
     endT: 0,
     roared: new Set(),
     idle: 0,
+    teach: typeof localStorage !== "undefined" && localStorage.getItem("bagrunner.taught") ? "done" : "pending",
     lnSum: prefixLn(pack.prices.close),
   };
 }
@@ -166,4 +168,12 @@ export function smoothLnAt(rt: Runtime, t: number): number {
   const lo = t - SMOOTH_MIN * 60;
   const span = (hi - lo) / 60;
   return (at(hi) - at(lo)) / span;
+}
+
+export function endTeach(rt: Runtime) {
+  if (rt.teach !== "active") return;
+  rt.teach = "done";
+  try {
+    localStorage.setItem("bagrunner.taught", "1");
+  } catch {}
 }

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { assemble, type RawDay } from "./assemble";
-import { applyLane, chooseWindow, clusterTrades, labelGates, laneFromChange, priceBefore, priceSeries, replayTrades, simulate, startBag } from "./build";
+import { applyLane, chooseWindow, clusterTrades, EARLY_GATE_MIN, labelGates, laneFromChange, planGates, priceBefore, priceSeries, replayTrades, simulate, startBag } from "./build";
 import { botWallets, hintsFor, realisedProfit } from "./hints";
 import { identify } from "./identity";
 import { DEFAULT_RULES, type Candle, type RunPack, type Trade } from "./types";
@@ -72,6 +72,19 @@ describe("wallet moments", () => {
     const w = chooseWindow(cl, T0 + 10 * 3600)!;
     expect(w.end).toBeLessThanOrEqual(T0 + 10 * 3600);
     expect(w.end - w.start).toBe(86400);
+  });
+});
+
+describe("pacing", () => {
+  it("adds a real early market moment when the wallet's first move comes late in the day", () => {
+    const candles: Candle[] = [];
+    for (let m = 0; m < 24 * 60; m++) candles.push([T0 + m * 60, 1, 1, 1, 1, m === 60 ? 90000 : 100]);
+    const s = priceSeries(candles, T0, T0 + 86400);
+    const late = clusterTrades([tr(T0 + 6 * 3600, "buy", 10, 1), tr(T0 + 12 * 3600, "sell", 10, 1)], 20);
+    const plans = planGates(late, s, { start: T0, end: T0 + 86400 }, DEFAULT_RULES);
+    expect(plans[0].kind).toBe("volume");
+    expect(plans[0].t).toBeLessThanOrEqual(T0 + EARLY_GATE_MIN * 60);
+    expect(plans.filter((g) => g.kind === "wallet").length).toBe(2);
   });
 });
 

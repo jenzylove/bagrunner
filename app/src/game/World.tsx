@@ -12,7 +12,7 @@ import { buzz } from "./audio";
 import { DumpModel, GateArchModel, RunnerModel, SellBridgeModel, useCoinMesh } from "./Models";
 import { currentX, LANE_WIDTH, laneX, switchProgress } from "./lanes";
 import { distAt, momentum, realT, RUN_SECONDS, speedAt } from "./run";
-import { heightAt, HEIGHT_PER_LN, nextGate, smoothLnAt, type Runtime, type Status } from "./runtime";
+import { heightAt, HEIGHT_PER_LN, nextGate, powerWindow, smoothLnAt, type Runtime, type Status } from "./runtime";
 
 type RtRef = React.MutableRefObject<Runtime | null>;
 
@@ -61,7 +61,9 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
     } else if (r.status === "running") {
       const ng = nextGate(r);
       const approach = ng >= 0 && r.gateTaus[ng] - r.tau < 0.7;
-      if (approach) r.timeScale += (0.5 - r.timeScale) * 0.25;
+      if (r.teach === "pending" && powerWindow(r) >= 0 && r.gateTaus[ng] - r.tau < 4) r.teach = "active";
+      if (r.teach === "active") r.timeScale += (0.3 - r.timeScale) * 0.2;
+      else if (approach) r.timeScale += (0.5 - r.timeScale) * 0.25;
       else r.timeScale += (1 - r.timeScale) * 0.35;
       r.sound.duck(approach);
       r.tau += dt * r.timeScale;
@@ -382,6 +384,19 @@ function windowTexture() {
   return t;
 }
 
+/** Sample the window texture by world position (about one window per metre), not by stretched box UVs. */
+function worldWindows(shader: { vertexShader: string; fragmentShader: string }) {
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", "#include <common>\nvarying vec3 vWinPos;")
+    .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWinPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;");
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nvarying vec3 vWinPos;")
+    .replace(
+      "#include <emissivemap_fragment>",
+      "vec4 emissiveColor = texture2D(emissiveMap, vec2((vWinPos.x + vWinPos.z) * 0.125, vWinPos.y * 0.031));\ntotalEmissiveRadiance *= emissiveColor.rgb;",
+    );
+}
+
 const BUILDINGS = 150;
 const CITY_SPAN = 280;
 
@@ -439,7 +454,7 @@ function City({ rt }: { rt: RtRef }) {
     <>
       <instancedMesh ref={towers} args={[undefined, undefined, BUILDINGS]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#0b0f1e" roughness={0.6} metalness={0.5} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={1.1} />
+        <meshStandardMaterial color="#0b0f1e" roughness={0.6} metalness={0.5} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={1.1} onBeforeCompile={worldWindows} />
       </instancedMesh>
       <instancedMesh ref={tops} args={[undefined, undefined, BUILDINGS]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />

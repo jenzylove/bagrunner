@@ -60,11 +60,12 @@ export function Mission({ pack, onRun, own = false, mode = "daily" }: { pack: Ru
         </div>
 
         <ul className="mt-6 space-y-3 text-[15px] leading-snug">
-          <li className="flex gap-3">
-            <span className="w-24 shrink-0 text-[13px] font-semibold">
-              <span className="text-sell">⬅ SELL</span> <span className="text-paper/80">⬆ HOLD</span> <span className="text-buy">➡ BUY</span>
-            </span>
-            <span className="text-paper/80">At each real moment, pick a lane.</span>
+          <li>
+            <div className="text-[14px] font-bold">
+              <span className="text-sell">⬅ SELL</span> <span className="text-paper/40">·</span> <span className="text-paper">⬆ HOLD</span> <span className="text-paper/40">·</span>{" "}
+              <span className="text-buy">➡ BUY MORE</span>
+            </div>
+            <div className="mt-0.5 text-paper/80">At each real moment, pick a lane.</div>
           </li>
           <li className="flex gap-3">
             <span className="w-24 shrink-0 text-[13px] font-semibold text-buy">Right call</span>

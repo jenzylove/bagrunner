@@ -145,8 +145,19 @@ export function planGates(
     if (chosen.length >= max) break;
     if (fits(v.t) && !near(v.t)) chosen.push({ t: v.t, kind: "volume", ghost: 0, ghostUsd: 0 });
   }
+  // pacing: the first decision should come within a few seconds of RUN. If no gate falls early in the day,
+  // add the biggest real volume spike from that early stretch (it may make a seventh gate).
+  const earlyEnd = window.start + EARLY_GATE_MIN * 60;
+  const firstT = chosen.length ? Math.min(...chosen.map((g) => g.t)) : Infinity;
+  if (firstT > earlyEnd) {
+    const early = volumeSpikes(s).find((v) => v.t >= lo && v.t <= earlyEnd && v.t <= firstT - gap && !near(v.t));
+    if (early) chosen.push({ t: early.t, kind: "volume", ghost: 0, ghostUsd: 0 });
+  }
   return chosen.sort((a, b) => a.t - b.t);
 }
+
+/** The first gate should sit within this many real minutes of the day's start (about 6 game seconds). */
+export const EARLY_GATE_MIN = 100;
 
 export function laneFromChange(changePct: number, thresholdPct: number): Lane {
   if (changePct <= -thresholdPct) return -1;

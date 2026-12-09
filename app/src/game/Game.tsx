@@ -4,8 +4,8 @@ import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import dynamic from "next/dynamic";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { priceBefore } from "@/pack/build";
-import type { HintKind, Lane, RunPack } from "@/pack/types";
+import { applyLane, bagUsd, priceBefore, replayTrades } from "@/pack/build";
+import type { Bag, HintKind, Lane, RunPack } from "@/pack/types";
 import { Sound } from "./audio";
 import { Mission, Title } from "./Screens";
 import { Finish } from "./Finish";
@@ -13,7 +13,7 @@ import { clock, HINT_ORDER, LANE_NAME, pct, POWERUPS, usd } from "./format";
 import { laneName, steer, swipeDir } from "./lanes";
 import { realT, RUN_SECONDS } from "./run";
 import { COURSE, type Mode, type Timeline } from "./run";
-import { createRuntime, nextGate, powerWindow, recordLane, spareCharges, firePowerup, type Runtime, type Status } from "./runtime";
+import { createRuntime, endTeach, firePowerup, nextGate, powerWindow, recordLane, spareCharges, type Runtime, type Status } from "./runtime";
 import { preloadModels } from "./Models";
 import type { Pending } from "./pending";
 import World from "./World";
@@ -280,19 +280,19 @@ type Snap = {
   status: Status;
   tau: number;
   usd: number;
+  theirs: number;
   gap: number;
   realNow: number;
   gi: number;
   gateIn: number;
   pw: number;
   charges: Record<HintKind, number>;
-  picked: HintKind[];
   revealed: HintKind[];
-  lane: Lane;
+  hintGate: number;
   lastEvent: Runtime["events"][number] | null;
-  passed: number;
   coins: number;
   spare: number;
+  teach: Runtime["teach"];
 };
 
 function useSnap(rt: React.MutableRefObject<Runtime | null>): Snap | null {
@@ -308,29 +308,47 @@ function useSnap(rt: React.MutableRefObject<Runtime | null>): Snap | null {
       if (!r) return;
       const gi = nextGate(r);
       const pw = powerWindow(r);
+      const realNow = realT(r.pack, r.tau);
+      // the hint card stays up from the power window until shortly after its gate
+      const hintGate = pw >= 0 ? pw : gi > 0 && r.tau - r.gateTaus[gi - 1] < 1.4 ? gi - 1 : gi < 0 && r.gateTaus.length && r.tau - r.gateTaus[r.gateTaus.length - 1] < 1.4 ? r.gateTaus.length - 1 : -1;
       setSnap({
         status: r.status,
         tau: r.tau,
         usd: r.frame.usd,
+        theirs: theirBagAt(r.pack, realNow),
         gap: r.frame.gap,
-        realNow: realT(r.pack, r.tau),
+        realNow,
         gi,
         gateIn: gi >= 0 ? r.gateTaus[gi] - r.tau : Infinity,
         pw,
         charges: { ...r.charges },
-        picked: r.picked,
-        revealed: pw >= 0 ? (r.revealed.get(pw) ?? []) : [],
-        lane: r.lane.lane,
+        revealed: hintGate >= 0 ? (r.revealed.get(hintGate) ?? []) : [],
+        hintGate,
         lastEvent: r.events[r.events.length - 1] ?? null,
-        passed: r.frame.passed,
         coins: r.frame.coins,
         spare: spareCharges(r),
+        teach: r.teach,
       });
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [rt]);
   return snap;
+}
+
+/** Their real bag at a moment: their actual trades up to then, valued at the price then. */
+function theirBagAt(p: RunPack, t: number) {
+  return bagUsd(replayTrades({ tokens: p.bag.tokens, cash: p.bag.cash }, p.ghost.trades.filter((x) => x.t <= t)), priceBefore(p.prices, t));
+}
+
+/** What a gate choice was worth in dollars by the next decision: against holding when right, against the best lane when wrong. */
+function gateDollars(p: RunPack, lanes: Lane[], i: number) {
+  let bag: Bag = { tokens: p.bag.tokens, cash: p.bag.cash };
+  for (let k = 0; k < i; k++) bag = applyLane(bag, lanes[k] ?? 0, p.gates[k].price, p.pool.reserveUsd, p.rules);
+  const g = p.gates[i];
+  const val = (l: Lane) => bagUsd(applyLane(bag, l, g.price, p.pool.reserveUsd, p.rules), g.next.price);
+  const mine = val(lanes[i] ?? 0);
+  return { vsHold: mine - val(0), vsBest: mine - val(g.best) };
 }
 
 function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
@@ -341,150 +359,142 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
   const change = p.bag.startUsd > 0 ? Math.round((s.usd / p.bag.startUsd - 1) * 1000) / 10 : 0;
   const dumpClose = s.gap < 10;
   const ev = s.lastEvent && s.tau - s.lastEvent.at < 2.2 ? s.lastEvent : null;
-  const evGate = ev ? p.gates[ev.i] : null;
-  const hintGate = s.pw >= 0 ? p.gates[s.pw] : null;
-  const toCharge = COURSE.coinsPerCharge - (s.coins % COURSE.coinsPerCharge);
-  const dumpPct = Math.max(0, Math.min(100, (1 - s.gap / 40) * 100));
+  const money = ev ? gateDollars(p, r.step.lanes(), ev.i) : null;
+  const ahead = s.usd - s.theirs;
+  const share = s.usd + s.theirs > 0 ? s.usd / (s.usd + s.theirs) : 0.5;
+  const hintGate = s.hintGate >= 0 ? p.gates[s.hintGate] : null;
+  const toCharge = s.coins % COURSE.coinsPerCharge;
+  const teaching = s.teach === "active";
+  const showTip = s.status === "intro" || (s.status === "running" && s.tau < 5 && s.gateIn > 3);
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
-      {/* the Dump: a red band across the very top that fills as it closes in */}
-      <div className="absolute inset-x-0 top-0 h-1 bg-white/5">
-        <div className={`h-full bg-dump transition-all duration-200 ${dumpClose ? "shadow-[0_0_18px_4px_rgba(255,42,42,0.7)]" : ""}`} style={{ width: `${dumpPct}%` }} />
+      {/* top left: your bag */}
+      <div className="float absolute top-3 left-4 sm:top-5 sm:left-6">
+        <div className="text-[12px] font-semibold text-paper/75">Your bag</div>
+        <div className="wide text-[28px] leading-none text-gold sm:text-[40px]">{usd(s.usd)}</div>
+        <div className={`mt-1 text-[13px] font-semibold ${change >= 0 ? "text-buy" : "text-sell"}`}>{pct(change)} today</div>
       </div>
 
-      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
-        <div className="float">
-          <div className="cond text-[11px] text-paper/80">Your bag</div>
-          <div className="wide text-[26px] leading-none sm:text-4xl">{usd(s.usd)}</div>
-          <div className={`mt-1 text-sm font-semibold ${change >= 0 ? "text-buy" : "text-sell"}`}>{pct(change)} today</div>
+      {/* top centre: you against them, live, and the moment count */}
+      <div className="float absolute top-[86px] left-1/2 w-[min(70vw,340px)] -translate-x-1/2 text-center sm:top-5 sm:w-[min(40vw,340px)]">
+        <div className={`text-[12px] font-bold tracking-wide sm:text-[13px] ${ahead >= 0 ? "text-buy" : "text-sell"}`}>
+          {Math.abs(ahead) < 1 ? "EVEN WITH THEM" : `${ahead >= 0 ? "YOU'RE AHEAD" : "THEY'RE AHEAD"} · ${usd(Math.abs(ahead))}`}
         </div>
-
-        <div className="float hidden w-[min(34vw,380px)] sm:block">
-          <div className="cond flex justify-between text-[10px] text-paper/60">
-            <span>{p.token.symbol} · real price so far</span>
-            <span className="text-paper">{clock(s.realNow)}</span>
-          </div>
-          <Spark pack={p} until={s.realNow} />
+        <div className="mt-1 flex h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full bg-gold transition-all duration-300" style={{ width: `${share * 100}%` }} />
+          <div className="h-full flex-1 bg-paper/40" />
         </div>
-
-        <div className={`float text-right ${dumpClose ? "text-dump" : ""}`}>
-          <div className="cond text-[11px] text-dump">The Dump</div>
-          <div className={`font-display text-[26px] leading-none sm:text-4xl ${dumpClose ? "animate-pulse" : ""}`}>{Math.max(0, s.gap).toFixed(0)}m</div>
-          {r.mode === "trenches" && <div className="cond mt-1 text-[11px] text-dump">Trenches</div>}
-          <div className="cond mt-1 text-[10px] text-paper/60 sm:hidden">{clock(s.realNow)}</div>
+        <div className="mt-1 flex justify-between text-[11px] text-paper/70 sm:text-[12px]">
+          <span>you</span>
+          <span>{s.gi >= 0 ? `Moment ${s.gi + 1}/${p.gates.length}` : `${p.gates.length}/${p.gates.length} done`} · {clock(s.realNow)}</span>
+          <span>them</span>
         </div>
       </div>
 
-      {/* decision ahead */}
-      {s.status === "running" && s.gi >= 0 && s.gateIn < 4.5 && (
-        <div className="float absolute top-[24%] left-1/2 w-max -translate-x-1/2 text-center">
-          <div className="pop font-display text-lg text-gold sm:text-2xl">
-            Moment {s.gi + 1}/{p.gates.length}
-          </div>
-          <div className="mt-1 text-[13px] text-paper/80">
-            {p.gates[s.gi].kind === "wallet" ? "The wallet made a move here" : "The market moved hard here"} · {clock(p.gates[s.gi].t)}
-          </div>
+      {/* top right: the Dump */}
+      <div className="float absolute top-3 right-4 text-right sm:top-5 sm:right-6">
+        <div className="flex items-center justify-end gap-1.5 text-[12px] font-semibold text-dump">
+          <span className={`inline-block h-2.5 w-2.5 rounded-full bg-dump ${dumpClose ? "animate-ping" : ""}`} />
+          The Dump
         </div>
-      )}
+        <div className={`font-display text-[28px] leading-none sm:text-[40px] ${dumpClose ? "text-dump" : ""}`}>{Math.max(0, s.gap).toFixed(0)}m</div>
+        {r.mode === "trenches" && <div className="mt-1 text-[12px] font-semibold text-dump">Trenches</div>}
+      </div>
 
-      {/* gate result: the real move after it */}
-      {ev && evGate && (
-        <div className="absolute top-[33%] left-1/2 -translate-x-1/2">
-          <div className={`pop font-display float rounded-full px-5 py-1.5 text-base sm:text-lg ${ev.right ? "text-buy" : "text-sell"}`}>
-            {LANE_NAME[ev.lane]} · {pct(evGate.next.changePct, 0)} next
-          </div>
-        </div>
-      )}
-
-      {/* hint cards for revealed power ups */}
+      {/* one compact hint card, top centre, fades after its gate */}
       {hintGate && s.revealed.length > 0 && (
-        <div className="absolute top-[108px] left-4 flex max-w-[min(72vw,340px)] flex-col gap-2 sm:top-[38%] sm:left-6">
-          {s.revealed.map((k) => {
-            const h = hintGate.hints[k];
-            return (
-              <div key={k} className="rise rounded-2xl border-l-2 border-cyan bg-ink/85 px-3 py-2">
-                <div className="cond flex items-center gap-1.5 text-[11px] text-cyan">
-                  <span className="text-sm">{POWERUPS[k].icon}</span>
-                  {POWERUPS[k].name}
-                </div>
-                <div className="mt-0.5 text-[14px] font-semibold leading-snug sm:text-[15px]">{h.headline}</div>
-                <div className="mt-1 hidden text-[11px] text-paper/55 sm:block">{h.facts.slice(0, 2).map((f) => `${f.label}: ${f.value}`).join(" · ")}</div>
-                <div className="mt-0.5 text-[10px] text-paper/40">Data up to {clock(h.inputsUntil)} · a hint, not the answer</div>
+        <div className="absolute top-[150px] left-1/2 w-[min(88vw,380px)] -translate-x-1/2 sm:top-[108px]">
+          <div className="rise rounded-2xl bg-ink/[0.88] px-4 py-2.5 ring-1 ring-white/15">
+            {s.revealed.map((k) => (
+              <div key={k} className="flex items-baseline gap-2 py-0.5">
+                <span className="text-base">{POWERUPS[k].icon}</span>
+                <span className="text-[14px] font-semibold leading-snug sm:text-[15px]">{hintGate.hints[k].headline}</span>
               </div>
-            );
-          })}
+            ))}
+            <div className="mt-1 text-[11px] text-paper/55">
+              Real data up to {clock(Math.max(...s.revealed.map((k) => hintGate.hints[k].inputsUntil)))} · a hint, not the answer
+            </div>
+          </div>
         </div>
       )}
 
-      {/* bottom: power up tokens, coins, lane */}
-      <div className="absolute inset-x-0 bottom-9 flex flex-col items-center gap-2">
-        {s.status === "running" && s.pw >= 0 && s.revealed.length === 0 && (HINT_ORDER.some((k) => s.charges[k] > 0) || s.spare > 0) && (
-          <div className="cond float text-[11px] text-gold">Decision ahead · use a power up?</div>
-        )}
-        <div className="flex items-end gap-3">
-          {s.picked.map((k, idx) => {
-            const n = (s.charges[k] ?? 0) + s.spare;
-            const can = s.status === "running" && s.pw >= 0 && n > 0 && !s.revealed.includes(k);
-            return (
-              <button
-                key={k}
-                className={`pointer-events-auto relative grid h-14 w-14 place-items-center rounded-full text-2xl transition sm:h-16 sm:w-16 ${
-                  can ? "bg-gold/15 shadow-[0_0_24px_rgba(255,200,61,0.45)] ring-2 ring-gold" : "bg-ink/60 opacity-50 ring-1 ring-white/15"
-                }`}
-                onClick={() => r && firePowerup(r, k)}
-                disabled={!can}
-                aria-label={`${POWERUPS[k].name}, key ${idx + 1}`}
-              >
-                {POWERUPS[k].icon}
-                <span className="font-display absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[10px] text-ink">{n}</span>
-                <span className="cond absolute -bottom-5 hidden text-[10px] text-paper/70 sm:block">key {idx + 1}</span>
-              </button>
-            );
-          })}
+      {/* centre: only the right or wrong callout */}
+      {ev && money && (
+        <div className="absolute top-[38%] left-1/2 w-max -translate-x-1/2 text-center">
+          <div className={`pop font-display float text-[26px] sm:text-[40px] ${ev.right ? "text-buy" : "text-sell"}`}>
+            {ev.right ? "RIGHT CALL" : "WRONG CALL"} · {ev.right ? (Math.abs(money.vsHold) < 1 ? "safe" : `${money.vsHold >= 0 ? "+" : "-"}${usd(Math.abs(money.vsHold))}`) : `-${usd(Math.abs(money.vsBest))}`}
+          </div>
+          {!ev.right && <div className="pop float mt-1 text-[13px] font-bold text-dump sm:text-[15px]">THE DUMP IS CLOSING IN</div>}
         </div>
-        <div className="float mt-3 flex items-center gap-4 text-[12px]">
-          <span className="text-gold">● {s.coins} coin{s.coins === 1 ? "" : "s"}</span>
-          <span className="text-paper/55">{toCharge} to a free power up</span>
+      )}
+
+      {/* right edge: the power up stack, with a coin ring that fills toward the next charge */}
+      <div className="absolute right-3 bottom-14 flex flex-col items-end gap-2 sm:right-5 sm:bottom-16">
+        <div className="float mb-1 flex items-center gap-2">
+          <span className="text-right text-[11px] leading-tight text-paper/70">
+            {s.coins} coin{s.coins === 1 ? "" : "s"}
+            <br />
+            <span className="text-gold">{toCharge}/{COURSE.coinsPerCharge}</span>
+          </span>
+          <svg viewBox="0 0 36 36" className="h-9 w-9">
+            <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="3" />
+            <circle
+              cx="18"
+              cy="18"
+              r="15"
+              fill="none"
+              stroke="#ffc83d"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={`${(toCharge / COURSE.coinsPerCharge) * 94.2} 94.2`}
+              transform="rotate(-90 18 18)"
+            />
+            <circle cx="18" cy="18" r="6" fill="#ffc83d" />
+          </svg>
         </div>
-      </div>
-      <div className="absolute inset-x-0 bottom-[150px] text-center sm:bottom-[160px]">
-        <span className="font-display float text-sm text-paper/70">{laneName(s.lane)}</span>
+        {r.picked.map((k, idx) => {
+          const n = (s.charges[k] ?? 0) + s.spare;
+          const can = s.status === "running" && s.pw >= 0 && n > 0 && !s.revealed.includes(k);
+          return (
+            <button
+              key={k}
+              className={`pointer-events-auto flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 transition ${
+                can ? "bg-gold/20 ring-2 ring-gold" : "bg-ink/70 opacity-60 ring-1 ring-white/15"
+              } ${can ? "animate-[pulse_1.6s_ease-in-out_infinite]" : ""} ${teaching ? "z-50 opacity-100 ring-2 ring-gold" : ""}`}
+              onClick={() => {
+                if (!r) return;
+                firePowerup(r, k);
+                endTeach(r);
+              }}
+              disabled={!can && !teaching}
+              aria-label={`${POWERUPS[k].name}, key ${idx + 1}`}
+            >
+              <span className="hidden text-[12px] font-semibold sm:inline">{POWERUPS[k].name}</span>
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-ink/60 text-lg">{POWERUPS[k].icon}</span>
+              <span className="font-display grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] text-ink">{n}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {s.status === "intro" || (s.status === "running" && s.tau < 6) ? (
-        <div className="float absolute top-[42%] left-1/2 w-max -translate-x-1/2 text-center">
-          <div className="rise font-display text-2xl sm:text-4xl">{s.status === "intro" ? "RUN." : "Swipe or ← → to switch lanes"}</div>
-          {s.status === "running" && <div className="mt-2 text-sm text-paper/75">Dodge red candles · grab coins · pick a lane at each moment</div>}
+      {/* first run only: the first gate teaches power ups */}
+      {teaching && (
+        <button className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-ink/65 p-6" onClick={() => r && endTeach(r)}>
+          <div className="rise max-w-sm rounded-3xl bg-ink/90 p-6 text-center ring-1 ring-gold/50">
+            <p className="text-[17px] font-semibold leading-snug">Power ups read real CoinGecko data from before this moment.</p>
+            <p className="mt-2 text-[14px] text-paper/70">Tap one on the right for a hint, or tap here to keep running.</p>
+          </div>
+        </button>
+      )}
+
+      {showTip && (
+        <div className="float absolute top-[46%] left-1/2 w-max -translate-x-1/2 text-center">
+          {s.status === "intro" && <div className="rise font-display text-4xl sm:text-6xl">RUN.</div>}
+          <div className="rise mt-2 text-[16px] font-semibold sm:text-[20px]">Swipe or ← → to dodge and pick lanes</div>
         </div>
-      ) : null}
+      )}
     </div>
-  );
-}
-
-/** Price so far (only the past), with the moments passed marked. */
-function Spark({ pack, until }: { pack: RunPack; until: number }) {
-  const W = 300,
-    H = 34;
-  const { start, end } = pack.window;
-  const pts: [number, number][] = [];
-  for (let t = start; t <= Math.min(until, end); t += 600) pts.push([t, priceBefore(pack.prices, t)]);
-  if (pts.length < 2) pts.push([until, priceBefore(pack.prices, until)]);
-  const all = pack.prices.close.filter((x) => x > 0);
-  const lo = Math.log(Math.min(...all)),
-    hi = Math.log(Math.max(...all));
-  const X = (t: number) => ((t - start) / (end - start)) * W;
-  const Y = (p: number) => H - 3 - ((Math.log(Math.max(p, 1e-30)) - lo) / Math.max(1e-9, hi - lo)) * (H - 6);
-  const d = pts.map(([t, p], i) => `${i ? "L" : "M"}${X(t).toFixed(1)},${Y(p).toFixed(1)}`).join("");
-  const up = pts[pts.length - 1][1] >= pts[0][1];
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 h-9 w-full">
-      {pack.gates.map((g) => (
-        <line key={g.i} x1={X(g.t)} x2={X(g.t)} y1={0} y2={H} stroke={g.t <= until ? "#ffc83d" : "rgba(255,255,255,0.18)"} strokeDasharray="2 3" />
-      ))}
-      <path d={d} fill="none" stroke={up ? "#39ff88" : "#ff3b5c"} strokeWidth={1.6} />
-      <circle cx={X(Math.min(until, end))} cy={Y(pts[pts.length - 1][1])} r={2.6} fill="#fff" />
-    </svg>
   );
 }
 
