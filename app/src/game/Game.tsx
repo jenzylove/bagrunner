@@ -192,7 +192,7 @@ export default function Game({
               <World rt={rt} onStatus={onStatus} lite={lite} />
               {/* compile every shader during loading (hidden gates and effects too), so nothing stalls once the run starts */}
               <Preload all />
-              <WarmUp />
+              <WarmUp active={status === "brief"} />
             </PerformanceMonitor>
           </Suspense>
         </Canvas>
@@ -593,9 +593,10 @@ function FpsMeter({ dpr, lite }: { dpr: number; lite: boolean }) {
  * coins, hint effects) made visible for the pass. Without it the phone compiles them the moment the run
  * starts, and the game freezes for a third of a second.
  */
-function WarmUp() {
+function WarmUp({ active }: { active: boolean }) {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
+    if (!active) return; // only on the title and mission screens, never during a run
     const pass = () => {
       const hidden: THREE.Object3D[] = [];
       scene.traverse((o) => {
@@ -614,8 +615,8 @@ function WarmUp() {
       for (const o of hidden) o.visible = false;
       Promise.all([a, b]).catch(() => {}).finally(() => target.dispose());
     };
-    const ids = [setTimeout(pass, 1200), setTimeout(pass, 3500)];
+    const ids = [setTimeout(pass, 300), setTimeout(pass, 1200)];
     return () => ids.forEach(clearTimeout);
-  }, [gl, scene, camera]);
+  }, [gl, scene, camera, active]);
   return null;
 }
