@@ -49,7 +49,7 @@ export function RunnerModel({ rt }: { rt: RtRef }) {
     });
     const box = new THREE.Box3().setFromObject(scene);
     const h = box.max.y - box.min.y || 1;
-    return { scale: 1.9 / h };
+    return { scale: 2.1 / h };
   }, [scene]);
   useEffect(() => {
     actions.run?.reset().play();
@@ -121,6 +121,20 @@ export function RunnerModel({ rt }: { rt: RtRef }) {
 /** One gate arch per lane, its glow tinted to the lane colour. */
 export function GateArchModel({ color }: { color: string }) {
   const { scene } = useGLTF("/models/gate_arch.glb", DRACO);
+  const curtain = useMemo(() => {
+    const box = new THREE.Box3().setFromObject(scene);
+    const c = document.createElement("canvas");
+    c.width = 4;
+    c.height = 128;
+    const g = c.getContext("2d")!;
+    const grad = g.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, "rgba(255,255,255,0)");
+    grad.addColorStop(0.7, "rgba(255,255,255,0.35)");
+    grad.addColorStop(1, "rgba(255,255,255,1)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 4, 128);
+    return { w: (box.max.x - box.min.x) * 0.74, h: (box.max.y - box.min.y) * 0.86, y0: box.min.y, map: new THREE.CanvasTexture(c) };
+  }, [scene]);
   const obj = useMemo(() => {
     const c = scene.clone(true);
     c.traverse((o) => {
@@ -131,8 +145,14 @@ export function GateArchModel({ color }: { color: string }) {
         if (copy.name === "LaneGlow") {
           copy.emissive = new THREE.Color(color);
           copy.color = new THREE.Color(color);
-          copy.emissiveIntensity = 2.2;
+          copy.emissiveIntensity = 1.5;
           copy.toneMapped = false;
+        } else {
+          // brushed gunmetal that catches the city light, so the arch reads as a structure, not a neon outline
+          copy.color = new THREE.Color(copy.name === "GateTrim" ? "#3a3f4a" : "#262a33");
+          copy.metalness = 0.9;
+          copy.roughness = 0.28;
+          copy.envMapIntensity = 2.2;
         }
         return copy;
       });
@@ -140,7 +160,16 @@ export function GateArchModel({ color }: { color: string }) {
     });
     return c;
   }, [scene, color]);
-  return <primitive object={obj} />;
+  return (
+    <>
+      <primitive object={obj} />
+      {/* a soft curtain of the lane's light, brightest at the road */}
+      <mesh position={[0, curtain.y0 + curtain.h / 2, 0]}>
+        <planeGeometry args={[curtain.w, curtain.h]} />
+        <meshBasicMaterial map={curtain.map} color={new THREE.Color(color).multiplyScalar(1.2)} transparent opacity={0.22} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
+      </mesh>
+    </>
+  );
 }
 
 /** The SELL bridge for Liquidity Sonar: solid, or crumbling with its chunks dropping away. */

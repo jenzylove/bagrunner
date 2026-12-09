@@ -14,7 +14,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/score/[id]">)
   const pack = score ? await getPack(score.packId) : null;
   if (!score || !pack) return new Response("Not found", { status: 404 });
   const font = (f: string) => fetch(new URL(`/fonts/${f}`, req.url)).then((r) => r.arrayBuffer());
-  const [bungee, body, bold] = await Promise.all([font("bungee.woff"), font("anybody-600.woff"), font("anybody-800.woff")]);
+  const [display, body, bold] = await Promise.all([font("archivo-x-900.ttf"), font("anybody-600.woff"), font("anybody-800.woff")]);
   const theirs = pack.ghost.final.usd;
   const beat = !score.caught && score.finalUsd > theirs;
   const head = score.caught ? "THE DUMP GOT ME" : beat ? "I BEAT A REAL WALLET" : "THEY BEAT ME";
@@ -25,7 +25,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/score/[id]">)
     (
       <div style={{ width: 1200, height: 630, display: "flex", flexDirection: "column", background: "#07050f", color: "#f3efff", padding: "56px 64px", fontFamily: "Anybody" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ display: "flex", fontFamily: "Bungee", fontSize: 44 }}>
+          <div style={{ display: "flex", fontFamily: "Display", fontSize: 44 }}>
             <span>BAG</span>
             <span style={{ color: "#ffc83d" }}>RUNNER</span>
           </div>
@@ -33,7 +33,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/score/[id]">)
             {`${pack.token.symbol.toUpperCase()} · wallet ${pack.wallet.short}`}
           </div>
         </div>
-        <div style={{ fontFamily: "Bungee", fontSize: 76, marginTop: 40, color: score.caught ? "#ff2a2a" : "#f3efff" }}>{head}</div>
+        <div style={{ fontFamily: "Display", fontSize: 76, marginTop: 40, color: score.caught ? "#ff2a2a" : "#f3efff" }}>{head}</div>
         <div style={{ display: "flex", marginTop: 26 }}>
           <div style={{ display: "flex", flexDirection: "column", marginRight: 90 }}>
             <div style={{ fontSize: 24, color: "rgba(243,239,255,0.6)" }}>MY BAG</div>
@@ -64,7 +64,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/score/[id]">)
       width: 1200,
       height: 630,
       fonts: [
-        { name: "Bungee", data: bungee, weight: 400 },
+        { name: "Display", data: display, weight: 400 },
         { name: "Anybody", data: body, weight: 600 },
         { name: "Anybody", data: bold, weight: 800 },
       ],

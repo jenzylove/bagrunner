@@ -160,8 +160,8 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
     const h = r.hNow;
     const ahead = heightAt(r, r.dist + 10) - h;
     // higher and further back: the runner sits in the lower third with the road ahead in view
-    const runPos = new THREE.Vector3(x * 0.5, h + 4.8, 9.8);
-    const runLook = new THREE.Vector3(x * 0.3, h + 0.6 + ahead * 0.5, -16);
+    const runPos = new THREE.Vector3(x * 0.5, h + 4.3, 8.6);
+    const runLook = new THREE.Vector3(x * 0.3, h + 0.8 + ahead * 0.5, -16);
     if (r.status === "brief") {
       // a slow glide down the calm road
       const a = state.clock.elapsedTime * 0.2;
@@ -514,7 +514,7 @@ function City({ rt }: { rt: RtRef }) {
     <>
       <instancedMesh ref={towers} args={[undefined, undefined, BUILDINGS]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#0b0e14" roughness={0.4} metalness={0.6} envMapIntensity={0.3} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={1.15} onBeforeCompile={worldWindows} />
+        <meshStandardMaterial color="#121722" roughness={0.55} metalness={0.25} envMapIntensity={0.25} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={1.15} onBeforeCompile={worldWindows} />
       </instancedMesh>
       <instancedMesh ref={tops} args={[undefined, undefined, BUILDINGS]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
@@ -662,9 +662,9 @@ function Arch({ lane }: { lane: Lane }) {
       </Text>
       {/* lane floor glow */}
       {[-1.02, 1.02].map((ex) => (
-        <mesh key={ex} rotation-x={-Math.PI / 2} position={[ex, 0.115, 3]}>
-          <planeGeometry args={[0.05, 6]} />
-          <meshBasicMaterial color={col} toneMapped={false} transparent opacity={0.55} depthWrite={false} />
+        <mesh key={ex} rotation-x={-Math.PI / 2} position={[ex, 0.115, 2]}>
+          <planeGeometry args={[0.035, 4]} />
+          <meshBasicMaterial color={col} toneMapped={false} transparent opacity={0.3} depthWrite={false} />
         </mesh>
       ))}
     </group>
@@ -1074,7 +1074,7 @@ function Reflections() {
   return (
     <Environment resolution={256} frames={1} background={false}>
       {/* a warm city glow low on the horizon ahead: the long sheen down the wet road */}
-      <Lightformer form="rect" intensity={2.2} color="#ffb27a" position={[0, 1.5, -40]} scale={[90, 5, 1]} />
+      <Lightformer form="rect" intensity={1.8} color="#ffd6bc" position={[0, 1.5, -40]} scale={[90, 5, 1]} />
       <Lightformer form="rect" intensity={0.9} color="#b9c8e6" position={[0, 6, -40]} scale={[90, 4, 1]} />
       {/* cool side strips: clean highlights down the runner and barriers */}
       <Lightformer form="rect" intensity={1.6} color="#a9c1ff" position={[-20, 6, 0]} rotation-y={Math.PI / 2} scale={[40, 2, 1]} />

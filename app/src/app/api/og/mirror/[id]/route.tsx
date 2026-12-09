@@ -14,18 +14,18 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/mirror/[id]">
   const v = verdict(pack);
   const habit = habitTitle(mirrorLeaks(pack));
   const font = (f: string) => fetch(new URL(`/fonts/${f}`, req.url)).then((r) => r.arrayBuffer());
-  const [bungee, body] = await Promise.all([font("bungee.woff"), font("anybody-800.woff")]);
+  const [display, body] = await Promise.all([font("archivo-x-900.ttf"), font("anybody-800.woff")]);
   return new ImageResponse(
     (
       <div style={{ width: 1200, height: 630, display: "flex", flexDirection: "column", background: "#07050f", color: "#f3efff", padding: "56px 64px", fontFamily: "Anybody" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ display: "flex", fontFamily: "Bungee", fontSize: 44 }}>
+          <div style={{ display: "flex", fontFamily: "Display", fontSize: 44 }}>
             <span>BAG</span>
             <span style={{ color: "#ffc83d" }}>RUNNER</span>
           </div>
           <div style={{ fontSize: 26, color: "rgba(243,239,255,0.6)" }}>{"MIRROR REPORT · MY REAL TRADES"}</div>
         </div>
-        <div style={{ fontFamily: "Bungee", fontSize: 92, marginTop: 44, color: "#ffc83d" }}>{habit.name.toUpperCase()}</div>
+        <div style={{ fontFamily: "Display", fontSize: 92, marginTop: 44, color: "#ffc83d" }}>{habit.name.toUpperCase()}</div>
         <div style={{ fontSize: 32, marginTop: 6, color: "rgba(243,239,255,0.8)" }}>{habit.why}</div>
         <div style={{ display: "flex", marginTop: 40, fontSize: 40, fontWeight: 800 }}>
           {`Real me ${money(v.theirUsd)} · Best lanes ${money(v.bestUsd)} · Left on the table ${money(v.cost)}`}
@@ -40,7 +40,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/mirror/[id]">
       width: 1200,
       height: 630,
       fonts: [
-        { name: "Bungee", data: bungee, weight: 400 },
+        { name: "Display", data: display, weight: 400 },
         { name: "Anybody", data: body, weight: 800 },
       ],
     },
