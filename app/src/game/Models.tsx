@@ -10,76 +10,96 @@ import { speedAt } from "./run";
 import type { Runtime } from "./runtime";
 
 const DRACO = "/draco/";
-export const MODELS = ["/models/runner.glb", "/models/dump.glb", "/models/gate_arch.glb", "/models/sell_bridge.glb", "/models/coin.glb"];
+export const MODELS = ["/models/runner-rig.glb", "/models/gate_arch.glb", "/models/sell_bridge.glb", "/models/coin.glb"];
 export const preloadModels = () => MODELS.forEach((m) => useGLTF.preload(m, DRACO));
 
 type RtRef = React.MutableRefObject<Runtime | null>;
 
-/** The courier: plays "Run" at a rate that follows the run speed, "Stumble" when it hits a red candle. */
+/**
+ * The runner: a rigged, animated CC0 character (RobotExpressive by Quaternius, recoloured to our palette)
+ * with a glowing gold bag on its back that grows and shrinks with the bag's value.
+ */
 export function RunnerModel({ rt }: { rt: RtRef }) {
   const group = useRef<THREE.Group>(null);
-  const { scene, animations } = useGLTF("/models/runner.glb", DRACO);
+  const bagMesh = useRef<THREE.Mesh>(null);
+  const { scene, animations } = useGLTF("/models/runner-rig.glb", DRACO);
   const { actions } = useAnimations(animations, group);
-  const stumbling = useRef(false);
+  const mode = useRef<"run" | "hop" | "caught" | "won">("run");
+  // recolour once: body cool white, joints dark navy, visor black
+  const fit = useMemo(() => {
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mat = (m.material as THREE.MeshStandardMaterial).clone();
+      if (mat.name === "Main") mat.color.set("#e6eaf4");
+      if (mat.name === "Grey") mat.color.set("#262d42");
+      mat.metalness = 0.15;
+      mat.roughness = 0.55;
+      m.material = mat;
+      m.castShadow = false;
+    });
+    const box = new THREE.Box3().setFromObject(scene);
+    const h = box.max.y - box.min.y || 1;
+    return { scale: 1.95 / h, torso: scene.getObjectByName("Torso") as THREE.Object3D | undefined };
+  }, [scene]);
   useEffect(() => {
-    const run = actions.Run;
-    run?.reset().play();
-    const st = actions.Stumble;
-    if (st) {
-      st.setLoop(THREE.LoopOnce, 1);
-      st.clampWhenFinished = false;
+    actions.Running?.reset().play();
+    for (const k of ["Jump", "Death", "ThumbsUp"]) {
+      const a = actions[k];
+      if (a) {
+        a.setLoop(THREE.LoopOnce, 1);
+        a.clampWhenFinished = true;
+      }
     }
   }, [actions]);
+  const swap = (to: string, from = "Running", fade = 0.12) => {
+    actions[from]?.fadeOut(fade);
+    actions[to]?.reset().fadeIn(fade).play();
+  };
   useFrame(() => {
     const r = rt.current;
-    const run = actions.Run;
+    const run = actions.Running;
     if (!r || !run) return;
-    const moving = r.status === "running" || r.status === "intro" || r.status === "finished";
-    run.timeScale = r.status === "brief" ? 0.55 : moving ? (speedAt(r.tau) / 16) * 1.05 * (r.status === "running" ? r.timeScale : 1) : 0;
-    const st = actions.Stumble;
-    if (st && r.fx.stumble > 0.45 && !stumbling.current) {
-      stumbling.current = true;
-      st.reset().fadeIn(0.05).play();
-      run.fadeOut(0.05);
+    const moving = r.status === "running" || r.status === "intro";
+    run.timeScale = r.status === "brief" ? 0.7 : moving ? (speedAt(r.tau) / 16) * 0.9 * (r.status === "running" ? r.timeScale : 1) : 0.6;
+    if (r.status === "caught" && mode.current !== "caught") {
+      mode.current = "caught";
+      swap("Death", mode.current === "caught" ? "Running" : "Running", 0.15);
+    } else if (r.status === "finished" && mode.current !== "won") {
+      mode.current = "won";
+      swap("ThumbsUp", "Running", 0.3);
+    } else if (r.status === "running" && mode.current === "run" && r.fx.stumble > 0.45) {
+      // a hazard hit: a stumbling hop, then back to the run
+      mode.current = "hop";
+      swap("Jump", "Running", 0.06);
       setTimeout(() => {
-        st.fadeOut(0.12);
-        run.reset().fadeIn(0.12).play();
-        stumbling.current = false;
-      }, 450);
+        if (mode.current !== "hop") return;
+        mode.current = "run";
+        swap("Running", "Jump", 0.15);
+      }, 520);
+    } else if ((r.status === "brief" || r.status === "intro") && mode.current !== "run") {
+      mode.current = "run";
+      for (const k of ["Jump", "Death", "ThumbsUp"]) actions[k]?.fadeOut(0.1);
+      actions.Running?.reset().fadeIn(0.1).play();
+    }
+    // the bag follows the money
+    if (bagMesh.current) {
+      const k = r.pack.bag.startUsd > 0 ? Math.min(1.7, Math.max(0.55, Math.sqrt((r.frame?.usd ?? r.pack.bag.startUsd) / r.pack.bag.startUsd))) : 1;
+      bagMesh.current.scale.setScalar(bagMesh.current.scale.x + (k - bagMesh.current.scale.x) * 0.1);
     }
   });
-  return <primitive ref={group} object={scene} />;
-}
-
-/** The Dump: "Stomp" while it chases, "Grab" when it catches you. Faces -Z, the way the run goes. */
-export function DumpModel({ rt }: { rt: RtRef }) {
-  const group = useRef<THREE.Group>(null);
-  const { scene, animations } = useGLTF("/models/dump.glb", DRACO);
-  const { actions } = useAnimations(animations, group);
-  const grabbed = useRef(false);
-  useEffect(() => {
-    actions.Stomp?.reset().play();
-    if (actions.Grab) {
-      actions.Grab.setLoop(THREE.LoopOnce, 1);
-      actions.Grab.clampWhenFinished = true;
-    }
-  }, [actions]);
-  useFrame(() => {
-    const r = rt.current;
-    if (!r) return;
-    if (r.status === "caught" && !grabbed.current) {
-      grabbed.current = true;
-      actions.Stomp?.fadeOut(0.15);
-      actions.Grab?.reset().fadeIn(0.15).play();
-    }
-    if (r.status !== "caught" && grabbed.current) {
-      grabbed.current = false;
-      actions.Grab?.fadeOut(0.2);
-      actions.Stomp?.reset().fadeIn(0.2).play();
-    }
-    if (actions.Stomp) actions.Stomp.timeScale = r.status === "running" ? 0.9 + Math.max(0, 1 - r.frame.gap / 30) * 0.6 : 0.8;
-  });
-  return <primitive ref={group} object={scene} />;
+  return (
+    <group ref={group}>
+      {/* the model faces +Z; turn it to run into the screen (-Z) */}
+      <group rotation-y={Math.PI} scale={fit.scale}>
+        <primitive object={scene} />
+      </group>
+      <mesh ref={bagMesh} position={[0, 1.25, 0.32]}>
+        <boxGeometry args={[0.46, 0.5, 0.28]} />
+        <meshStandardMaterial color="#ffc83d" emissive="#ff9d00" emissiveIntensity={0.9} roughness={0.35} />
+      </mesh>
+    </group>
+  );
 }
 
 /** One gate arch per lane, its glow tinted to the lane colour. */

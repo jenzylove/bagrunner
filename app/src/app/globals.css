@@ -68,3 +68,6 @@ body {
 .flip-inner.flipped { transform: rotateY(180deg); }
 .flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .flip-back { transform: rotateY(180deg); }
+
+@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+.flash { animation: flash 0.5s ease-out both; }

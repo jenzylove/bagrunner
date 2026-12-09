@@ -9,9 +9,9 @@ import * as THREE from "three";
 import { priceBefore } from "@/pack/build";
 import type { Lane } from "@/pack/types";
 import { buzz } from "./audio";
-import { DumpModel, GateArchModel, RunnerModel, SellBridgeModel, useCoinMesh } from "./Models";
+import { GateArchModel, RunnerModel, SellBridgeModel, useCoinMesh } from "./Models";
 import { currentX, LANE_WIDTH, laneX, switchProgress } from "./lanes";
-import { distAt, momentum, realT, RUN_SECONDS, speedAt } from "./run";
+import { distAt, momentum, realT, RUN_SECONDS, speedAt, tauAtDist } from "./run";
 import { heightAt, HEIGHT_PER_LN, nextGate, powerWindow, smoothLnAt, type Runtime, type Status } from "./runtime";
 
 type RtRef = React.MutableRefObject<Runtime | null>;
@@ -84,6 +84,7 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
           }
         } else if (ev.taken) {
           r.itemState.set(ev.item.id, "got");
+          r.coinFx = { at: r.tau, usd: (r.tau - r.coinFx.at < 0.8 ? r.coinFx.usd : 0) + ev.item.value, n: r.coinFx.n + 1 };
           if (now - lastCoinSound.current > 60) {
             lastCoinSound.current = now;
             r.sound.coin();
@@ -95,6 +96,7 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
         const lane = gateLanes[i];
         const right = lane === p.gates[i].best;
         r.events.push({ i, lane, right, at: r.tau });
+        r.waveAt = r.tau;
         r.timeScale = 1; // snap back to full speed on the hit
         r.fx.flash = 1;
         r.fx.flashRight = right;
@@ -107,6 +109,7 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
           r.sound.wrong();
           buzz([90, 50, 90]);
           r.fx.shake = 1.2;
+          r.fx.lookBack = 1; // a quick look back at the collapse lurching closer
         }
       }
       const caught = r.step.caughtAt();
@@ -166,8 +169,9 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
       look.set(Math.sin(a * 0.8) * 0.6, 1.2, -30);
     } else if (r.status === "intro") {
       const t = smooth(r.introT / 2.6);
-      const front = new THREE.Vector3(0.8, h + 1.6, -6.5);
-      const frontLook = new THREE.Vector3(0, h + 4.5, 16);
+      // open facing the runner, the collapse glowing behind it, then swing round behind
+      const front = new THREE.Vector3(1.8, h + 2.6, -9);
+      const frontLook = new THREE.Vector3(0, h + 1.4, 8);
       cam.position.lerpVectors(front, runPos, t);
       look.lerpVectors(frontLook, runLook, t);
     } else if (r.status === "caught") {
@@ -177,6 +181,12 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
     } else {
       cam.position.copy(runPos);
       look.copy(runLook);
+      if (r.fx.lookBack > 0 && r.status === "running") {
+        const k = Math.sin(r.fx.lookBack * Math.PI) * 0.85;
+        cam.position.y += k * 1.6;
+        look.lerp(new THREE.Vector3(x * 0.3, h + 0.5, 22), k);
+        r.fx.lookBack = Math.max(0, r.fx.lookBack - dt * 1.4);
+      }
       if (r.status === "finished") {
         const t = smooth(r.endT / 2);
         cam.position.y += t * 5;
@@ -303,7 +313,9 @@ function Road({ rt }: { rt: RtRef }) {
   const surf = useRef<THREE.InstancedMesh>(null);
   const lines = useRef<THREE.InstancedMesh>(null);
   const rails = useRef<THREE.InstancedMesh>(null);
+  const glowTiles = useRef<THREE.InstancedMesh>(null);
   const tex = useMemo(() => roadTexture(), []);
+  const heat = useMemo(() => new THREE.Color(), []);
   const parent = useMemo(() => new THREE.Object3D(), []);
   const child = useMemo(() => {
     const o = new THREE.Object3D();
@@ -314,8 +326,9 @@ function Road({ rt }: { rt: RtRef }) {
 
   useFrame(() => {
     const r = rt.current;
-    if (!r || !surf.current || !lines.current || !rails.current) return;
+    if (!r || !surf.current || !lines.current || !rails.current || !glowTiles.current) return;
     const d0 = Math.floor((r.dist - 14) / TILE) * TILE;
+    const items = r.status === "brief" ? [] : r.step.items();
     for (let i = 0; i < TILES; i++) {
       const a = d0 + i * TILE;
       const b = a + TILE;
@@ -325,6 +338,13 @@ function Road({ rt }: { rt: RtRef }) {
       parent.rotation.set(Math.atan2(h2 - h1, TILE), 0, 0);
       parent.updateMatrixWorld();
       surf.current.setMatrixAt(i, parent.matrixWorld);
+      // the road warms to lava where the market is breaking it
+      const lv = damageNear(items, tauAtDist((a + b) / 2));
+      child.position.set(0, 0.105, 0);
+      child.updateMatrixWorld();
+      glowTiles.current.setMatrixAt(i, child.matrixWorld);
+      heat.copy(LAVA).multiplyScalar([0, 0.035, 0.1, 0.22][lv]);
+      glowTiles.current.setColorAt(i, heat);
       for (let k = 0; k < 2; k++) {
         child.position.set((k ? 0.5 : -0.5) * LANE_WIDTH, 0.11, 0);
         child.scale.set(1, 1, 1);
@@ -338,7 +358,8 @@ function Road({ rt }: { rt: RtRef }) {
     surf.current.instanceMatrix.needsUpdate = true;
     lines.current.instanceMatrix.needsUpdate = true;
     rails.current.instanceMatrix.needsUpdate = true;
-    tex.offset.y = 0;
+    glowTiles.current.instanceMatrix.needsUpdate = true;
+    if (glowTiles.current.instanceColor) glowTiles.current.instanceColor.needsUpdate = true;
   });
 
   return (
@@ -346,6 +367,10 @@ function Road({ rt }: { rt: RtRef }) {
       <instancedMesh ref={surf} args={[undefined, undefined, TILES]} frustumCulled={false}>
         <boxGeometry args={[halfW * 2, 0.2, TILE + 0.04]} />
         <meshStandardMaterial color="#090c17" roughness={0.22} metalness={0.8} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={0.9} />
+      </instancedMesh>
+      <instancedMesh ref={glowTiles} args={[undefined, undefined, TILES]} frustumCulled={false}>
+        <boxGeometry args={[halfW * 2, 0.01, TILE + 0.04]} />
+        <meshBasicMaterial transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={lines} args={[undefined, undefined, TILES * 2]} frustumCulled={false}>
         <boxGeometry args={[0.07, 0.02, TILE * 0.55]} />
@@ -482,76 +507,101 @@ function Runner({ rt }: { rt: RtRef }) {
     prevX.current = x;
     root.current.position.set(x, r.hNow + 0.1, 0);
     root.current.rotation.z += (-vx * 0.018 - root.current.rotation.z) * 0.3;
-    if (r.status === "caught") root.current.rotation.x += (-0.9 - root.current.rotation.x) * 0.08;
-    else root.current.rotation.x = 0;
+    root.current.rotation.x = 0; // the rig animates its own fall when caught
   });
   return (
-    <group ref={root} scale={1.25}>
+    <group ref={root}>
       <RunnerModel rt={rt} />
-      <pointLight color="#9d7bff" intensity={5} distance={6} position={[0, 1.6, -0.8]} />
+      <pointLight color="#ffd9a0" intensity={4} distance={6} position={[0, 1.8, -0.8]} />
     </group>
   );
 }
 
-// ---------------- the Dump (Blender model) ----------------
+// ---------------- the Dump: the collapse. The road behind you breaking apart into lava, chasing you ----------------
+
+const CHUNKS = 90;
+const SMOKE = 10;
 
 function Dump({ rt }: { rt: RtRef }) {
-  const body = useRef<THREE.Group>(null);
-  const hands = useRef<THREE.Group>(null);
+  const chunks = useRef<THREE.InstancedMesh>(null);
+  const lavaField = useRef<THREE.Mesh>(null);
+  const edge = useRef<THREE.Mesh>(null);
+  const smoke = useRef<THREE.InstancedMesh>(null);
   const light = useRef<THREE.PointLight>(null);
-  const skin = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1a0508", roughness: 0.85, metalness: 0.2, emissive: "#5a0008", emissiveIntensity: 0.6, flatShading: true }), []);
-  const crack = useMemo(() => new THREE.MeshBasicMaterial({ color: glow(C.dump, 3), toneMapped: false }), []);
-  const z = useRef(30);
+  const front = useRef(30);
+  const tmp = useMemo(() => new THREE.Object3D(), []);
+  const seeds = useMemo(() => {
+    const rnd = mulberry32(23);
+    return Array.from({ length: CHUNKS }, () => ({ x: (rnd() - 0.5) * 9, z: rnd() * 10, s: 0.4 + rnd() * 1.1, spin: (rnd() - 0.5) * 4, ph: rnd() * 6.28, rise: 0.6 + rnd() * 2.2 }));
+  }, []);
+  const smokeSeeds = useMemo(() => {
+    const rnd = mulberry32(41);
+    return Array.from({ length: SMOKE }, () => ({ x: (rnd() - 0.5) * 10, z: 1 + rnd() * 8, s: 4 + rnd() * 5, ph: rnd() }));
+  }, []);
 
   useFrame((state) => {
     const r = rt.current;
-    if (!r || !body.current) return;
+    if (!r || !chunks.current || !smoke.current) return;
     const t = state.clock.elapsedTime;
     const gap = r.frame?.gap ?? 30;
-    let target = 7 + gap * 0.9;
-    if (r.status === "intro") target = 16;
-    if (r.status === "brief") target = 26;
-    if (r.status === "caught") target = 4.5;
-    z.current += (target - z.current) * (r.status === "caught" ? 0.06 : 0.1);
-    const x = r.status === "caught" ? currentX(r.lane, performance.now()) : 0;
-    body.current.position.set(x * 0.6, r.hNow, z.current);
-    body.current.rotation.y = Math.sin(t * 1.6) * 0.06;
-    // its giant fists reach into view when it is close
-    const close = r.status === "running" ? clamp01(1 - gap / 11) : 0;
-    if (hands.current) {
-      hands.current.visible = close > 0.01;
-      hands.current.position.set(0, r.hNow + 5.8 - close * 2.2, 10.5 - close * 8.5);
-      hands.current.rotation.x = 0.4 + Math.sin(t * 6) * 0.08 * close;
+    // where the edge of the collapse sits behind the runner (the camera is at z ~ 9.8)
+    let target = 1.5 + gap * 0.55;
+    if (r.status === "brief") target = 60;
+    if (r.status === "intro") target = 12;
+    if (r.status === "caught") target = -1.5;
+    front.current += (target - front.current) * (r.status === "caught" ? 0.05 : 0.08);
+    const f = front.current;
+    const h = r.hNow;
+    seeds.forEach((c, i) => {
+      // chunks of road tear loose and tumble up out of the lava
+      const k = (t * 0.35 + c.ph) % 1;
+      tmp.position.set(c.x, h - 0.3 + Math.sin(k * Math.PI) * c.rise, f + c.z * (0.4 + k * 0.6));
+      tmp.rotation.set(t * c.spin + c.ph, t * c.spin * 0.6, c.ph);
+      tmp.scale.set(c.s * 1.4, c.s * 0.35, c.s);
+      tmp.updateMatrix();
+      chunks.current!.setMatrixAt(i, tmp.matrix);
+    });
+    chunks.current.instanceMatrix.needsUpdate = true;
+    smokeSeeds.forEach((s, i) => {
+      const k = (t * 0.08 + s.ph) % 1;
+      tmp.position.set(s.x, h + 1 + k * 9, f + s.z);
+      tmp.rotation.set(0, 0, k * 2);
+      tmp.scale.setScalar(s.s * (0.6 + k));
+      tmp.updateMatrix();
+      smoke.current!.setMatrixAt(i, tmp.matrix);
+    });
+    smoke.current.instanceMatrix.needsUpdate = true;
+    if (lavaField.current) lavaField.current.position.set(0, h - 0.05, f + 18);
+    if (edge.current) {
+      edge.current.position.set(0, h + 0.05, f);
+      (edge.current.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 9) * 0.2;
     }
     if (light.current) {
-      light.current.position.set(0, r.hNow + 3, Math.min(z.current, 16) - 2);
-      light.current.intensity = 30 + clamp01(1 - gap / 25) * 160 + (r.status === "caught" ? 200 : 0);
+      light.current.position.set(0, h + 2.5, Math.min(f, 16) - 1);
+      light.current.intensity = 25 + clamp01(1 - gap / 25) * 170 + (r.status === "caught" ? 220 : 0);
     }
   });
 
   return (
     <>
-      <group ref={body} scale={1.35}>
-        <DumpModel rt={rt} />
-      </group>
-      <group ref={hands}>
-        {[-1, 1].map((s) => (
-          <group key={s} position={[s * 3.4, 0, 0]} rotation={[0, 0, s * -0.5]}>
-            <mesh material={skin}>
-              <dodecahedronGeometry args={[1.1, 0]} />
-            </mesh>
-            {[-0.55, -0.18, 0.18, 0.55].map((f) => (
-              <mesh key={f} material={skin} position={[f, -0.1, -1.1]} rotation={[0.5, 0, 0]}>
-                <boxGeometry args={[0.3, 0.3, 1.1]} />
-              </mesh>
-            ))}
-            <mesh material={crack} position={[0, 0.5, 0.3]} rotation={[0, 0, 0.6]}>
-              <boxGeometry args={[1.2, 0.05, 0.08]} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-      <pointLight ref={light} color={C.dump} intensity={40} distance={34} decay={1.6} />
+      <instancedMesh ref={chunks} args={[undefined, undefined, CHUNKS]} frustumCulled={false}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#120c12" roughness={0.8} metalness={0.4} emissive="#ff3a0a" emissiveIntensity={0.35} flatShading />
+      </instancedMesh>
+      <mesh ref={lavaField} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[14, 36]} />
+        <meshBasicMaterial color={glow("#ff4a12", 1.6)} toneMapped={false} />
+      </mesh>
+      {/* the jagged glowing line where road turns to lava */}
+      <mesh ref={edge} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[9.5, 0.6]} />
+        <meshBasicMaterial color={glow("#ffb03a", 3)} toneMapped={false} transparent />
+      </mesh>
+      <instancedMesh ref={smoke} args={[undefined, undefined, SMOKE]} frustumCulled={false}>
+        <circleGeometry args={[1, 16]} />
+        <meshBasicMaterial color="#1a0606" transparent opacity={0.45} depthWrite={false} />
+      </instancedMesh>
+      <pointLight ref={light} color="#ff3a14" intensity={40} distance={36} decay={1.6} />
     </>
   );
 }
@@ -731,77 +781,165 @@ function SonarBridge({ rt, i }: { rt: RtRef; i: number }) {
   );
 }
 
-// ---------------- the course: red candle walls and coin rows from the real price path ----------------
+// ---------------- the course: the road breaks where the real price fell, coins sit where it rose ----------------
+
+function crackTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext("2d")!;
+  g.clearRect(0, 0, 256, 256);
+  const rnd = mulberry32(5);
+  g.strokeStyle = "rgba(255,140,40,1)";
+  g.lineCap = "round";
+  for (let n = 0; n < 5; n++) {
+    let x = 128 + (rnd() - 0.5) * 40;
+    let y = 128 + (rnd() - 0.5) * 40;
+    g.lineWidth = 6 - n;
+    g.beginPath();
+    g.moveTo(x, y);
+    const ang = rnd() * Math.PI * 2;
+    for (let k = 0; k < 7; k++) {
+      x += Math.cos(ang + (rnd() - 0.5) * 1.6) * 18;
+      y += Math.sin(ang + (rnd() - 0.5) * 1.6) * 18;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+const LAVA = new THREE.Color("#ff5a1a");
+const MAXH = 60;
 
 function Course({ rt }: { rt: RtRef }) {
-  const bodies = useRef<THREE.InstancedMesh>(null);
-  const wicks = useRef<THREE.InstancedMesh>(null);
+  const cracks = useRef<THREE.InstancedMesh>(null);
+  const holes = useRef<THREE.InstancedMesh>(null);
+  const lava = useRef<THREE.InstancedMesh>(null);
+  const debris = useRef<THREE.InstancedMesh>(null);
+  const warn = useRef<THREE.InstancedMesh>(null);
   const coins = useRef<THREE.InstancedMesh>(null);
   const coinMarks = useRef<THREE.InstancedMesh>(null);
   const coin = useCoinMesh();
+  const crackTex = useMemo(() => crackTexture(), []);
   const tmp = useMemo(() => new THREE.Object3D(), []);
-  const MAXC = 40;
   const MAXK = 90;
   useFrame((state) => {
     const r = rt.current;
-    if (!r || !bodies.current || !wicks.current || !coins.current) return;
+    if (!r || !cracks.current || !holes.current || !lava.current || !debris.current || !warn.current || !coins.current) return;
     const t = state.clock.elapsedTime;
-    let nb = 0;
-    let nc = 0;
+    let nc = 0,
+      nh = 0,
+      nl = 0,
+      nd = 0,
+      nw = 0,
+      nk = 0;
     const visible = r.status !== "brief";
     for (const it of visible ? r.step.items() : []) {
       const d = distAt(it.tau);
       const rel = d - r.dist;
       if (rel < -8 || rel > 175) continue;
       const st = r.itemState.get(it.id);
+      // after a call the new road rolls toward the runner as a wave: far first, near last
+      if (it.kind !== "coin" && it.tau > r.waveAt && rel < 175 - (r.tau - r.waveAt) * 140) continue;
       const y = heightAt(r, d);
-      if (it.kind !== "coin" && nb < MAXC) {
-        // a red candlestick: thick body, thin wick; a hit one topples
-        const fall = st === "hit" ? Math.min(1.4, -rel * 0.25) : 0;
-        tmp.position.set(laneX(it.lane), y + 1.25, -rel);
-        tmp.rotation.set(-fall, 0, st === "hit" ? fall * 0.4 : 0);
-        tmp.scale.set(1, 1, 1);
+      const x = laneX(it.lane);
+      if (it.kind === "crack" && nc < MAXH) {
+        // glowing cracks across the lane
+        tmp.position.set(x, y + 0.13, -rel);
+        tmp.rotation.set(-Math.PI / 2, 0, (it.id % 7) * 0.9);
+        tmp.scale.set(2.4, 2.4, 1);
         tmp.updateMatrix();
-        bodies.current.setMatrixAt(nb, tmp.matrix);
-        tmp.position.set(laneX(it.lane), y + 1.25, -rel);
+        cracks.current.setMatrixAt(nc++, tmp.matrix);
+      } else if (it.kind === "pothole" && nh < MAXH) {
+        // a hole with lava glowing inside
+        tmp.position.set(x, y + 0.12, -rel);
+        tmp.rotation.set(-Math.PI / 2, 0, 0);
+        tmp.scale.set(1.05, 1.3, 1);
         tmp.updateMatrix();
-        wicks.current.setMatrixAt(nb, tmp.matrix);
-        nb++;
-      } else if (it.kind === "coin" && nc < MAXK && st !== "got") {
-        tmp.position.set(laneX(it.lane), y + 0.9 + Math.sin(t * 4 + it.id) * 0.08, -rel);
+        holes.current.setMatrixAt(nh++, tmp.matrix);
+        tmp.position.set(x, y + 0.13, -rel);
+        const pulse = 0.75 + Math.sin(t * 6 + it.id) * 0.12;
+        tmp.scale.set(0.82 * pulse, 1.05 * pulse, 1);
+        tmp.updateMatrix();
+        lava.current.setMatrixAt(nl++, tmp.matrix);
+      } else if (it.kind === "debris" && nd < MAXH) {
+        // a chunk of building falling onto the lane; a red circle on the road warns first
+        const fallH = st === "hit" ? 0 : Math.min(9, Math.max(0, rel - 6) * 0.1);
+        tmp.position.set(x, y + 0.7 + fallH, -rel);
+        tmp.rotation.set(t * 2 + it.id, t * 1.3, 0);
+        tmp.scale.setScalar(st === "hit" ? 0.6 : 1);
+        tmp.updateMatrix();
+        debris.current.setMatrixAt(nd++, tmp.matrix);
+        if (rel < 90 && rel > 0) {
+          tmp.position.set(x, y + 0.14, -rel);
+          tmp.rotation.set(-Math.PI / 2, 0, 0);
+          tmp.scale.setScalar(1 + Math.sin(t * 10) * 0.08);
+          tmp.updateMatrix();
+          warn.current.setMatrixAt(nw++, tmp.matrix);
+        }
+      } else if (it.kind === "coin" && nk < MAXK && st !== "got") {
+        tmp.position.set(x, y + 0.9 + Math.sin(t * 4 + it.id) * 0.08, -rel);
         tmp.rotation.set(0, t * 3 + it.id, 0);
         tmp.scale.setScalar(1);
         tmp.updateMatrix();
-        coins.current.setMatrixAt(nc, tmp.matrix);
-        coinMarks.current?.setMatrixAt(nc, tmp.matrix);
-        nc++;
+        coins.current.setMatrixAt(nk, tmp.matrix);
+        coinMarks.current?.setMatrixAt(nk, tmp.matrix);
+        nk++;
       }
     }
-    bodies.current.count = nb;
-    wicks.current.count = nb;
-    coins.current.count = nc;
+    for (const [m, n] of [
+      [cracks.current, nc],
+      [holes.current, nh],
+      [lava.current, nl],
+      [debris.current, nd],
+      [warn.current, nw],
+      [coins.current, nk],
+    ] as [THREE.InstancedMesh, number][]) {
+      m.count = n;
+      m.instanceMatrix.needsUpdate = true;
+    }
     if (coinMarks.current) {
-      coinMarks.current.count = nc;
+      coinMarks.current.count = nk;
       coinMarks.current.instanceMatrix.needsUpdate = true;
     }
-    bodies.current.instanceMatrix.needsUpdate = true;
-    wicks.current.instanceMatrix.needsUpdate = true;
-    coins.current.instanceMatrix.needsUpdate = true;
   });
   return (
     <>
-      <instancedMesh ref={bodies} args={[undefined, undefined, MAXC]} frustumCulled={false}>
-        <boxGeometry args={[1.5, 1.9, 0.5]} />
-        <meshStandardMaterial color="#3a0610" emissive={C.sell} emissiveIntensity={1.4} roughness={0.35} metalness={0.2} />
+      <instancedMesh ref={cracks} args={[undefined, undefined, MAXH]} frustumCulled={false}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={crackTex} color={glow("#ff7a2a", 2.2)} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </instancedMesh>
-      <instancedMesh ref={wicks} args={[undefined, undefined, MAXC]} frustumCulled={false}>
-        <boxGeometry args={[0.12, 3.4, 0.12]} />
-        <meshBasicMaterial color={glow(C.sell, 2.6)} toneMapped={false} />
+      <instancedMesh ref={holes} args={[undefined, undefined, MAXH]} frustumCulled={false}>
+        <circleGeometry args={[1, 18]} />
+        <meshBasicMaterial color="#020203" />
+      </instancedMesh>
+      <instancedMesh ref={lava} args={[undefined, undefined, MAXH]} frustumCulled={false}>
+        <circleGeometry args={[1, 18]} />
+        <meshBasicMaterial color={glow("#ff5a1a", 2.6)} transparent opacity={0.9} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      </instancedMesh>
+      <instancedMesh ref={debris} args={[undefined, undefined, MAXH]} frustumCulled={false}>
+        <dodecahedronGeometry args={[0.85, 0]} />
+        <meshStandardMaterial color="#2a1c18" roughness={0.9} emissive="#ff3a0a" emissiveIntensity={0.5} flatShading />
+      </instancedMesh>
+      <instancedMesh ref={warn} args={[undefined, undefined, MAXH]} frustumCulled={false}>
+        <ringGeometry args={[0.75, 1.05, 28]} />
+        <meshBasicMaterial color={glow("#ff2a2a", 2.4)} transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={coins} args={[coin.geometry, coin.material, MAXK]} frustumCulled={false} />
       {coin.extra[0] && <instancedMesh ref={coinMarks} args={[coin.extra[0].geometry, coin.extra[0].material, MAXK]} frustumCulled={false} />}
     </>
   );
+}
+
+/** Damage level (0 clean .. 3 trench) of the road around a game time, from the course as it stands. */
+function damageNear(items: { tau: number; level: number; kind: string }[], tau: number): number {
+  let lv = 0;
+  for (const it of items) {
+    if (it.kind === "coin") continue;
+    if (Math.abs(it.tau - tau) < 0.75) lv = Math.max(lv, it.level);
+  }
+  return lv;
 }
 
 // ---------------- coin bursts ----------------

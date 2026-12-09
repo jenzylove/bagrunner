@@ -293,6 +293,7 @@ type Snap = {
   coins: number;
   spare: number;
   teach: Runtime["teach"];
+  coinFx: Runtime["coinFx"];
 };
 
 function useSnap(rt: React.MutableRefObject<Runtime | null>): Snap | null {
@@ -328,12 +329,27 @@ function useSnap(rt: React.MutableRefObject<Runtime | null>): Snap | null {
         coins: r.frame.coins,
         spare: spareCharges(r),
         teach: r.teach,
+        coinFx: { ...r.coinFx },
       });
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [rt]);
   return snap;
+}
+
+/** The first coin tooltip shows once per device. */
+let coinTipShown: boolean | null = null;
+function firstCoinSeen() {
+  if (coinTipShown === null) {
+    try {
+      coinTipShown = !!localStorage.getItem("bagrunner.coinTip");
+      if (!coinTipShown) setTimeout(() => localStorage.setItem("bagrunner.coinTip", "1"), 3500);
+    } catch {
+      coinTipShown = true;
+    }
+  }
+  return coinTipShown;
 }
 
 /** Their real bag at a moment: their actual trades up to then, valued at the price then. */
@@ -369,6 +385,19 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
+      {/* the Dump closing in: the screen edges glow red */}
+      <div className="absolute inset-0 transition-shadow duration-300" style={{ boxShadow: `inset 0 0 ${40 + Math.max(0, 1 - s.gap / 18) * 140}px ${Math.max(0, 1 - s.gap / 18) * 40}px rgba(255,42,20,${Math.max(0, 1 - s.gap / 18) * 0.55})` }} />
+      {/* a quick green or red flash on each call */}
+      {ev && s.tau - ev.at < 0.5 && <div key={ev.i} className={`flash absolute inset-0 ${ev.right ? "bg-buy/25" : "bg-sell/30"}`} />}
+      {/* coin pickups: real gains while the price rose */}
+      {s.status === "running" && s.tau - s.coinFx.at < 0.9 && s.coinFx.usd > 0 && (
+        <div key={s.coinFx.n} className="float pop absolute bottom-[34%] left-1/2 -translate-x-1/2 font-display text-xl text-gold sm:text-2xl">+{usd(s.coinFx.usd)}</div>
+      )}
+      {s.coinFx.n === 1 && s.tau - s.coinFx.at < 3.5 && !firstCoinSeen() && (
+        <div className="float rise absolute bottom-[40%] left-1/2 w-max max-w-[86vw] -translate-x-1/2 rounded-2xl bg-ink/85 px-4 py-2 text-center text-[14px] font-semibold">
+          Coins = real gains while the price rises. 10 coins = 1 power up.
+        </div>
+      )}
       {/* top left: your bag */}
       <div className="float absolute top-3 left-4 sm:top-5 sm:left-6">
         <div className="text-[12px] font-semibold text-paper/75">Your bag</div>

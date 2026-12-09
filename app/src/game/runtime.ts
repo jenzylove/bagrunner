@@ -34,7 +34,7 @@ export type Runtime = {
   charges: Record<HintKind, number>;
   revealed: Map<number, HintKind[]>;
   events: GateEvent[];
-  fx: { shake: number; flash: number; flashRight: boolean; fov: number; signal: number; stumble: number };
+  fx: { shake: number; flash: number; flashRight: boolean; fov: number; signal: number; stumble: number; lookBack: number };
   coins: Coin[];
   coinsCollected: number;
   powerupsUsed: number;
@@ -44,6 +44,8 @@ export type Runtime = {
   roared: Set<number>;
   idle: number; // distance covered by the title glide
   teach: "pending" | "active" | "done"; // first run only: the first gate teaches power ups
+  coinFx: { at: number; usd: number; n: number }; // the latest coin pickups, for the floating +$ tag
+  waveAt: number; // game time of the last gate, for the crack or heal wave rolling down the road
   lnSum: Float64Array; // prefix sums of ln(price) per minute, for a smooth road
 };
 
@@ -76,7 +78,7 @@ export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound, m
     charges: Object.fromEntries(picked.map((k) => [k, CHARGES])) as Record<HintKind, number>,
     revealed: new Map(),
     events: [],
-    fx: { shake: 0, flash: 0, flashRight: true, fov: 62, signal: 0, stumble: 0 },
+    fx: { shake: 0, flash: 0, flashRight: true, fov: 62, signal: 0, stumble: 0, lookBack: 0 },
     coins: [],
     coinsCollected: 0,
     powerupsUsed: 0,
@@ -85,6 +87,8 @@ export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound, m
     endT: 0,
     roared: new Set(),
     idle: 0,
+    coinFx: { at: -10, usd: 0, n: 0 },
+    waveAt: -10,
     teach: typeof localStorage !== "undefined" && localStorage.getItem("bagrunner.taught") ? "done" : "pending",
     lnSum: prefixLn(pack.prices.close),
   };
