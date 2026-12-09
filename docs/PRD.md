@@ -27,9 +27,8 @@ People read crypto through surface numbers that lie, and they learn what fake vo
 
 | Claim | Source | Status |
 |---|---|---|
-| A large share of Solana DEX volume is not organic (Bitquery tests, Aug to Sep 2026, 58.4%) | Bitquery | **Verify before README, or drop** |
-| About half of pump.fun wallets lost money in March 2026 | Dune dashboard (@oladee) | **Verify before README, or drop** |
-| 68.67% of 18.67M pump.fun tokens last traded on launch day | CoinGecko study reported Jun 2026 (KuCoin, Crypto Briefing) | Read CoinGecko's primary page before use |
+| Bitquery flagged 58.4% of Solana DEX volume ($117.7B of $201.4B, Aug 24 to Sep 22 2026) as circular or bot like | [Bitquery: Solana volume numbers are a lie](https://bitquery.io/blog/solana-volume-numbers-are-a-lie) | Verified |
+| 68.67% of 18.67M pump.fun tokens (Jan 2024 to Jun 2026) made their last trade on launch day; 4.55% still traded after 90 days | CoinGecko study, reported by [Crypto Briefing](https://cryptobriefing.com/pump-fun-token-survival-rate-study/) | Verified |
 | 53.2% of 25.2M GeckoTerminal tokens are dead | CoinGecko research, Jan 2026, updated Apr 2026 | Sourced |
 
 The checks that help (holders, bots, liquidity, smart money) exist only as separate scanners people don't open. BAGRUNNER puts them inside a game people want to replay, so the instinct is trained by play, without risking a cent.
@@ -251,3 +250,6 @@ Server side (Node / TypeScript)
 | Rate limits | Known | Precompute packs, cache, own wallet cached for an hour |
 | Game feel not premium | Known | Blender hero models, juice and sound passes, adaptive quality on slow phones |
 | Looks like a reskinned runner | Known | First 10 s of demo show the real wallet brief and a data power up |
+
+
+**Dropped claim (Dec 9 2026):** "about half of pump.fun wallets lost money in March 2026" (a Dune dashboard). CoinGecko's own research reports most pump.fun traders in profit that month on realised profit, so the claim is contested and not used.
