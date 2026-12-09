@@ -12,7 +12,7 @@ const packs: RunPack[] = readdirSync(dir)
   .map((f) => JSON.parse(readFileSync(path.join(dir, f), "utf8")));
 
 const heights = (pack: RunPack) => {
-  const rt = createRuntime(pack, [], {} as Sound);
+  const rt = createRuntime(pack, {} as Sound);
   return (tau: number) => HEIGHT_PER_LN * (smoothLnAt(rt, realT(pack, tau)) - Math.log(rt.p0));
 };
 

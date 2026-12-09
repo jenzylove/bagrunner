@@ -36,17 +36,35 @@ export const dumpFor = (mode: Mode) => (mode === "trenches" ? TRENCHES : DUMP);
 
 type P = Pick<RunPack, "id" | "bag" | "gates" | "prices" | "pool" | "rules" | "window">;
 
-/** Lane switches as [game second, lane], in time order. The run starts in HOLD. */
-export type Timeline = [number, Lane][];
+/** A jump in the timeline: [game second, JUMP]. Lane switches are [game second, lane]. */
+export const JUMP = 9;
+/** Game seconds the runner is in the air after a jump: cracks and potholes under it are cleared. */
+export const JUMP_AIR = 0.62;
+export type Mark = Lane | typeof JUMP;
+
+/** Lane switches and jumps as [game second, lane or JUMP], in time order. The run starts in HOLD. */
+export type Timeline = [number, Mark][];
 
 export function laneAt(tl: Timeline, tau: number): Lane {
   let lane: Lane = 0;
   for (const [t, l] of tl) {
     if (t > tau) break;
-    lane = l;
+    if (l !== JUMP) lane = l;
   }
   return lane;
 }
+
+/** True while the runner is in the air at game time tau. */
+export function airborne(tl: Timeline, tau: number): boolean {
+  for (const [t, l] of tl) {
+    if (t > tau) break;
+    if (l === JUMP && tau - t <= JUMP_AIR) return true;
+  }
+  return false;
+}
+
+/** Hazards a jump clears. Falling debris has to be dodged by changing lanes. */
+export const jumpable = (kind: HazardKind | "coin") => kind === "crack" || kind === "pothole";
 
 /** A timeline that sits in each gate's chosen lane from half a second before it. For tests and tools. */
 export function timelineFromLanes(p: Pick<RunPack, "gates" | "window">, lanes: Lane[]): Timeline {
@@ -72,7 +90,9 @@ const seeded = (seed0: number) => {
 export const COURSE = { step: 0.9, beforeGate: 3.2, afterGate: 0.8, lookbackMin: 15, coinsPerCharge: 10, coinCap: 0.05 };
 
 /** What each hazard costs in Dump metres, by damage level 1, 2, 3. */
-export const HAZARD = { crack: 1.2, pothole: 2.4, debris: 3.6 } as const;
+export const HAZARD = { crack: 2, pothole: 3, debris: 5 } as const;
+/** Three hits inside this many game seconds and the Dump catches you. */
+export const HIT_STREAK = { count: 3, within: 8 };
 const KIND_FOR_LEVEL: HazardKind[] = ["crack", "crack", "pothole", "debris"];
 
 export type Slot = { i: number; tau: number; move: number; base: number; stretch: number };
@@ -134,6 +154,12 @@ export function courseFor(p: Pick<RunPack, "id" | "gates" | "prices" | "window" 
     const two = level === 3 || (level === 2 && rnd() < 0.5);
     items.push({ id: id0, tau: s.tau, lane: first, kind, level, value: 0 });
     if (two) items.push({ id: id0 + 1, tau: s.tau, lane: second, kind, level, value: 0 });
+    // a coin pair in a clear lane rewards the dodge (drawn after the hazards, so their draws never change)
+    const free = lanes.filter((l) => l !== first && (!two || l !== second));
+    if (rnd() < 0.55 && free.length) {
+      const lane = free[Math.floor(rnd() * free.length)];
+      for (let k = 0; k < 2; k++) items.push({ id: id0 + 5 + k, tau: round2(s.tau + 0.25 + k * 0.12), lane, kind: "coin", level: 0, value: round2(coinUnit) });
+    }
   }
   // keep every item (coin rows included) out of the clear zone around each gate
   const gateTaus = p.gates.map((g) => tauOf(p, g.t));
@@ -150,7 +176,7 @@ const isHazard = (i: Item) => i.kind !== "coin";
 export function botTimeline(p: Pick<RunPack, "id" | "gates" | "prices" | "window" | "bag">, gateLanes: Lane[], dodge = 0.85, rnd: () => number = Math.random): Timeline {
   const outcomes = p.gates.map((g, i) => (gateLanes[i] ?? 0) === g.best);
   const items = courseFor(p, outcomes).filter(isHazard);
-  const points: { tau: number; gate?: Lane; blocked?: Set<Lane> }[] = timelineFromLanes(p, gateLanes).map(([t, l]) => ({ tau: t, gate: l }));
+  const points: { tau: number; gate?: Lane; blocked?: Set<Lane> }[] = timelineFromLanes(p, gateLanes).map(([t, l]) => ({ tau: t, gate: l as Lane }));
   const walls = new Map<number, Set<Lane>>();
   for (const it of items) walls.set(it.tau, (walls.get(it.tau) ?? new Set<Lane>()).add(it.lane));
   for (const [tau, blocked] of walls) points.push({ tau, blocked });
@@ -173,7 +199,7 @@ export function botTimeline(p: Pick<RunPack, "id" | "gates" | "prices" | "window
 export const gateDelta = (lane: Lane, best: Lane, d: typeof DUMP = DUMP) => (lane === best ? d.right : best === 0 ? d.wrongFlat : d.wrongBig);
 
 export type Frame = { tau: number; usd: number; peak: number; gap: number; passed: number; hits: number; coins: number; coinUsd: number };
-export type ItemEvent = { item: Item; taken: boolean };
+export type ItemEvent = { item: Item; taken: boolean; jumped: boolean };
 
 /**
  * Walk the run on the fixed grid. Returns every grid frame up to the end or the catch.
@@ -203,6 +229,7 @@ export function stepper(p: P, mode: Mode = "daily") {
   let passed = 0;
   let hits = 0;
   let coins = 0;
+  const hitTaus: number[] = [];
   let caught: number | null = null;
   const gateLanes: Lane[] = [];
   const events: ItemEvent[] = [];
@@ -228,17 +255,20 @@ export function stepper(p: P, mode: Mode = "daily") {
         const tau = round2(k * GRID);
         while (next < items.length && items[next].tau <= tau) {
           const it = items[next++];
-          const taken = laneAt(tl, it.tau) === it.lane;
+          const inLane = laneAt(tl, it.tau) === it.lane;
+          const jumped = inLane && jumpable(it.kind) && airborne(tl, it.tau);
+          const taken = inLane && !jumped;
           if (taken && it.kind !== "coin") {
             hits++;
             bonus -= HAZARD[it.kind] * D.hazard;
+            hitTaus.push(it.tau);
           }
           if (taken && it.kind === "coin") {
             coins++;
             // coins are real gains while the price rose: added to the bag, capped so they never decide a run
             coinUsd = Math.min(coinCap, coinUsd + it.value);
           }
-          events.push({ item: it, taken });
+          events.push({ item: it, taken, jumped });
         }
         while (passed < p.gates.length && gateTaus[passed] <= tau) {
           const g = p.gates[passed];
@@ -257,9 +287,11 @@ export function stepper(p: P, mode: Mode = "daily") {
         peak = Math.max(peak, usd);
         const draw = peak > 0 ? Math.max(0, 1 - usd / peak) : 0;
         const gap = Math.min(D.max, D.start + bonus - D.drift * tau - D.drawdown * draw);
-        last = { tau, usd, peak, gap, passed, hits, coins, coinUsd };
+        // a run of hits close together: the Dump catches you
+        const streak = hitTaus.filter((h) => tau - h <= HIT_STREAK.within).length >= HIT_STREAK.count;
+        last = { tau, usd, peak, gap: streak ? Math.min(gap, 0) : gap, passed, hits, coins, coinUsd };
         out.push(last);
-        if (gap <= 0) caught = tau;
+        if (last.gap <= 0) caught = tau;
       }
       return out;
     },

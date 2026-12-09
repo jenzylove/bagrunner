@@ -6,16 +6,16 @@ import { Canvas, useThree } from "@react-three/fiber";
 import dynamic from "next/dynamic";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyLane, bagUsd, priceBefore, replayTrades } from "@/pack/build";
-import type { Bag, HintKind, Lane, RunPack } from "@/pack/types";
+import type { Bag, Lane, RunPack } from "@/pack/types";
 import * as THREE from "three";
 import { Sound } from "./audio";
 import { Mission, Title } from "./Screens";
 import { Finish } from "./Finish";
-import { clock, HINT_ORDER, LANE_NAME, pct, POWERUPS, usd } from "./format";
-import { laneName, steer, swipeDir } from "./lanes";
-import { realT, RUN_SECONDS } from "./run";
-import { COURSE, type Mode, type Timeline } from "./run";
-import { createRuntime, endTeach, firePowerup, nextGate, powerWindow, recordLane, spareCharges, type Runtime, type Status } from "./runtime";
+import { clock, pct, usd } from "./format";
+import { steer, swipeDir } from "./lanes";
+import { HIT_STREAK, realT, RUN_SECONDS, type Mode, type Timeline } from "./run";
+import { buyHint, createRuntime, nextGate, powerWindow, recordJump, recordLane, type Runtime, type Status } from "./runtime";
+import { tierHint, TIER_COST, TIER_NAME, TIERS, type Tier } from "./tiers";
 import { preloadModels } from "./Models";
 import type { LeakKind } from "@/pack/verdict";
 import type { Pending } from "./pending";
@@ -57,12 +57,11 @@ export default function Game({
   const [pack, setPack] = useState<RunPack | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("brief");
-  // every run starts with one charge of each power up; no picker
-  const picked: HintKind[] = HINT_ORDER;
   const [stage, setStage] = useState<"title" | "mission">(own || resume || train ? "mission" : "title");
   const [runId, setRunId] = useState(0);
   const [result, setResult] = useState<RunResult | null>(null);
   const [muted, setMuted] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [scoreId, setScoreId] = useState<string | null>(null);
   // adaptive quality: phones that cannot hold the frame rate get a lower resolution and lighter effects
   // phones get a fixed resolution: resizing the canvas mid run reads as a jolt
@@ -93,7 +92,7 @@ export default function Game({
         }
         const p: RunPack = await fetch(`/api/pack/${id}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("pack not found"))));
         if (dead) return;
-        rt.current = createRuntime(p, picked, sound!, mode);
+        rt.current = createRuntime(p, sound!, mode);
         setPack(p);
         if (resume && resume.packId === p.id) {
           // back from Google or email sign in: straight to the finish of the run they just played
@@ -122,13 +121,14 @@ export default function Game({
       setLite(true);
       if (!phone) setDpr(slow.current === 2 ? 0.75 : 1.1);
     }
-    rt.current = createRuntime(pack, picked, sound, mode);
+    rt.current = createRuntime(pack, sound, mode);
     rt.current.status = "intro";
+    setPaused(false);
     setResult(null);
     setScoreId(null);
     setStatus("intro");
     setRunId((n) => n + 1);
-  }, [pack, picked, sound, mode, phone]);
+  }, [pack, sound, mode, phone]);
 
   const onStatus = useCallback(
     (s: Status) => {
@@ -157,7 +157,23 @@ export default function Game({
     [onResult, sound],
   );
 
-  useControls(rt, status);
+  const togglePause = useCallback(() => {
+    const r = rt.current;
+    if (!r || r.status !== "running") return;
+    r.paused = !r.paused;
+    setPaused(r.paused);
+    sound?.pauseMusic(r.paused);
+  }, [sound, rt, setPaused]);
+  // leaving the tab or locking the phone pauses the run
+  useEffect(() => {
+    const onHide = () => {
+      if (document.hidden && rt.current?.status === "running" && !rt.current.paused) togglePause();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [togglePause]);
+
+  useControls(rt, status, togglePause);
 
   if (error)
     return (
@@ -220,7 +236,18 @@ export default function Game({
       {/* a short fade from black hides the world resetting to the start of the real day */}
       {status === "intro" && <div key={runId} className="fade-out pointer-events-none absolute inset-0 z-30 bg-ink" />}
       {pack && (status === "intro" || status === "running" || ((status === "caught" || status === "finished") && !result)) && (
-        <Hud rt={rt} key={runId} />
+        <Hud rt={rt} key={runId} onPause={togglePause} />
+      )}
+      {paused && status === "running" && (
+        <div className="absolute inset-0 z-40 grid place-items-center bg-ink/70 p-6">
+          <div className="text-center">
+            <p className="font-display text-4xl">Paused</p>
+            <p className="mt-2 text-[14px] text-paper/70">The run waits for you.</p>
+            <button className="font-display mt-6 rounded-full bg-gold px-10 py-3 text-xl text-ink" onClick={togglePause}>
+              Resume
+            </button>
+          </div>
+        </div>
       )}
       {pack && result && (
         <Finish pack={pack} result={result} onAgain={start} scoreId={scoreId} startRevealed={!!resume} own={own} train={train} cta={<AfterRun key={runId} pack={pack} result={result} own={own} onScore={setScoreId} restored={resume && resume.scoreId === scoreId ? resume : null} />} />
@@ -244,9 +271,9 @@ export default function Game({
 
 // ---------------- input ----------------
 
-function useControls(rt: React.MutableRefObject<Runtime | null>, status: Status) {
+function useControls(rt: React.MutableRefObject<Runtime | null>, status: Status, togglePause: () => void) {
   useEffect(() => {
-    const live = () => rt.current?.status === "running" || rt.current?.status === "intro";
+    const live = () => (rt.current?.status === "running" || rt.current?.status === "intro") && !rt.current?.paused;
     const go = (dir: -1 | 1) => {
       const r = rt.current;
       if (!r || !live()) return;
@@ -257,16 +284,24 @@ function useControls(rt: React.MutableRefObject<Runtime | null>, status: Status)
         r.sound.whoosh();
       }
     };
-    const power = (k: number) => {
+    const jump = () => {
       const r = rt.current;
-      if (!r || r.status !== "running") return;
-      const kind = r.picked[k];
-      if (kind) firePowerup(r, kind);
+      if (!r || !live()) return;
+      if (recordJump(r)) r.sound.whoosh();
+    };
+    const hint = (k: number) => {
+      const r = rt.current;
+      if (!r || !live()) return;
+      buyHint(r, TIERS[k]);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") go(-1);
       else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") go(1);
-      else if (e.key === "1" || e.key === "2" || e.key === "3" || e.key === "4") power(Number(e.key) - 1);
+      else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W" || e.key === " ") {
+        e.preventDefault();
+        jump();
+      } else if (e.key === "1" || e.key === "2" || e.key === "3") hint(Number(e.key) - 1);
+      else if (e.key === "p" || e.key === "P" || e.key === "Escape") togglePause();
     };
     let sx = 0,
       sy = 0,
@@ -280,7 +315,14 @@ function useControls(rt: React.MutableRefObject<Runtime | null>, status: Status)
       // react mid swipe, not on release: feels instant
       if (!st) return;
       const t = e.touches[0];
-      const d = swipeDir(t.clientX - sx, t.clientY - sy, 26);
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      if (dy < -26 && Math.abs(dy) > Math.abs(dx)) {
+        jump();
+        st = 0;
+        return;
+      }
+      const d = swipeDir(dx, dy, 26);
       if (d) {
         go(d);
         st = 0;
@@ -299,13 +341,14 @@ function useControls(rt: React.MutableRefObject<Runtime | null>, status: Status)
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onEnd);
     };
-  }, [rt, status]);
+  }, [rt, status, togglePause]);
 }
 
 // ---------------- HUD ----------------
 
 type Snap = {
   status: Status;
+  paused: boolean;
   tau: number;
   usd: number;
   theirs: number;
@@ -314,14 +357,12 @@ type Snap = {
   gi: number;
   gateIn: number;
   pw: number;
-  charges: Record<HintKind, number>;
-  revealed: HintKind[];
+  wallet: number;
+  revealed: Tier[];
   hintGate: number;
   lastEvent: Runtime["events"][number] | null;
-  coins: number;
-  spare: number;
-  teach: Runtime["teach"];
-  coinFx: Runtime["coinFx"];
+  hitFx: Runtime["hitFx"];
+  hitsNear: number;
 };
 
 function useSnap(rt: React.MutableRefObject<Runtime | null>): Snap | null {
@@ -331,17 +372,19 @@ function useSnap(rt: React.MutableRefObject<Runtime | null>): Snap | null {
     let last = 0;
     const tick = (t: number) => {
       raf = requestAnimationFrame(tick);
-      if (t - last < 120) return;
+      if (t - last < 100) return;
       last = t;
       const r = rt.current;
       if (!r) return;
       const gi = nextGate(r);
       const pw = powerWindow(r);
       const realNow = realT(r.pack, r.tau);
-      // the hint card stays up from the power window until shortly after its gate
+      // the hint card stays up from the hint window until shortly after its gate
       const hintGate = pw >= 0 ? pw : gi > 0 && r.tau - r.gateTaus[gi - 1] < 1.4 ? gi - 1 : gi < 0 && r.gateTaus.length && r.tau - r.gateTaus[r.gateTaus.length - 1] < 1.4 ? r.gateTaus.length - 1 : -1;
+      const hitsNear = [...r.itemState.entries()].filter(([, v]) => v === "hit").length ? countRecentHits(r) : 0;
       setSnap({
         status: r.status,
+        paused: r.paused,
         tau: r.tau,
         usd: r.frame.usd,
         theirs: theirBagAt(r.pack, realNow),
@@ -350,14 +393,12 @@ function useSnap(rt: React.MutableRefObject<Runtime | null>): Snap | null {
         gi,
         gateIn: gi >= 0 ? r.gateTaus[gi] - r.tau : Infinity,
         pw,
-        charges: { ...r.charges },
+        wallet: r.wallet,
         revealed: hintGate >= 0 ? (r.revealed.get(hintGate) ?? []) : [],
         hintGate,
         lastEvent: r.events[r.events.length - 1] ?? null,
-        coins: r.frame.coins,
-        spare: spareCharges(r),
-        teach: r.teach,
-        coinFx: { ...r.coinFx },
+        hitFx: { ...r.hitFx },
+        hitsNear,
       });
     };
     raf = requestAnimationFrame(tick);
@@ -366,18 +407,12 @@ function useSnap(rt: React.MutableRefObject<Runtime | null>): Snap | null {
   return snap;
 }
 
-/** The first coin tooltip shows once per device. */
-let coinTipShown: boolean | null = null;
-function firstCoinSeen() {
-  if (coinTipShown === null) {
-    try {
-      coinTipShown = !!localStorage.getItem("bagrunner.coinTip");
-      if (!coinTipShown) setTimeout(() => localStorage.setItem("bagrunner.coinTip", "1"), 3500);
-    } catch {
-      coinTipShown = true;
-    }
-  }
-  return coinTipShown;
+/** Hits inside the streak window: three and the Dump catches you. */
+function countRecentHits(r: Runtime) {
+  const items = r.step.items();
+  let n = 0;
+  for (const it of items) if (r.itemState.get(it.id) === "hit" && r.tau - it.tau <= HIT_STREAK.within) n++;
+  return n;
 }
 
 /** Their real bag at a moment: their actual trades up to then, valued at the price then. */
@@ -395,8 +430,18 @@ function gateDollars(p: RunPack, lanes: Lane[], i: number) {
   return { vsHold: mine - val(0), vsBest: mine - val(g.best) };
 }
 
-function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
+const TIER_RING: Record<Tier, string> = { 0: "#22e4ff", 1: "#5b8cff", 2: "#ffc83d" };
+const TIER_ICON: Record<Tier, string> = { 0: "🔍", 1: "👁", 2: "🎯" };
+
+function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPause: () => void }) {
   const s = useSnap(rt);
+  const [note, setNote] = useState<{ text: string; n: number } | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const id = setTimeout(() => setNote(null), 1600);
+    return () => clearTimeout(id);
+  }, [note]);
+  const say = (text: string) => setNote((o) => ({ text, n: (o?.n ?? 0) + 1 }));
   const r = rt.current;
   if (!s || !r) return null;
   const p = r.pack;
@@ -406,26 +451,27 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
   const money = ev ? gateDollars(p, r.step.lanes(), ev.i) : null;
   const ahead = s.usd - s.theirs;
   const share = s.usd + s.theirs > 0 ? s.usd / (s.usd + s.theirs) : 0.5;
-  const hintGate = s.hintGate >= 0 ? p.gates[s.hintGate] : null;
-  const toCharge = s.coins % COURSE.coinsPerCharge;
-  const teaching = s.teach === "active";
-  const showTip = s.status === "intro" || (s.status === "running" && s.tau < 5 && s.gateIn > 3);
+  const hit = s.status === "running" && s.tau - s.hitFx.at < 1.3 ? s.hitFx : null;
+  const running = s.status === "running";
+  const showTip = s.status === "intro" || (running && s.tau < 4.5 && s.pw < 0 && s.gateIn > 3);
+  const bought = s.hintGate >= 0 ? [...s.revealed].sort() : [];
+
+  const tap = (t: Tier) => {
+    if (!running) return;
+    if (s.revealed.includes(t) && s.pw >= 0) return;
+    if (s.pw < 0) return say("Hints open as the next moment comes up");
+    if (s.wallet < TIER_COST[t]) return say(`Still filling · ${s.wallet} of ${TIER_COST[t]} coins`);
+    buyHint(r, t);
+  };
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
       {/* the Dump closing in: the screen edges glow red */}
       <div className="absolute inset-0 transition-shadow duration-300" style={{ boxShadow: `inset 0 0 ${60 + Math.max(0, 1 - s.gap / 18) * 120}px ${Math.max(0, 1 - s.gap / 18) * 12}px rgba(255,52,24,${Math.max(0, 1 - s.gap / 18) * 0.38})` }} />
-      {/* a quick green or red flash on each call */}
+      {/* a quick green or red flash on each call, red on each hit */}
       {ev && s.tau - ev.at < 0.5 && <div key={ev.i} className={`flash absolute inset-0 ${ev.right ? "bg-buy/25" : "bg-sell/30"}`} />}
-      {/* coin pickups: real gains while the price rose */}
-      {s.status === "running" && s.tau - s.coinFx.at < 0.9 && s.coinFx.usd > 0 && (
-        <div key={s.coinFx.n} className="float rise absolute top-[66px] left-4 text-[13px] font-semibold text-gold sm:top-[96px] sm:left-6 sm:text-[15px]">+{usd(s.coinFx.usd)} coins</div>
-      )}
-      {s.coinFx.n === 1 && s.tau - s.coinFx.at < 3.5 && !firstCoinSeen() && (
-        <div className="float rise absolute right-3 bottom-[330px] w-[220px] rounded-2xl bg-ink/85 px-3 py-2 text-right text-[12px] font-semibold sm:right-5 sm:bottom-[360px]">
-          Coins are real gains while the price rises. 10 coins refill a used hint.
-        </div>
-      )}
+      {hit && s.tau - hit.at < 0.5 && <div key={`h${hit.n}`} className="flash absolute inset-0 bg-sell/35" />}
+
       {/* top left: your bag */}
       <div className="float absolute top-3 left-4 sm:top-5 sm:left-6">
         <div className="text-[12px] font-semibold text-paper/75">Your bag</div>
@@ -433,8 +479,19 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
         <div className={`mt-1 text-[13px] font-semibold ${change >= 0 ? "text-buy" : "text-sell"}`}>{pct(change)} today</div>
       </div>
 
+      {/* top centre: pause */}
+      {running && (
+        <button
+          className="pointer-events-auto absolute top-3 left-1/2 grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full bg-ink/70 text-[13px] font-bold ring-1 ring-white/20 sm:top-5"
+          onClick={onPause}
+          aria-label="Pause"
+        >
+          ❚❚
+        </button>
+      )}
+
       {/* top centre: you against them, live, and the moment count */}
-      <div className="float absolute top-[86px] left-1/2 w-[min(70vw,340px)] -translate-x-1/2 text-center sm:top-5 sm:w-[min(40vw,340px)]">
+      <div className="float absolute top-[86px] left-1/2 w-[min(70vw,340px)] -translate-x-1/2 text-center sm:top-16 sm:w-[min(40vw,340px)]">
         <div className={`text-[12px] font-bold tracking-wide sm:text-[13px] ${ahead >= 0 ? "text-buy" : "text-sell"}`}>
           {Math.abs(ahead) < 1 ? "EVEN WITH THEM" : `${ahead >= 0 ? "YOU'RE AHEAD" : "THEY'RE AHEAD"} · ${usd(Math.abs(ahead))}`}
         </div>
@@ -449,32 +506,29 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
         </div>
       </div>
 
-      {/* top right: the Dump */}
+      {/* top right: the Dump, with the hits that count toward a catch */}
       <div className="float absolute top-3 right-4 text-right sm:top-5 sm:right-6">
         <div className="flex items-center justify-end gap-1.5 text-[12px] font-semibold text-dump">
           <span className={`inline-block h-2.5 w-2.5 rounded-full bg-dump ${dumpClose ? "animate-ping" : ""}`} />
           The Dump
         </div>
-        <div className={`font-display text-[28px] leading-none sm:text-[40px] ${dumpClose ? "text-dump" : ""}`}>{Math.max(0, s.gap).toFixed(0)}m</div>
-        {r.mode === "trenches" && <div className="mt-1 text-[12px] font-semibold text-dump">Trenches</div>}
-      </div>
-
-      {/* one compact hint card, top centre, fades after its gate */}
-      {hintGate && s.revealed.length > 0 && (
-        <div className="absolute top-[150px] left-1/2 w-[min(88vw,380px)] -translate-x-1/2 sm:top-[108px]">
-          <div className="rise rounded-2xl bg-ink/[0.88] px-4 py-2.5 ring-1 ring-white/15">
-            {s.revealed.map((k) => (
-              <div key={k} className="flex items-baseline gap-2 py-0.5">
-                <span className="text-base">{POWERUPS[k].icon}</span>
-                <span className="text-[14px] font-semibold leading-snug sm:text-[15px]">{hintGate.hints[k].headline}</span>
-              </div>
-            ))}
-            <div className="mt-1 text-[11px] text-paper/55">
-              Real data up to {clock(Math.max(...s.revealed.map((k) => hintGate.hints[k].inputsUntil)))} · a hint, not the answer
-            </div>
-          </div>
+        <div key={hit ? `d${hit.n}` : "d"} className={`font-display text-[28px] leading-none sm:text-[40px] ${dumpClose || hit ? "text-dump" : ""} ${hit ? "pop" : ""}`}>
+          {Math.max(0, s.gap).toFixed(0)}m
         </div>
-      )}
+        {r.mode === "trenches" && <div className="mt-1 text-[12px] font-semibold text-dump">Trenches</div>}
+        {s.hitsNear > 0 && running && (
+          <div className="mt-1.5 flex items-center justify-end gap-1" aria-label={`${s.hitsNear} of ${HIT_STREAK.count} hits`}>
+            {Array.from({ length: HIT_STREAK.count }, (_, k) => (
+              <span key={k} className={`h-2 w-2 rounded-full ${k < s.hitsNear ? "bg-dump" : "bg-white/20"}`} />
+            ))}
+          </div>
+        )}
+        {hit && (
+          <div key={`m${hit.n}`} className="pop mt-1 text-[14px] font-bold text-dump">
+            −{Math.round(hit.metres)}m{hit.coins > 0 ? ` · −${hit.coins} coins` : ""}
+          </div>
+        )}
+      </div>
 
       {/* centre: only the right or wrong callout */}
       {ev && money && (
@@ -486,78 +540,73 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
         </div>
       )}
 
-      {/* heads up: a moment is close and a hint is ready */}
-      {s.status === "running" && !teaching && s.gateIn < 9 && s.gateIn > 0.6 && s.revealed.length === 0 && r.picked.some((k) => (s.charges[k] ?? 0) > 0) && (
-        <div className="absolute right-3 bottom-[262px] w-max rounded-full bg-gold px-3 py-1.5 text-[12px] font-bold text-ink shadow-lg sm:right-5 sm:bottom-[296px] sm:text-[13px]">
-          {s.pw >= 0 ? "Moment ahead · tap a hint ↓" : `Moment in ${Math.ceil(s.gateIn)}s · hints ready ↓`}
-        </div>
-      )}
-
-      {/* right edge: the power up stack, with a coin ring that fills toward the next charge */}
-      <div className="absolute right-3 bottom-14 flex flex-col items-end gap-2 sm:right-5 sm:bottom-16">
-        <div className="float mb-1 flex items-center gap-2">
-          <span className="text-right text-[11px] leading-tight text-paper/70">
-            {s.coins} coin{s.coins === 1 ? "" : "s"}
-            <br />
-            <span className="text-gold">{toCharge}/{COURSE.coinsPerCharge}</span>
-          </span>
-          <svg viewBox="0 0 36 36" className="h-9 w-9">
-            <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="3" />
-            <circle
-              cx="18"
-              cy="18"
-              r="15"
-              fill="none"
-              stroke="#ffc83d"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeDasharray={`${(toCharge / COURSE.coinsPerCharge) * 94.2} 94.2`}
-              transform="rotate(-90 18 18)"
-            />
-            <circle cx="18" cy="18" r="6" fill="#ffc83d" />
-          </svg>
-        </div>
-        {r.picked.map((k, idx) => {
-          const n = s.charges[k] ?? 0;
-          const can = s.status === "running" && s.pw >= 0 && n > 0 && !s.revealed.includes(k);
-          return (
-            <button
-              key={k}
-              className={`pointer-events-auto flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 transition ${
-                can ? "bg-gold/20 ring-2 ring-gold" : "bg-ink/70 opacity-60 ring-1 ring-white/15"
-              } ${can ? "animate-[pulse_1.6s_ease-in-out_infinite]" : ""} ${teaching ? "z-50 opacity-100 ring-2 ring-gold" : ""}`}
-              onClick={() => {
-                if (!r) return;
-                firePowerup(r, k);
-                endTeach(r);
-              }}
-              disabled={!can && !teaching}
-              aria-label={`${POWERUPS[k].name}, key ${idx + 1}`}
-            >
-              <span className="hidden text-[12px] font-semibold sm:inline">{POWERUPS[k].name}</span>
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-ink/60 text-lg">{POWERUPS[k].icon}</span>
-              <span className="font-display grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] text-ink">{n}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* first run only: the first gate teaches power ups */}
-      {teaching && (
-        <button className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-ink/65 p-6" onClick={() => r && endTeach(r)}>
-          <div className="rise max-w-sm rounded-3xl bg-ink/90 p-6 text-center ring-1 ring-gold/50">
-            <p className="text-[17px] font-semibold leading-snug">Power ups read real CoinGecko data from before this moment.</p>
-            <p className="mt-2 text-[14px] text-paper/70">Tap one on the right for a hint, or tap here to keep running.</p>
-          </div>
-        </button>
-      )}
-
       {showTip && (
-        <div className="float absolute top-[46%] left-1/2 w-max -translate-x-1/2 text-center">
+        <div className="float absolute top-[44%] left-1/2 w-max -translate-x-1/2 text-center">
           {s.status === "intro" && <div className="rise font-display text-4xl sm:text-6xl">RUN.</div>}
-          <div className="rise mt-2 text-[16px] font-semibold sm:text-[20px]">Swipe or ← → to dodge and pick lanes</div>
+          <div className="rise mt-2 text-[15px] font-semibold sm:text-[19px]">Swipe ← → to switch lanes · swipe ↑ to jump</div>
         </div>
       )}
+
+      {/* bottom: the hint dock. Coins fill each ring; a full ring is a hint you can buy for the moment ahead */}
+      <div className="absolute inset-x-0 bottom-11 flex flex-col items-center gap-2 px-3 sm:bottom-14">
+        {bought.length > 0 && s.hintGate >= 0 && (
+          <div className="rise w-[min(92vw,400px)] rounded-2xl bg-ink/[0.9] px-4 py-2.5 ring-1 ring-white/15">
+            {bought.map((t) => {
+              const h = tierHint(p, s.hintGate, t);
+              return (
+                <div key={t} className="py-0.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-[13px]">{TIER_ICON[t]}</span>
+                    <span className={`text-[14px] leading-snug font-semibold sm:text-[15px] ${t === 2 ? "text-gold" : ""}`}>{h.line}</span>
+                  </div>
+                  <div className="pl-6 text-[11px] text-paper/50">{h.source}</div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {note && (
+          <div key={note.n} className="rise rounded-full bg-ink/90 px-3 py-1.5 text-[12px] font-semibold ring-1 ring-white/15">
+            {note.text}
+          </div>
+        )}
+        {!note && running && s.pw >= 0 && bought.length === 0 && (
+          <div className="rounded-full bg-gold px-3 py-1 text-[12px] font-bold text-ink">Moment ahead · use a hint</div>
+        )}
+        <div className="flex items-end gap-2.5 sm:gap-3">
+          <div className="float mr-1 flex flex-col items-center pb-1">
+            <span className="text-[18px] leading-none">🪙</span>
+            <span key={hit ? `w${hit.n}` : "w"} className={`font-display mt-0.5 text-[15px] leading-none ${hit && hit.coins ? "pop text-dump" : "text-gold"}`}>
+              {s.wallet}
+            </span>
+          </div>
+          {TIERS.map((t) => {
+            const cost = TIER_COST[t];
+            const fill = Math.min(1, s.wallet / cost);
+            const ready = s.wallet >= cost;
+            const used = s.revealed.includes(t) && s.pw >= 0;
+            const live = running && s.pw >= 0 && ready && !used;
+            return (
+              <button
+                key={t}
+                className={`pointer-events-auto flex w-[78px] flex-col items-center rounded-2xl py-1.5 transition sm:w-[92px] ${live ? "bg-gold/15 ring-2 ring-gold" : "bg-ink/70 ring-1 ring-white/15"} ${used ? "opacity-50" : ""}`}
+                onClick={() => tap(t)}
+                aria-label={`${TIER_NAME[t]} hint, ${cost} coins, key ${t + 1}`}
+              >
+                <span className="relative grid h-10 w-10 place-items-center">
+                <svg viewBox="0 0 36 36" className={`absolute inset-0 h-10 w-10 ${live ? "animate-[pulse_1.6s_ease-in-out_infinite]" : ""}`}>
+                  <circle cx="18" cy="18" r="15" fill="rgba(0,0,0,0.35)" stroke="rgba(255,255,255,0.14)" strokeWidth="3" />
+                  <circle cx="18" cy="18" r="15" fill="none" stroke={TIER_RING[t]} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${fill * 94.2} 94.2`} transform="rotate(-90 18 18)" style={{ transition: "stroke-dasharray 0.3s" }} />
+                </svg>
+                <span className={`relative text-[15px] leading-none ${used ? "font-bold text-buy" : ""}`}>{used ? "✓" : ready ? TIER_ICON[t] : "🔒"}</span>
+                </span>
+                <span className="mt-0.5 text-[12px] font-bold leading-none">{TIER_NAME[t]}</span>
+                <span className="mt-0.5 text-[10px] leading-none text-paper/60">{used ? "used" : ready ? `${cost} coins` : `${s.wallet}/${cost}`}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

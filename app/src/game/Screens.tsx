@@ -87,6 +87,14 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
             <span className="w-24 shrink-0 text-[13px] font-semibold text-sell">Wrong call</span>
             <span className="text-paper/80">The road breaks up and the Dump catches up.</span>
           </li>
+          <li className="flex gap-3">
+            <span className="w-24 shrink-0 text-[13px] font-semibold text-gold">Coins</span>
+            <span className="text-paper/80">Buy hints at each moment. Clue 10, Peek 15, Answer 25.</span>
+          </li>
+          <li className="flex gap-3">
+            <span className="w-24 shrink-0 text-[13px] font-semibold text-dump">Holes</span>
+            <span className="text-paper/80">Swipe up to jump them. A hit costs coins and ground.</span>
+          </li>
         </ul>
 
         <button

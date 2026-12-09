@@ -13,7 +13,7 @@ export function verifyScore(pack: RunPack, timeline: unknown, claimedUsd: unknow
   for (const ev of timeline) {
     if (!Array.isArray(ev) || ev.length !== 2) return bad;
     const [t, l] = ev;
-    if (typeof t !== "number" || !Number.isFinite(t) || t < prev || t < 0 || t > 200 || (l !== -1 && l !== 0 && l !== 1)) return bad;
+    if (typeof t !== "number" || !Number.isFinite(t) || t < prev || t < 0 || t > 200 || (l !== -1 && l !== 0 && l !== 1 && l !== 9)) return bad;
     prev = t;
   }
   const o = outcome(pack, timeline as Timeline, mode);

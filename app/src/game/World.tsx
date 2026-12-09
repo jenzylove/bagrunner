@@ -9,10 +9,11 @@ import * as THREE from "three";
 import { priceBefore } from "@/pack/build";
 import type { Lane } from "@/pack/types";
 import { buzz } from "./audio";
-import { GateArchModel, RunnerModel, SellBridgeModel, useCoinMesh } from "./Models";
+import { GateArchModel, RunnerModel, useCoinMesh } from "./Models";
 import { currentX, LANE_WIDTH, laneX, switchProgress } from "./lanes";
-import { distAt, momentum, realT, RUN_SECONDS, speedAt } from "./run";
-import { heightAt, HEIGHT_PER_LN, nextGate, powerWindow, refillFromCoins, smoothLnAt, type Runtime, type Status } from "./runtime";
+import { distAt, HAZARD, JUMP_AIR, momentum, realT, RUN_SECONDS } from "./run";
+import { heightAt, HEIGHT_PER_LN, nextGate, smoothLnAt, SPILL, type Runtime, type Status } from "./runtime";
+import { tierHint } from "./tiers";
 
 type RtRef = React.MutableRefObject<Runtime | null>;
 
@@ -47,7 +48,7 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
 
   useFrame((state, rawDt) => {
     const r = rt.current;
-    if (!r) return;
+    if (!r || r.paused) return;
     const dt = Math.min(rawDt, 0.05);
     const now = performance.now();
     const p = r.pack;
@@ -61,8 +62,7 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
     } else if (r.status === "running") {
       const ng = nextGate(r);
       const approach = ng >= 0 && r.gateTaus[ng] - r.tau < 0.7;
-      if (r.teach === "pending" && powerWindow(r) >= 0 && r.gateTaus[ng] - r.tau < 4) r.teach = "active";
-      if (r.teach === "active") r.timeScale += (0.3 - r.timeScale) * 0.2;
+      if (r.fx.stumble > 0.2) r.timeScale += (0.45 - r.timeScale) * 0.5; // a hit knocks the pace out of you
       else if (approach) r.timeScale += (0.5 - r.timeScale) * 0.25;
       else r.timeScale += (1 - r.timeScale) * 0.35;
       r.sound.duck(approach);
@@ -73,18 +73,24 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
       // the course: red candle walls hit, coins collected (resolved by the same stepper the server uses)
       for (const ev of r.step.drain()) {
         if (ev.item.kind !== "coin") {
-          r.itemState.set(ev.item.id, ev.taken ? "hit" : "missed");
+          r.itemState.set(ev.item.id, ev.taken ? "hit" : ev.jumped ? "jumped" : "missed");
           if (ev.taken) {
+            // a hit you feel: stumble, lose pace, coins fly out of the bag, the Dump gains on you
+            const kind = ev.item.kind;
+            const lost = Math.min(r.wallet, SPILL[kind]);
+            r.wallet -= lost;
+            r.hitFx = { at: r.tau, metres: HAZARD[kind] * (r.mode === "trenches" ? 1.4 : 1), coins: lost, n: r.hitFx.n + 1 };
             r.sound.thud();
-            buzz(70);
-            r.fx.shake = Math.max(r.fx.shake, 0.9);
-            r.fx.flash = 0.7;
+            r.sound.roar();
+            buzz(90);
+            r.fx.shake = Math.max(r.fx.shake, 1.1);
+            r.fx.flash = 0.9;
             r.fx.flashRight = false;
-            r.fx.stumble = 0.5;
+            r.fx.stumble = 0.6;
           }
         } else if (ev.taken) {
           r.itemState.set(ev.item.id, "got");
-          r.coinFx = { at: r.tau, usd: (r.tau - r.coinFx.at < 0.8 ? r.coinFx.usd : 0) + ev.item.value, n: r.coinFx.n + 1 };
+          r.wallet += 1;
           if (now - lastCoinSound.current > 60) {
             lastCoinSound.current = now;
             r.sound.coin();
@@ -141,7 +147,6 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
       const stomp = Math.sin(state.clock.elapsedTime * Math.PI * 2 * 1.05);
       if (r.frame.gap < 14 && stomp > 0.97) r.fx.shake = Math.max(r.fx.shake, 0.25 + clamp01(1 - r.frame.gap / 14) * 0.5);
       r.coinsCollected = r.frame.coins;
-      refillFromCoins(r);
       r.fx.stumble = Math.max(0, r.fx.stumble - dt);
       // burst coins from a right call fly into the bag (visual only)
       r.coins = r.coins.filter((c) => c.d > r.dist - 4);
@@ -535,7 +540,9 @@ function Runner({ rt }: { rt: RtRef }) {
     const x = currentX(r.lane, performance.now());
     const vx = (x - prevX.current) / Math.max(dt, 1e-3);
     prevX.current = x;
-    root.current.position.set(x, r.hNow + 0.1, 0);
+    const air = r.status === "running" ? (r.tau - r.jumpAt) / JUMP_AIR : 1;
+    const jumpY = air >= 0 && air < 1 ? Math.sin(air * Math.PI) * 1.6 : 0;
+    root.current.position.set(x, r.hNow + 0.1 + jumpY, 0);
     root.current.rotation.z += (-vx * 0.018 - root.current.rotation.z) * 0.3;
     root.current.rotation.x = 0; // the rig animates its own fall when caught
   });
@@ -668,8 +675,7 @@ function Arch({ lane }: { lane: Lane }) {
 
 function Gate({ rt, i }: { rt: RtRef; i: number }) {
   const g = useRef<THREE.Group>(null);
-  const sell = useRef<THREE.Group>(null);
-  useFrame((state) => {
+  useFrame(() => {
     const r = rt.current;
     if (!r || !g.current) return;
     const d = r.gateDists[i];
@@ -680,20 +686,10 @@ function Gate({ rt, i }: { rt: RtRef; i: number }) {
     g.current.position.set(0, heightAt(r, d), -rel);
     const passed = rel < 0;
     g.current.scale.setScalar(passed ? 1 + Math.min(1, -rel / 6) * 0.4 : 1);
-    // Liquidity Sonar: a crumbling SELL arch shakes and sags
-    const sonar = r.revealed.get(i)?.includes("sonar") ? r.pack.gates[i].hints.sonar : null;
-    if (sell.current) {
-      const crumble = sonar && sonar.lean === -1;
-      const t = state.clock.elapsedTime;
-      sell.current.rotation.z = crumble ? Math.sin(t * 23) * 0.04 + 0.12 : 0;
-      sell.current.position.y = crumble ? -0.3 + Math.sin(t * 17) * 0.05 : 0;
-    }
   });
   return (
     <group ref={g} visible={false}>
-      <group ref={sell}>
-        <Arch lane={-1} />
-      </group>
+      <Arch lane={-1} />
       <Arch lane={0} />
       <Arch lane={1} />
       <HintFX rt={rt} i={i} />
@@ -701,108 +697,56 @@ function Gate({ rt, i }: { rt: RtRef; i: number }) {
   );
 }
 
-// ---------------- power up visuals, inside a gate group (gate at z = 0, runner approaches from +z) ----------------
+// ---------------- a bought hint lights its lane: a glowing path from the runner to the gate ----------------
+
+const BEACON_SEGS = 14;
+const BEACON_LOOK = [
+  { color: "#22e4ff", k: 1.2, opacity: 0.22 }, // Clue: a faint cyan path
+  { color: "#5b8cff", k: 1.8, opacity: 0.4 }, // Peek: a clear blue path
+  { color: "#ffc83d", k: 2.6, opacity: 0.7 }, // Answer: a bright gold path
+];
 
 function HintFX({ rt, i }: { rt: RtRef; i: number }) {
-  const whale = useRef<THREE.Mesh>(null);
-  const crowd = useRef<THREE.Group>(null);
-  const prints = useRef<THREE.Group>(null);
-  const footMat = useMemo(() => new THREE.MeshBasicMaterial({ color: glow(C.gold, 2.6), toneMapped: false, transparent: true }), []);
-  const humanMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#9fe8ff", emissive: "#22e4ff", emissiveIntensity: 0.8 }), []);
-  const cardMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#b48a5a", roughness: 1 }), []);
+  const group = useRef<THREE.Group>(null);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: soft(), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), []);
   useFrame((state) => {
     const r = rt.current;
-    if (!r) return;
+    const grp = group.current;
+    if (!r || !grp) return;
     const used = r.revealed.get(i) ?? [];
-    if (!used.length || r.gateDists[i] - r.dist > 200 || r.gateDists[i] < r.dist - 8) return;
-    const H = r.pack.gates[i].hints;
-    const t = state.clock.elapsedTime;
-    const laneOf = (l: Lane | null) => (l === null ? null : laneX(l));
-    // gate local space: the gate is at z = 0 and the runner at z = rel, so the approach is 0..rel
+    const rel = r.gateDists[i] - r.dist;
+    if (!used.length || rel > 200 || rel < -4) {
+      grp.visible = false;
+      return;
+    }
+    // the strongest hint bought wins; a hint with no lean lights nothing
+    const tier = Math.max(...used) as 0 | 1 | 2;
+    const lean = tierHint(r.pack, i, tier).lean;
+    if (lean === null) {
+      grp.visible = false;
+      return;
+    }
+    grp.visible = true;
+    const look = BEACON_LOOK[tier];
+    mat.color.set(look.color).multiplyScalar(look.k);
+    mat.opacity = look.opacity * (0.75 + Math.sin(state.clock.elapsedTime * 5) * 0.25);
     const gd = r.gateDists[i];
-    const rel = gd - r.dist;
     const yAt = (z: number) => heightAt(r, gd - z) - heightAt(r, gd);
-    const span = Math.max(6, rel - 6);
-    // Whale Watch: a giant shadow sweeps down the lane whales lean to, right in front of the runner
-    if (whale.current) {
-      const x = used.includes("whale") ? laneOf(H.whale.lean) : null;
-      whale.current.visible = x !== null;
-      if (x !== null) {
-        const z = Math.max(2, rel - 8 - ((t * 16) % span));
-        whale.current.position.set(x + Math.sin(t * 0.9) * 0.6, yAt(z) + 0.16, z);
-      }
-    }
-    // Crowd Check: runners in the crowd's lane; cardboard cutouts when it is bots
-    if (crowd.current) {
-      const x = used.includes("crowd") ? laneOf(H.crowd.lean) : null;
-      crowd.current.visible = x !== null;
-      if (x !== null) {
-        const bots = H.crowd.headline.includes("bots") && !H.crowd.headline.includes("only");
-        crowd.current.children.forEach((m, k) => {
-          const mesh = m as THREE.Mesh;
-          mesh.material = bots ? cardMat : humanMat;
-          mesh.scale.set(bots ? 1.6 : 1, 1, bots ? 0.12 : 1);
-          const z = Math.max(2, rel - 14) - Math.floor(k / 3) * 1.8;
-          mesh.position.set(x + ((k % 3) - 1) * 0.55, yAt(z) + 0.6 + (bots ? 0 : Math.abs(Math.sin(t * 10 + k)) * 0.15), z);
-          mesh.rotation.z = bots ? Math.sin(t * 4 + k) * 0.15 : 0;
-        });
-      }
-    }
-    // Smart Money: glowing footprints toward the lane proven winners took
-    if (prints.current) {
-      const x = used.includes("smart") ? laneOf(H.smart.lean) : null;
-      prints.current.visible = x !== null;
-      if (x !== null) {
-        prints.current.position.x = x;
-        const step = Math.max(1.2, (rel - 5) / 14);
-        prints.current.children.forEach((c, k) => {
-          const z = 2 + k * step;
-          c.position.set(k % 2 ? 0.28 : -0.28, yAt(z) + 0.14, z);
-          c.visible = z < rel - 1;
-        });
-        footMat.opacity = 0.6 + Math.sin(t * 6) * 0.3;
-      }
-    }
+    const len = Math.max(2, rel);
+    const seg = len / BEACON_SEGS;
+    grp.children.forEach((c, k) => {
+      const z = seg * (k + 0.5);
+      c.position.set(laneX(lean), yAt(z) + 0.13, z);
+      c.scale.set(1, seg * 1.05, 1);
+    });
   });
   return (
-    <>
-      <mesh ref={whale} rotation-x={-Math.PI / 2} scale={[1.1, 3.4, 1]} visible={false}>
-        <planeGeometry args={[2.4, 2.4]} />
-        <meshBasicMaterial map={soft()} color={glow("#2f6bff", 1.4)} toneMapped={false} transparent opacity={0.75} blending={THREE.AdditiveBlending} depthWrite={false} />
-      </mesh>
-      <group ref={crowd} visible={false}>
-        {Array.from({ length: 9 }, (_, k) => (
-          <mesh key={k}>
-            <capsuleGeometry args={[0.18, 0.7, 4, 8]} />
-          </mesh>
-        ))}
-      </group>
-      <group ref={prints} visible={false}>
-        {Array.from({ length: 14 }, (_, k) => (
-          <mesh key={k} material={footMat} rotation-x={-Math.PI / 2} position={[k % 2 ? 0.28 : -0.28, 0.14, 2 + k * 2]}>
-            <planeGeometry args={[0.24, 0.5]} />
-          </mesh>
-        ))}
-      </group>
-      <SonarBridge rt={rt} i={i} />
-    </>
-  );
-}
-
-function SonarBridge({ rt, i }: { rt: RtRef; i: number }) {
-  const [state, setState] = useState<"none" | "solid" | "crumbling">("none");
-  useFrame(() => {
-    const r = rt.current;
-    if (!r) return;
-    const sonar = r.revealed.get(i)?.includes("sonar") ? r.pack.gates[i].hints.sonar : null;
-    const next = !sonar ? "none" : sonar.lean === -1 ? "crumbling" : "solid";
-    if (next !== state) setState(next);
-  });
-  const r = rt.current;
-  if (state === "none" || !r) return null;
-  return (
-    <group position={[laneX(-1), 0.12, 5]}>
-      <SellBridgeModel crumbling={state === "crumbling"} rt={rt} gateDist={r.gateDists[i]} />
+    <group ref={group} visible={false}>
+      {Array.from({ length: BEACON_SEGS }, (_, k) => (
+        <mesh key={k} material={mat} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[1.9, 1]} />
+        </mesh>
+      ))}
     </group>
   );
 }

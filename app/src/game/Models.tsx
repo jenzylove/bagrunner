@@ -64,6 +64,10 @@ export function RunnerModel({ rt }: { rt: RtRef }) {
     const r = rt.current;
     const run = actions.run;
     if (!r || !run) return;
+    if (r.paused) {
+      run.timeScale = 0;
+      return;
+    }
     const dt = Math.min(rawDt, 0.05);
     const moving = r.status === "running" || r.status === "intro";
     run.timeScale = r.status === "brief" ? 0.85 : moving ? (speedAt(r.tau) / 16) * 1.05 * (r.status === "running" ? r.timeScale : 1) : 0.6;

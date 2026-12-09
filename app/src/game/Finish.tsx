@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Lane, RunPack } from "@/pack/types";
 import { habitTitle, LEAK_LABEL, leakOf, mirrorLeaks, verdict, type LeakKind } from "@/pack/verdict";
 import type { RunResult } from "./Game";
-import { clock, LANE_CLASS, LANE_EMOJI, LANE_NAME, pct, POWERUPS, usd } from "./format";
+import { clock, LANE_CLASS, LANE_EMOJI, LANE_NAME, pct, usd } from "./format";
 import { realT } from "./run";
 import { Replay } from "./Replay";
 import { runnerTitle, saveRun, TITLE_AFTER, type Title } from "./titles";
@@ -288,10 +288,10 @@ function MirrorReport({ pack, result }: { pack: RunPack; result: RunResult }) {
               </span>{" "}
               {l.catcher ? (
                 <span className="text-paper/75">
-                  {POWERUPS[l.catcher.kind].icon} {POWERUPS[l.catcher.kind].name} showed: {l.catcher.headline}.
+                  🔍 A clue showed: {l.catcher.headline}.
                 </span>
               ) : (
-                <span className="text-paper/50">No power up saw this one coming.</span>
+                <span className="text-paper/50">No clue saw this one coming.</span>
               )}
             </div>
           ))}

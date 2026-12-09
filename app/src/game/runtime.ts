@@ -1,9 +1,10 @@
 // Live run state shared between the 3D loop and the HUD. Mutated every frame, read by the HUD at a low rate.
 import { priceBefore } from "@/pack/build";
-import type { HintKind, Lane, RunPack } from "@/pack/types";
+import type { Lane, RunPack } from "@/pack/types";
 import { Sound } from "./audio";
 import { initialLane, type LaneState } from "./lanes";
-import { COURSE, distAt, realT, stepper, tauAtDist, type Frame, type Mode, type Timeline } from "./run";
+import { airborne, distAt, JUMP, realT, stepper, tauAtDist, type Frame, type HazardKind, type Mode, type Timeline } from "./run";
+import { TIER_COST, type Tier } from "./tiers";
 
 export type Status = "brief" | "intro" | "running" | "caught" | "finished";
 
@@ -21,8 +22,7 @@ export type Runtime = {
   lane: LaneState;
   timeline: Timeline;
   step: ReturnType<typeof stepper>;
-  itemState: Map<number, "hit" | "got" | "missed">;
-  spareUsed: number;
+  itemState: Map<number, "hit" | "got" | "missed" | "jumped">;
   frame: Frame;
   gateTaus: number[];
   gateDists: number[];
@@ -30,29 +30,33 @@ export type Runtime = {
   p0: number;
   hNow: number;
   dist: number;
-  picked: HintKind[];
-  charges: Record<HintKind, number>;
-  revealed: Map<number, HintKind[]>;
+  wallet: number; // coins to spend on hints: earned in the run, lost when you hit something
+  revealed: Map<number, Tier[]>; // hints bought at each moment
+  jumpAt: number; // game time of the last jump
+  paused: boolean;
+  hitFx: { at: number; metres: number; coins: number; n: number }; // the latest hit, for the HUD
   events: GateEvent[];
   fx: { shake: number; flash: number; flashRight: boolean; fov: number; signal: number; stumble: number; lookBack: number };
   coins: Coin[];
   coinsCollected: number;
-  powerupsUsed: number;
+  powerupsUsed: number; // hints bought this run
   sound: Sound;
   introT: number;
   endT: number;
   roared: Set<number>;
   idle: number; // distance covered by the title glide
-  teach: "pending" | "active" | "done"; // first run only: the first gate teaches power ups
-  coinFx: { at: number; usd: number; n: number }; // the latest coin pickups, for the floating +$ tag
   waveAt: number; // game time of the last gate, for the crack or heal wave rolling down the road
   lnSum: Float64Array; // prefix sums of ln(price) per minute, for a smooth road
 };
 
-export const CHARGES = 1;
+/** Every run starts with enough for one Clue, so the first moment teaches hints. */
+export const START_COINS = 10;
+
+/** Coins a hit knocks out of your bag, by hazard. */
+export const SPILL: Record<HazardKind, number> = { crack: 2, pothole: 3, debris: 5 };
 export const HEIGHT_PER_LN = 5;
 
-export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound, mode: Mode = "daily"): Runtime {
+export function createRuntime(pack: RunPack, sound: Sound, mode: Mode = "daily"): Runtime {
   const step = stepper(pack, mode);
   const p0 = priceBefore(pack.prices, pack.window.start + 60) || 1;
   return {
@@ -66,7 +70,6 @@ export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound, m
     timeline: [],
     step,
     itemState: new Map(),
-    spareUsed: 0,
     frame: step.advance(0, [])[0],
     gateTaus: step.gateTaus,
     gateDists: step.gateTaus.map(distAt),
@@ -74,9 +77,11 @@ export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound, m
     p0,
     hNow: 0,
     dist: 0,
-    picked,
-    charges: Object.fromEntries(picked.map((k) => [k, CHARGES])) as Record<HintKind, number>,
+    wallet: START_COINS,
     revealed: new Map(),
+    jumpAt: -10,
+    paused: false,
+    hitFx: { at: -10, metres: 0, coins: 0, n: 0 },
     events: [],
     fx: { shake: 0, flash: 0, flashRight: true, fov: 62, signal: 0, stumble: 0, lookBack: 0 },
     coins: [],
@@ -87,9 +92,7 @@ export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound, m
     endT: 0,
     roared: new Set(),
     idle: 0,
-    coinFx: { at: -10, usd: 0, n: 0 },
     waveAt: -10,
-    teach: typeof localStorage !== "undefined" && localStorage.getItem("bagrunner.taught") ? "done" : "pending",
     lnSum: prefixLn(pack.prices.close),
   };
 }
@@ -117,37 +120,34 @@ export function powerWindow(rt: Runtime): number {
   return dt <= 7 && dt >= 0.6 ? i : -1;
 }
 
-/** Charges earned from coins: one for every COURSE.coinsPerCharge coins, not yet given to a power up. */
-export const spareCharges = (rt: Runtime) => Math.floor(rt.frame.coins / COURSE.coinsPerCharge) - rt.spareUsed;
-
-/** Each power up holds at most one charge. Coins refill whichever one is empty. */
-export function refillFromCoins(rt: Runtime) {
-  for (const k of rt.picked) {
-    if (spareCharges(rt) <= 0) return;
-    if (!rt.charges[k]) {
-      rt.charges[k] = 1;
-      rt.spareUsed++;
-    }
-  }
-}
-
 /** Record a lane switch at the current game time. Never adds an event in the past. */
 export function recordLane(rt: Runtime, lane: Lane) {
   const tl = rt.timeline;
   // strictly after the current moment, so it can never change an item or gate already resolved this frame
   const t = (Math.floor(rt.tau * 1000) + 1) / 1000;
-  if (tl.length && tl[tl.length - 1][0] === t) tl[tl.length - 1] = [t, lane];
-  else tl.push([t, lane]);
+  const last = tl[tl.length - 1];
+  if (last && last[0] === t && last[1] !== JUMP) tl[tl.length - 1] = [t, lane];
+  else tl.push([Math.max(t, last ? last[0] : 0), lane]);
 }
 
-export function firePowerup(rt: Runtime, kind: HintKind): boolean {
+/** Jump now. The jump is part of the timeline, so the server replays it. */
+export function recordJump(rt: Runtime): boolean {
+  if (rt.status !== "running" || airborne(rt.timeline, rt.tau)) return false;
+  const t = (Math.floor(rt.tau * 1000) + 1) / 1000;
+  const tl = rt.timeline;
+  tl.push([Math.max(t, tl.length ? tl[tl.length - 1][0] : 0), JUMP]);
+  rt.jumpAt = rt.tau;
+  return true;
+}
+
+/** Spend coins on a hint for the moment ahead. Each hint once per moment. */
+export function buyHint(rt: Runtime, tier: Tier): boolean {
   const i = powerWindow(rt);
-  if (i < 0 || !rt.charges[kind]) return false;
+  if (i < 0 || rt.wallet < TIER_COST[tier]) return false;
   const used = rt.revealed.get(i) ?? [];
-  if (used.includes(kind)) return false;
-  rt.revealed.set(i, [...used, kind]);
-  rt.charges[kind]--;
-  refillFromCoins(rt);
+  if (used.includes(tier)) return false;
+  rt.revealed.set(i, [...used, tier]);
+  rt.wallet -= TIER_COST[tier];
   rt.powerupsUsed++;
   rt.sound.hint();
   return true;
@@ -189,10 +189,3 @@ export function smoothLnAt(rt: Runtime, t: number): number {
   return (at(hi) - at(lo)) / span;
 }
 
-export function endTeach(rt: Runtime) {
-  if (rt.teach !== "active") return;
-  rt.teach = "done";
-  try {
-    localStorage.setItem("bagrunner.taught", "1");
-  } catch {}
-}
