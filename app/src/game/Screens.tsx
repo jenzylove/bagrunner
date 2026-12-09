@@ -30,17 +30,17 @@ export function Title({ onStart }: { onStart: () => void }) {
   );
 }
 
-export function Mission({ pack, onRun, own = false, mode = "daily", train = null }: { pack: RunPack; onRun: () => void; own?: boolean; mode?: "daily" | "trenches"; train?: LeakKind | null }) {
+export function Mission({ pack, onRun, own = false, mode = "daily", train = null, ready = true }: { pack: RunPack; onRun: () => void; own?: boolean; mode?: "daily" | "trenches"; train?: LeakKind | null; ready?: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
-        onRun();
+        if (ready) onRun();
       }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [onRun]);
+  }, [onRun, ready]);
   const sym = pack.token.symbol.toUpperCase();
   const who = own ? "You" : "This trader";
   return (
@@ -91,9 +91,10 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
 
         <button
           onClick={onRun}
-          className="font-display mt-7 w-full rounded-full bg-gold py-4 text-2xl text-ink shadow-[0_0_48px_rgba(255,200,61,0.4)] transition hover:scale-[1.01] active:scale-[0.98]"
+          disabled={!ready}
+          className="font-display mt-7 w-full rounded-full bg-gold py-4 text-2xl text-ink shadow-[0_0_48px_rgba(255,200,61,0.4)] transition hover:scale-[1.01] active:scale-[0.98] disabled:bg-gold/40 disabled:text-lg disabled:shadow-none"
         >
-          RUN
+          {ready ? "RUN" : "Loading the city…"}
         </button>
         <div className="mt-4 flex justify-between text-[12px] text-paper/55">
           <Link href="/proof" className="hover:text-paper">

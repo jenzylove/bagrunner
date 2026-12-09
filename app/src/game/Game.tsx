@@ -68,6 +68,9 @@ export default function Game({
   // phones get a fixed resolution: resizing the canvas mid run reads as a jolt
   const [phone] = useState(() => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
   const slow = useRef(0);
+  // the run can start only once the city is loaded and its shaders compiled, or the first seconds stutter
+  const [worldReady, setWorldReady] = useState(false);
+  const markReady = useCallback(() => setWorldReady(true), []);
   const [dpr, setDpr] = useState(() => (typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 1 : 1.5));
   const [lite, setLite] = useState(false);
   const statusRef = useRef<Status>("brief");
@@ -192,7 +195,7 @@ export default function Game({
               <World rt={rt} onStatus={onStatus} lite={lite} />
               {/* compile every shader during loading (hidden gates and effects too), so nothing stalls once the run starts */}
               <Preload all />
-              <WarmUp active={status === "brief"} />
+              <WarmUp active={status === "brief"} onReady={markReady} />
             </PerformanceMonitor>
           </Suspense>
         </Canvas>
@@ -213,7 +216,7 @@ export default function Game({
           }}
         />
       )}
-      {pack && status === "brief" && stage === "mission" && <Mission pack={pack} onRun={start} own={own} mode={mode} train={train} />}
+      {pack && status === "brief" && stage === "mission" && <Mission pack={pack} onRun={start} own={own} mode={mode} train={train} ready={worldReady} />}
       {/* a short fade from black hides the world resetting to the start of the real day */}
       {status === "intro" && <div key={runId} className="fade-out pointer-events-none absolute inset-0 z-30 bg-ink" />}
       {pack && (status === "intro" || status === "running" || ((status === "caught" || status === "finished") && !result)) && (
@@ -593,7 +596,7 @@ function FpsMeter({ dpr, lite }: { dpr: number; lite: boolean }) {
  * coins, hint effects) made visible for the pass. Without it the phone compiles them the moment the run
  * starts, and the game freezes for a third of a second.
  */
-function WarmUp({ active }: { active: boolean }) {
+function WarmUp({ active, onReady }: { active: boolean; onReady: () => void }) {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
     if (!active) return; // only on the title and mission screens, never during a run
@@ -613,10 +616,17 @@ function WarmUp({ active }: { active: boolean }) {
       gl.setRenderTarget(prev);
       const b = gl.compileAsync(scene, camera);
       for (const o of hidden) o.visible = false;
-      Promise.all([a, b]).catch(() => {}).finally(() => target.dispose());
+      return Promise.all([a, b]).catch(() => {}).finally(() => target.dispose());
     };
-    const ids = [setTimeout(pass, 300), setTimeout(pass, 1200)];
-    return () => ids.forEach(clearTimeout);
-  }, [gl, scene, camera, active]);
+    let gone = false;
+    const ids = [
+      setTimeout(() => void pass().then(() => !gone && onReady()), 300),
+      setTimeout(pass, 1500),
+    ];
+    return () => {
+      gone = true;
+      ids.forEach(clearTimeout);
+    };
+  }, [gl, scene, camera, active, onReady]);
   return null;
 }
