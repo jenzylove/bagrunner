@@ -7,14 +7,29 @@ import { useAccount } from "@/wallet/Account";
 import type { RunResult } from "./Game";
 import { usd } from "./format";
 
-type Entry = { id: string; name: string; finalUsd: number; caught: boolean; memoTx?: string };
+type Entry = { id: string; name: string; finalUsd: number; caught: boolean; memoTx?: string; perfect?: boolean };
 type Board = { plays: number; beatThem: number; entries: Entry[] };
 
+// Every message a player can see is a plain sentence written here or by our server, never a raw library error.
+class Plain extends Error {}
+
 const post = async <T,>(url: string, body: unknown): Promise<T> => {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  let r: Response;
+  try {
+    r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new Plain("Could not reach BAGRUNNER. Check your connection and try again.");
+  }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error ?? "Something went wrong. Try again.");
+  if (!r.ok) throw new Plain(typeof j.error === "string" ? j.error : "Something went wrong. Try again.");
   return j as T;
+};
+
+const plain = (e: unknown, fallback: string) => {
+  if (e instanceof Plain) return e.message;
+  const m = e instanceof Error ? e.message.toLowerCase() : "";
+  if (m.includes("reject") || m.includes("cancel") || m.includes("denied")) return "Signing was cancelled.";
+  return fallback;
 };
 
 export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result: RunResult; own: boolean; onScore?: (id: string) => void }) {
@@ -25,12 +40,13 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
   const [busy, setBusy] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const sent = useRef(false);
+  const claimToken = useRef<string | null>(null);
 
   // submit once: the server recomputes the bag from the lanes
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
-    post<{ entry: { id: string; player: string | null }; rank: number | null }>("/api/score", {
+    post<{ entry: { id: string; player: string | null }; rank: number | null; claimToken: string }>("/api/score", {
       packId: result.packId,
       timeline: result.timeline,
       claimedUsd: result.finalUsd,
@@ -38,10 +54,11 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
       player: account?.address ?? null,
     })
       .then((r) => {
+        claimToken.current = r.claimToken;
         setScore({ id: r.entry.id, rank: r.rank, player: r.entry.player });
         onScore?.(r.entry.id);
       })
-      .catch((e) => setMsg(e.message))
+      .catch((e) => setMsg(plain(e, "Your score could not be saved. Your run still counts here.")))
       .finally(() => fetch(`/api/board/${result.mode === "trenches" ? `${result.packId}--trenches` : result.packId}`).then((r) => r.json()).then(setBoard).catch(() => {}));
     if (own) fetch(`/api/verdict/${pack.id}`).then((r) => r.json()).then(setVerdict).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -50,7 +67,7 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
   // signing in after a guest run claims the score
   useEffect(() => {
     if (!account || !score || score.player) return;
-    post<{ entry: { player: string } }>("/api/score/claim", { scoreId: score.id, player: account.address })
+    post<{ entry: { player: string } }>("/api/score/claim", { scoreId: score.id, player: account.address, claimToken: claimToken.current })
       .then((r) => setScore((s) => (s ? { ...s, player: r.entry.player } : s)))
       .catch(() => {});
   }, [account, score]);
@@ -65,7 +82,7 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
       const { memoTx } = await post<{ memoTx: string }>("/api/memo/submit", { scoreId: score.id, player: account.address, tx: signed });
       setScore({ ...score, memoTx });
     } catch (e) {
-      setMsg((e as Error).message.includes("User rejected") ? "Signing was cancelled." : (e as Error).message);
+      setMsg(plain(e, "The signature did not go through. Try again."));
     }
     setBusy(null);
   };
@@ -78,7 +95,7 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
       const { id } = await post<{ id: string }>("/api/own", { address: account.address });
       window.location.href = `/play?pack=${id}&own=1`;
     } catch (e) {
-      setMsg((e as Error).message);
+      setMsg(plain(e, "We could not build your run right now. Try again in a minute."));
       setBusy(null);
     }
   };
@@ -115,7 +132,7 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
           {(board?.entries ?? []).slice(0, 5).map((e, i) => (
             <div key={e.id} className={`flex justify-between text-xs ${e.id === score?.id ? "text-gold" : "text-paper/70"}`}>
               <span>
-                {i + 1}. {e.name} {e.memoTx && <span title="Signed on Solana">✍️</span>}
+                {i + 1}. {e.name} {e.memoTx && <span title="Signed on Solana">✍️</span>} {e.perfect && <span className="text-gold">perfect run</span>}
               </span>
               <span>{e.caught ? `caught · ${usd(e.finalUsd)}` : usd(e.finalUsd)}</span>
             </div>
@@ -158,7 +175,7 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
               {busy === "own" ? "Reading your last 3 days from CoinGecko…" : "Now run your own wallet"}
             </button>
           )}
-          <p className="mt-2 text-[10px] text-paper/40">Signing a score is free for you. It proves who claimed it, the server checks the number.</p>
+          <p className="mt-2 text-[10px] text-paper/40">Signed scores rank first and show your wallet. Signing is free for you: it proves who played, and the server checks the number.</p>
         </div>
       )}
       {(msg || accErr) && <p className="text-center text-xs text-sell">{msg ?? accErr}</p>}

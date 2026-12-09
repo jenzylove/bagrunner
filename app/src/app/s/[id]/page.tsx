@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -32,9 +33,9 @@ async function Shared({ params }: { params: PageProps<"/s/[id]">["params"] }) {
       <main className="grid min-h-screen place-items-center bg-ink p-8 text-center">
         <div>
           <p className="font-display text-2xl">That run is gone.</p>
-          <a href="/" className="font-display mt-6 inline-block rounded-full bg-gold px-8 py-3 text-ink">
+          <Link href="/" className="font-display mt-6 inline-block rounded-full bg-gold px-8 py-3 text-ink">
             Run today&apos;s wallet
-          </a>
+          </Link>
         </div>
       </main>
     );
@@ -45,6 +46,12 @@ async function Shared({ params }: { params: PageProps<"/s/[id]">["params"] }) {
         <img src={`/api/og/score/${id}`} alt="The run's result card" className="w-full rounded-2xl ring-1 ring-white/10" />
         <p className="font-display mt-8 text-2xl">Can you beat them?</p>
         <p className="mt-2 text-paper/65">Same wallet, same real day. Your lanes.</p>
+        <p className="mt-2 text-[12px] text-paper/45">
+          Data by{" "}
+          <a className="underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
+            CoinGecko API
+          </a>
+        </p>
         <a href={`/play?pack=${pack.id}`} className="font-display mt-6 inline-block rounded-full bg-gold px-10 py-4 text-xl text-ink shadow-[0_0_48px_rgba(255,200,61,0.45)]">
           RUN IT
         </a>

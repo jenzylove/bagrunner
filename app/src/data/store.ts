@@ -4,11 +4,11 @@ import { del, get, list, put } from "@vercel/blob";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const useBlob = () => !!process.env.BLOB_READ_WRITE_TOKEN;
+const blobEnabled = () => !!process.env.BLOB_READ_WRITE_TOKEN;
 const LOCAL = path.join(process.cwd(), ".data");
 
 export async function readJSON<T>(key: string): Promise<T | null> {
-  if (useBlob()) {
+  if (blobEnabled()) {
     try {
       const r = await get(key, { access: "private", useCache: false });
       if (r && "stream" in r && r.stream) return JSON.parse(await new Response(r.stream).text()) as T;
@@ -29,7 +29,7 @@ export async function readJSON<T>(key: string): Promise<T | null> {
 
 export async function writeJSON(key: string, data: unknown): Promise<void> {
   const body = JSON.stringify(data);
-  if (useBlob()) {
+  if (blobEnabled()) {
     await put(key, body, { access: "private", allowOverwrite: true, addRandomSuffix: false, contentType: "application/json" });
     return;
   }
@@ -39,7 +39,7 @@ export async function writeJSON(key: string, data: unknown): Promise<void> {
 }
 
 export async function listKeys(prefix: string): Promise<string[]> {
-  if (useBlob()) {
+  if (blobEnabled()) {
     const out: string[] = [];
     let cursor: string | undefined;
     do {
@@ -58,6 +58,6 @@ export async function listKeys(prefix: string): Promise<string[]> {
 }
 
 export async function removeKey(key: string): Promise<void> {
-  if (useBlob()) await del(key);
+  if (blobEnabled()) await del(key);
   else await rm(path.join(LOCAL, key), { force: true });
 }

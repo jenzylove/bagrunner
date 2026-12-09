@@ -43,7 +43,7 @@ Nothing is bought or sold. No money is held. It is a game built on real data, so
 | Your result | **Simulated** on the real price path: SELL sells half your tokens, BUY MORE spends half your cash, with slippage from real pool depth. |
 | Power up hints | **Real data from before each moment only.** Every hint stores its cutoff and the timestamps it read. |
 | Identity reveal | **Real signals with their numbers.** Signals, not accusations. Addresses are shortened. |
-| Scores | **Recomputed by the server** from your lane timeline. A claimed bag that does not match is rejected. |
+| Scores | **Recomputed by the server** from your lane timeline. A claimed bag that does not match is rejected. The server checks the math, not who played: signed scores rank first and show the wallet that signed them. |
 | Signed scores | **Real mainnet memo transactions.** The player signs, the server pays the fee. |
 | The Daily Wallet | **Picked by a scheduled job** every day at 06:00 UTC, no hand touch. |
 
@@ -80,7 +80,7 @@ flowchart LR
 | `onchain/networks/solana/pools/{pool}` | Pool depth for slippage |
 | `onchain/networks/solana/tokens/{token}/info` | Token name, image, and the developer address for the Dev card |
 
-The API key stays on the server. The game reads packs, never the live API.
+The API key stays on the server. Runs read precomputed packs. Only the daily job, own wallet builds and the live billboards call the API, all from the server.
 
 ## How Solana is used
 
@@ -95,7 +95,7 @@ The API key stays on the server. The game reads packs, never the live API.
 | Claim | How to check it |
 |---|---|
 | Hints never use the future | `/proof/<run>` shows each hint's cutoff and the first and last timestamps it read. `app/src/pack/pack.test.ts` floods every gate with fake future data and checks no hint changes. |
-| The server decides the score | POST a run to `/api/score` with a different `claimedUsd` and it is refused. See `app/src/pack/verdict.test.ts`. |
+| The server decides the score | POST a run to `/api/score` with a different `claimedUsd` and it is refused. See `app/src/pack/verdict.test.ts`. The server checks the math; a signature shows which wallet played. |
 | Browser and server agree | `app/src/game/run.test.ts` replays lane switches made between frames and checks the browser stepper and the server land on the same bag. |
 | Every run is a real day | `/api/pack/<id>` is the full Run Pack. Every wallet trade links to Solscan on `/proof`. |
 | Scores are signed on Solana | The memo transaction linked above, and the ✍️ mark on signed leaderboard entries. |

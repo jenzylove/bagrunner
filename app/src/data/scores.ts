@@ -1,5 +1,5 @@
 // Scores, leaderboards and the live "beat the real wallet" counter. Server only.
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Mode } from "@/game/run";
 import { verifyScore } from "@/pack/verdict";
 import type { Lane, RunPack } from "@/pack/types";
@@ -23,7 +23,16 @@ export type ScoreEntry = {
   at: number;
   mode?: Mode;
   memoTx?: string;
+  perfect?: boolean; // every lane right and no wall hit: the best possible run
+  claimToken?: string; // secret, only ever returned to the browser that submitted the score
+  memoPendingAt?: number;
 };
+
+/** What a leaderboard shows: no timeline, no secrets, and no name until the score is signed on Solana. */
+export function publicEntry(e: ScoreEntry): ScoreEntry {
+  const { timeline: _t, claimToken: _c, memoPendingAt: _m, ...rest } = e;
+  return { ...rest, name: e.memoTx && e.player ? shortName(e.player) : "unsigned" };
+}
 
 export type Board = { packId: string; plays: number; beatThem: number; caught: number; entries: ScoreEntry[] };
 export type Stats = { plays: number; beatThem: number; caught: number; finished: number };
@@ -79,18 +88,14 @@ export async function submitScore(input: { packId: string; timeline: unknown; cl
     mode,
     at: Math.floor(Date.now() / 1000),
   };
+  entry.perfect = !entry.caught && entry.right === pack.gates.length && (entry.hits ?? 0) === 0;
+  entry.claimToken = randomBytes(18).toString("base64url");
   await writeJSON(`scores/${entry.id}.json`, entry);
   const board = await getBoard(boardId(pack.id, mode));
   board.plays++;
   if (entry.beatThem) board.beatThem++;
   if (entry.caught) board.caught++;
-  // one best entry per signed in player; guests always listed
-  const better = (a: ScoreEntry, b: ScoreEntry) => Number(a.caught) - Number(b.caught) || b.finalUsd - a.finalUsd;
-  let entries = board.entries;
-  const prev = player ? entries.find((e) => e.player === player) : undefined;
-  if (!prev) entries = [...entries, entry];
-  else if (better(entry, prev) < 0) entries = [...entries.filter((e) => e.player !== player), entry];
-  board.entries = entries.sort(better).slice(0, 100);
+  board.entries = rankBoard(board.entries, publicEntry(entry));
   await writeJSON(`boards/${boardId(pack.id, mode)}.json`, board);
   const stats = await getStats();
   stats.plays++;
@@ -99,18 +104,40 @@ export async function submitScore(input: { packId: string; timeline: unknown; cl
   else stats.finished++;
   await writeJSON("stats.json", stats);
   const rank = board.entries.findIndex((e) => e.id === entry.id) + 1;
-  return { ok: true as const, entry, rank: rank || null, board: { plays: board.plays, beatThem: board.beatThem } };
+  return { ok: true as const, entry: publicEntry(entry), claimToken: entry.claimToken, rank: rank || null, board: { plays: board.plays, beatThem: board.beatThem } };
+}
+
+/**
+ * Signed scores rank above unsigned ones (a signature proves which wallet played). One entry per signed wallet.
+ * Unsigned entries are capped and identical runs are listed once, so a script cannot flood the board.
+ */
+export function rankBoard(entries: ScoreEntry[], add?: ScoreEntry): ScoreEntry[] {
+  const better = (a: ScoreEntry, b: ScoreEntry) => Number(!a.memoTx) - Number(!b.memoTx) || Number(a.caught) - Number(b.caught) || b.finalUsd - a.finalUsd;
+  let list = add ? [...entries.filter((e) => e.id !== add.id), add] : [...entries];
+  const signedBest = new Map<string, ScoreEntry>();
+  const unsigned: ScoreEntry[] = [];
+  const seen = new Set<string>();
+  for (const e of list.sort(better)) {
+    if (e.memoTx && e.player) {
+      if (!signedBest.has(e.player)) signedBest.set(e.player, e);
+      continue;
+    }
+    const k = `${e.finalUsd}|${e.caught}|${e.lanes.join("")}`;
+    if (seen.has(k) || unsigned.length >= 30) continue;
+    seen.add(k);
+    unsigned.push(e);
+  }
+  list = [...signedBest.values(), ...unsigned].sort(better);
+  return list.slice(0, 100);
 }
 
 export async function attachMemo(scoreId: string, tx: string) {
   const s = await getScore(scoreId);
   if (!s) return;
   s.memoTx = tx;
+  s.memoPendingAt = undefined;
   await writeJSON(`scores/${s.id}.json`, s);
   const board = await getBoard(boardId(s.packId, s.mode));
-  const e = board.entries.find((x) => x.id === s.id);
-  if (e) {
-    e.memoTx = tx;
-    await writeJSON(`boards/${boardId(s.packId, s.mode)}.json`, board);
-  }
+  board.entries = rankBoard(board.entries, publicEntry(s));
+  await writeJSON(`boards/${boardId(s.packId, s.mode)}.json`, board);
 }

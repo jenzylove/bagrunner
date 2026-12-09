@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { HintKind, RunPack } from "@/pack/types";
 import { clock, dayLabel, HINT_ORDER, POWERUPS, usd } from "./format";
@@ -21,9 +22,9 @@ export function Brief({ pack, picked, setPicked, onRun, own = false, mode = "dai
           <div className="font-display text-[28px] leading-none sm:text-4xl">
             BAG<span className="text-gold">RUNNER</span>
           </div>
-          <a href="/proof" className="cond pointer-events-auto text-[11px] text-paper/55 hover:text-paper">
+          <Link href="/proof" className="cond pointer-events-auto text-[11px] text-paper/55 hover:text-paper">
             How it works →
-          </a>
+          </Link>
         </div>
 
         <div className="cond text-[11px] text-paper/55">

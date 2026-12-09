@@ -13,7 +13,7 @@ import { clock, HINT_ORDER, LANE_NAME, pct, POWERUPS, usd } from "./format";
 import { laneName, steer, swipeDir } from "./lanes";
 import { realT, RUN_SECONDS } from "./run";
 import { COURSE, type Mode, type Timeline } from "./run";
-import { createRuntime, nextGate, powerWindow, recordLane, spareCharges, usePowerup, type Runtime, type Status } from "./runtime";
+import { createRuntime, nextGate, powerWindow, recordLane, spareCharges, firePowerup, type Runtime, type Status } from "./runtime";
 import { preloadModels } from "./Models";
 import World from "./World";
 
@@ -47,7 +47,9 @@ export default function Game({ packId, own = false, mode = "daily", onResult }: 
   const [dpr, setDpr] = useState(1.5);
   const [lite, setLite] = useState(false);
   const statusRef = useRef<Status>("brief");
-  statusRef.current = status;
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
   // ?fps=1 shows a frame rate counter, for checking real phones
   const showFps = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fps");
   const rt = useRef<Runtime | null>(null);
@@ -213,7 +215,7 @@ function useControls(rt: React.MutableRefObject<Runtime | null>, status: Status)
       const r = rt.current;
       if (!r || r.status !== "running") return;
       const kind = r.picked[k];
-      if (kind) usePowerup(r, kind);
+      if (kind) firePowerup(r, kind);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") go(-1);
@@ -412,7 +414,7 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
                 className={`pointer-events-auto relative grid h-14 w-14 place-items-center rounded-full text-2xl transition sm:h-16 sm:w-16 ${
                   can ? "bg-gold/15 shadow-[0_0_24px_rgba(255,200,61,0.45)] ring-2 ring-gold" : "bg-ink/60 opacity-50 ring-1 ring-white/15"
                 }`}
-                onClick={() => r && usePowerup(r, k)}
+                onClick={() => r && firePowerup(r, k)}
                 disabled={!can}
                 aria-label={`${POWERUPS[k].name}, key ${idx + 1}`}
               >

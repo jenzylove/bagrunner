@@ -58,7 +58,13 @@ export async function POST(req: Request) {
   const pack = await getPack(run);
   if (!pack || (call !== "up" && call !== "down")) return Response.json({ message: "That call is not valid." }, { status: 400, headers: CORS });
   const conn = new Connection(process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com", "confirmed");
-  const { blockhash } = await conn.getLatestBlockhash("finalized");
+  let blockhash: string;
+  try {
+    blockhash = (await conn.getLatestBlockhash("finalized")).blockhash;
+  } catch (e) {
+    console.error("blink blockhash failed", (e as Error).message);
+    return Response.json({ message: "Solana is busy right now. Try your call again in a moment." }, { status: 503, headers: CORS });
+  }
   const tx = new Transaction({ feePayer: account, recentBlockhash: blockhash });
   tx.add(
     new TransactionInstruction({

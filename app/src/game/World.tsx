@@ -259,7 +259,7 @@ function Road({ rt }: { rt: RtRef }) {
   const surf = useRef<THREE.InstancedMesh>(null);
   const lines = useRef<THREE.InstancedMesh>(null);
   const rails = useRef<THREE.InstancedMesh>(null);
-  const tex = useMemo(roadTexture, []);
+  const tex = useMemo(() => roadTexture(), []);
   const parent = useMemo(() => new THREE.Object3D(), []);
   const child = useMemo(() => {
     const o = new THREE.Object3D();
@@ -344,7 +344,7 @@ const CITY_SPAN = 280;
 
 function City({ rt }: { rt: RtRef }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
-  const tex = useMemo(windowTexture, []);
+  const tex = useMemo(() => windowTexture(), []);
   const data = useMemo(() => {
     const rnd = mulberry32(7);
     return Array.from({ length: BUILDINGS }, (_, i) => {
@@ -765,8 +765,8 @@ function Billboards({ rt }: { rt: RtRef }) {
       const d = r.dist + rel;
       const side = k % 2 ? 1 : -1;
       g.visible = r.status !== "brief" || rel < 120;
-      g.position.set(side * (LANE_WIDTH * 1.5 + 4.4), heightAt(r, d) + 5.4, -rel);
-      g.scale.setScalar(1.75);
+      g.position.set(side * (LANE_WIDTH * 1.5 + 5.6), heightAt(r, d) + 5.6, -rel);
+      g.scale.setScalar(1.45);
       g.rotation.y = -side * 0.55;
     });
   });

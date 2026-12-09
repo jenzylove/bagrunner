@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { verdict } from "@/pack/verdict";
 import type { Gate, HintKind, Lane, RunPack } from "@/pack/types";
 import { HINT_ORDER, LANE_NAME, POWERUPS, clock, dayLabel, pct, usd } from "@/game/format";
@@ -76,7 +77,7 @@ export default function ProofView({ pack }: { pack: RunPack }) {
   return (
     <main className="min-h-screen bg-ink px-4 pb-24 pt-8 text-paper sm:px-8">
       <div className="mx-auto max-w-4xl">
-        <a href="/proof" className="text-xs text-paper/50 hover:text-paper">All runs</a>
+        <Link href="/proof" className="text-xs text-paper/50 hover:text-paper">All runs</Link>
         <header className="mt-4">
           <h1 className="font-display text-2xl sm:text-4xl">The data behind this run</h1>
           <dl className="glass mt-6 grid gap-3 rounded-xl p-4 text-sm sm:grid-cols-2">

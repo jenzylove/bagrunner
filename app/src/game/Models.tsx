@@ -113,7 +113,7 @@ export function SellBridgeModel({ crumbling, rt, gateDist }: { crumbling: boolea
   const obj = useMemo(() => scene.clone(true), [scene]);
   const chunks = useMemo(() => {
     const crumble = obj.getObjectByName("crumbling");
-    return crumble ? crumble.children.map((c) => ({ o: c, y: c.position.y, seed: Math.random() })) : [];
+    return crumble ? crumble.children.map((c, k) => ({ o: c, y: c.position.y, seed: ((k * 7919) % 97) / 97 })) : [];
   }, [obj]);
   useEffect(() => {
     const solid = obj.getObjectByName("solid");

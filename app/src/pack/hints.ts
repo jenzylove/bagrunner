@@ -34,7 +34,8 @@ export function whaleWatch(inp: HintInputs): Hint {
   const whales = w.filter((x) => x.usd >= floor);
   const net = whales.reduce((s, x) => s + (x.side === "buy" ? x.usd : -x.usd), 0);
   const gross = whales.reduce((s, x) => s + x.usd, 0);
-  const hs = inp.holders.filter(([t]) => t < inp.gateT);
+  // holder counts come in about 15 minute buckets; only use buckets that closed before the gate
+  const hs = inp.holders.filter(([t]) => t < inp.gateT - 900);
   const last = hs[hs.length - 1];
   const sixAgo = [...hs].reverse().find(([t]) => t <= inp.gateT - 6 * 3600) ?? hs[0];
   const holderChange = last && sixAgo && sixAgo[1] > 0 ? ((last[1] - sixAgo[1]) / sixAgo[1]) * 100 : null;

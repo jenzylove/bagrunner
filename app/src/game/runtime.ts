@@ -122,7 +122,7 @@ export function recordLane(rt: Runtime, lane: Lane) {
   else tl.push([t, lane]);
 }
 
-export function usePowerup(rt: Runtime, kind: HintKind): boolean {
+export function firePowerup(rt: Runtime, kind: HintKind): boolean {
   const i = powerWindow(rt);
   if (i < 0 || (!rt.charges[kind] && spareCharges(rt) <= 0)) return false;
   const used = rt.revealed.get(i) ?? [];
