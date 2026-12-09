@@ -31,7 +31,7 @@ Nothing is bought or sold. No money is held. It is a game built on real data, so
 1. Open **https://bagrunner.jdollar.site** and tap **TAP TO START**.
 2. The mission screen says who the wallet is and what they held. Tap **RUN**.
 3. Swipe or press ← → to switch lanes. Swipe up (or ↑) to jump cracks and potholes; falling debris has to be dodged. Each hit costs ground on the Dump and knocks coins out of your bag. Three hits close together and the Dump has you.
-4. Coins buy hints. When a moment is close, tap a hint (or press **1**, **2**, **3**): **Clue** (10 coins) is the strongest real signal from before the moment, **Peek** (15) is the real price for the 30 minutes after it, **Answer** (25) is where the price really went by the next moment. The hinted lane lights up on the road and a card says which data it read. Pause any time with the button at the top.
+4. Coins buy hints. When a moment is close, tap a hint (or press **1**, **2**, **3**): **Clue** (15 coins) is the strongest real signal from before the moment, **Peek** (25) is the real price for the 30 minutes after it, **Answer** (40) is where the price really went by the next moment. The hinted lane lights up on the road and a card says which data it read. Pause any time with the button at the top.
 5. Pick a lane at each moment. The game slows down at each gate. Watch the road react: a wrong call breaks the next stretch, a right call smooths it. Watch the Dump's distance at the top right.
 6. At the finish: your bag against theirs. Tap **REVEAL THE TRADER** (free, no sign in) for the identity, the replay and the trade table.
 7. Open **See the data behind this run** to check every gate, every hint's cutoff and every real trade on Solscan.

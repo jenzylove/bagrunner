@@ -50,7 +50,7 @@ export type Runtime = {
 };
 
 /** Every run starts with enough for one Clue, so the first moment teaches hints. */
-export const START_COINS = 10;
+export const START_COINS = 15;
 
 /** Coins a hit knocks out of your bag, by hazard. */
 export const SPILL: Record<HazardKind, number> = { crack: 2, pothole: 3, debris: 5 };

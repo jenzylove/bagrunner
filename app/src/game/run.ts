@@ -156,9 +156,9 @@ export function courseFor(p: Pick<RunPack, "id" | "gates" | "prices" | "window" 
     if (two) items.push({ id: id0 + 1, tau: s.tau, lane: second, kind, level, value: 0 });
     // a coin pair in a clear lane rewards the dodge (drawn after the hazards, so their draws never change)
     const free = lanes.filter((l) => l !== first && (!two || l !== second));
-    if (rnd() < 0.55 && free.length) {
+    if (rnd() < 0.25 && free.length) {
       const lane = free[Math.floor(rnd() * free.length)];
-      for (let k = 0; k < 2; k++) items.push({ id: id0 + 5 + k, tau: round2(s.tau + 0.25 + k * 0.12), lane, kind: "coin", level: 0, value: round2(coinUnit) });
+      for (let k = 0; k < 1; k++) items.push({ id: id0 + 5 + k, tau: round2(s.tau + 0.25 + k * 0.12), lane, kind: "coin", level: 0, value: round2(coinUnit) });
     }
   }
   // keep every item (coin rows included) out of the clear zone around each gate

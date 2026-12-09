@@ -112,7 +112,7 @@ export function Finish({
           <h1 className="font-display mt-2 text-[34px] leading-none sm:text-6xl">{result.caught ? "THE DUMP GOT YOU." : beat ? "YOU BEAT THEM." : "THEY BEAT YOU."}</h1>
           <div className="mt-4 flex items-end justify-center gap-6 sm:gap-10">
             <div>
-              <div className="text-[13px] font-semibold text-paper/70">{result.caught ? "Frozen at" : own ? "Game you" : "You"}</div>
+              <div className="text-[13px] font-semibold text-paper/70">{result.caught ? "You had" : own ? "Game you" : "You"}</div>
               <div className={`wide text-[clamp(1.25rem,6.4vw,3.2rem)] leading-none ${result.caught ? "text-paper/45 line-through decoration-dump/70 decoration-2" : result.finalUsd >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(result.finalUsd)}</div>
             </div>
             <div className="pb-2 text-[13px] text-paper/50">vs</div>
@@ -121,7 +121,13 @@ export function Finish({
               <div className={`wide text-[clamp(1.25rem,6.4vw,3.2rem)] leading-none ${theirs >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(theirs)}</div>
             </div>
           </div>
-          {result.caught && <div className="mt-3 text-[15px] text-paper/80">Getting caught loses the run. Your bag froze at {usd(result.finalUsd)} when the Dump hit.</div>}
+          {result.caught && (
+            <div className="mt-3 text-[15px] text-paper/80">
+              {result.finalUsd > theirs
+                ? `You were ahead of them by ${usd(result.finalUsd - theirs)}, but the Dump caught you, so this run is a loss. Stay ahead of the Dump to the end to win.`
+                : "You were behind them and the Dump caught you. Stay ahead of it to the end to win."}
+            </div>
+          )}
           <div className="mt-2 text-[13px] text-paper/60">
             From {usd(pack.bag.startUsd)} · {right}/{result.lanes.length} right calls · {pct((result.finalUsd / pack.bag.startUsd - 1) * 100)}
             {result.coinUsd > 0.5 && <> · {usd(result.coinUsd)} from coins</>}

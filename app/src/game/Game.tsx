@@ -466,10 +466,10 @@ function HintCard({ p, gate, tier }: { p: RunPack; gate: number; tier: Tier }) {
   const h = tierHint(p, gate, tier);
   const lane = h.lean;
   return (
-    <div className="pop flex w-[min(92vw,380px)] items-center gap-3 rounded-2xl bg-ink/[0.92] px-3.5 py-2 ring-1 ring-white/15">
+    <div className="pop flex w-[min(92vw,380px)] items-center gap-3 rounded-2xl bg-ink/[0.92] px-3.5 py-2 ring-1 ring-white/15 lg:w-[520px] lg:px-5 lg:py-3">
       <span className="text-[18px]">{TIER_ICON[tier]}</span>
       <div className="min-w-0 flex-1">
-        <div className={`text-[14px] leading-tight font-semibold ${tier === 2 ? "text-gold" : ""}`}>{h.line}</div>
+        <div className={`text-[14px] leading-tight font-semibold lg:text-[18px] ${tier === 2 ? "text-gold" : ""}`}>{h.line}</div>
         <div className="mt-0.5 truncate text-[10px] text-paper/50">{h.source}</div>
       </div>
       {lane !== null && (
@@ -652,18 +652,18 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
             return (
               <button
                 key={t}
-                className={`pointer-events-auto flex w-[78px] flex-col items-center rounded-2xl py-1.5 transition sm:w-[92px] ${live ? "bg-gold/15 ring-2 ring-gold" : "bg-ink/70 ring-1 ring-white/15"} ${used ? "opacity-50" : ""}`}
+                className={`pointer-events-auto flex w-[78px] flex-col items-center rounded-2xl py-1.5 transition sm:w-[92px] lg:w-[118px] lg:py-2.5 ${live ? "bg-gold/15 ring-2 ring-gold" : "bg-ink/70 ring-1 ring-white/15"} ${used ? "opacity-50" : ""}`}
                 onClick={() => tap(t)}
                 aria-label={`${TIER_NAME[t]} hint, ${cost} coins, key ${t + 1}`}
               >
-                <span className="relative grid h-10 w-10 place-items-center">
-                <svg viewBox="0 0 36 36" className={`absolute inset-0 h-10 w-10 ${live ? "animate-[pulse_1.6s_ease-in-out_infinite]" : ""}`}>
+                <span className="relative grid h-10 w-10 place-items-center lg:h-14 lg:w-14">
+                <svg viewBox="0 0 36 36" className={`absolute inset-0 h-10 w-10 lg:h-14 lg:w-14 ${live ? "animate-[pulse_1.6s_ease-in-out_infinite]" : ""}`}>
                   <circle cx="18" cy="18" r="15" fill="rgba(0,0,0,0.35)" stroke="rgba(255,255,255,0.14)" strokeWidth="3" />
                   <circle cx="18" cy="18" r="15" fill="none" stroke={TIER_RING[t]} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${fill * 94.2} 94.2`} transform="rotate(-90 18 18)" style={{ transition: "stroke-dasharray 0.3s" }} />
                 </svg>
                 <span className={`relative text-[15px] leading-none ${used ? "font-bold text-buy" : ""}`}>{used ? "✓" : ready ? TIER_ICON[t] : "🔒"}</span>
                 </span>
-                <span className="mt-0.5 text-[12px] font-bold leading-none">{TIER_NAME[t]}</span>
+                <span className="mt-0.5 text-[12px] font-bold leading-none lg:mt-1 lg:text-[15px]">{TIER_NAME[t]}</span>
                 <span className="mt-0.5 text-[10px] leading-none text-paper/60">{used ? "used" : ready ? `${cost} coins` : `${s.wallet}/${cost}`}</span>
               </button>
             );

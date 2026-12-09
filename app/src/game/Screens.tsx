@@ -44,7 +44,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
   const sym = pack.token.symbol.toUpperCase();
   const who = own ? "You" : "This trader";
   return (
-    <div className="absolute inset-0 z-20 flex items-end justify-center bg-ink/40 p-4 sm:items-center sm:p-8">
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-ink/40 p-4 sm:p-8">
       <div className="rise max-h-[calc(100dvh-5.5rem)] w-full max-w-md overflow-y-auto rounded-3xl bg-[#0a0716]/[0.88] p-5 shadow-[0_20px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:p-8">
         <LoopStrip />
         {mode === "trenches" && <div className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-dump">The Trenches · one of the hardest real days</div>}
@@ -92,7 +92,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
           </div>
           <div>
             <div className="font-semibold text-gold">Coins buy hints</div>
-            <div className="text-paper/75">Clue 10 · Peek 15 · Answer 25</div>
+            <div className="text-paper/75">Clue 15 · Peek 25 · Answer 40</div>
           </div>
           <div>
             <div className="font-semibold text-dump">Holes</div>

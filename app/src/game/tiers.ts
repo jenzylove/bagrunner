@@ -8,7 +8,7 @@ import { clock } from "./format";
 
 export type Tier = 0 | 1 | 2;
 export const TIERS: Tier[] = [0, 1, 2];
-export const TIER_COST: Record<Tier, number> = { 0: 10, 1: 15, 2: 25 };
+export const TIER_COST: Record<Tier, number> = { 0: 15, 1: 25, 2: 40 };
 export const TIER_NAME: Record<Tier, string> = { 0: "Clue", 1: "Peek", 2: "Answer" };
 export const TIER_WHAT: Record<Tier, string> = {
   0: "The strongest real signal from before the moment",

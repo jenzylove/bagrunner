@@ -58,7 +58,7 @@ describe.runIf(packs.length > 0)("jump, hits and hints", () => {
       });
   });
 
-  it("a player who chases coins can afford the Answer more than once", () => {
+  it("a player who chases coins can afford the Answer at least once, but not at every moment", () => {
     for (const p of packs) {
       // a fair player: takes the right lane at each moment, chases coins, jumps holes, dodges debris
       const items = courseFor(p, p.gates.map(() => true));
@@ -87,7 +87,8 @@ describe.runIf(packs.length > 0)("jump, hits and hints", () => {
       }
       tl.sort((a, b) => a[0] - b[0]);
       const last = walk(p, tl).frames.at(-1)!;
-      expect(last.coins).toBeGreaterThanOrEqual(TIER_COST[2] * 2);
+      expect(last.coins).toBeGreaterThanOrEqual(TIER_COST[2]);
+      expect(last.coins).toBeLessThan(TIER_COST[2] * p.gates.length);
     }
   });
 });
