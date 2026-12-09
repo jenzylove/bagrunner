@@ -16,8 +16,8 @@ Rules that hold through every phase:
 
 Prove, against the real APIs, every number Bagday will show.
 
-- Read a real wallet's holdings from Solana (SOL, USDC, SPL and Token 2022 tokens).
-- Price every holding with CoinGecko onchain token prices, and find each token's main pool.
+- Read a real wallet's holdings with CoinGecko wallet balances (`/onchain/wallets/{address}/balances?networks=solana`): each holding comes back priced, with its 24h change and pool depth. Confirmed working Dec 10 on a real wallet (25 holdings, $570). The Solana RPC is only for sending and confirming memo transactions.
+- Find each held token's main pool for minute history.
 - Rebuild yesterday's starting bag: today's holdings minus yesterday's trades (CoinGecko wallet trades).
 - Check minute price history exists for each held token over the last 24 hours.
 - List which moment types are provable today (price swings, your own trades) and which need our recorder (large sells, liquidity pulls).
