@@ -50,22 +50,22 @@ export function Finish({
 }) {
   const [revealed, setRevealed] = useState(startRevealed);
   const [copied, setCopied] = useState(false);
-  const [title, setTitle] = useState<{ t: Title | null; runs: number } | null>(null);
-  const [trainList, setTrainList] = useState<number[] | null>(null);
+  const [title, setTitle] = useState<{ t: Title | null; runs: number; train: number[] | null } | null>(null);
   const saved = useRef(false);
   const trainCount = useMemo(() => (train ? result.lanes.filter((l, i) => leakOf(l, pack.gates[i].best) === train).length : 0), [train, result, pack]);
   useEffect(() => {
     if (saved.current) return;
     saved.current = true;
     const h = saveRun(result.lanes.map((lane, i) => ({ lane, best: pack.gates[i].best })));
-    setTitle({ t: runnerTitle(h), runs: h.length });
     if (own) {
       try {
         localStorage.setItem("bagrunner.loop.mirror", "1");
       } catch {}
     }
-    if (train) setTrainList(trainProgress(train, trainCount));
+    // one state update with everything read from this device
+    setTitle({ t: runnerTitle(h), runs: h.length, train: train ? trainProgress(train, trainCount) : null });
   }, [pack, result, own, train, trainCount]);
+  const trainList = title?.train ?? null;
   const theirs = pack.ghost.final.usd;
   const beat = !result.caught && result.finalUsd > theirs;
   const right = result.lanes.filter((l, i) => l === pack.gates[i].best).length;
@@ -111,8 +111,8 @@ export function Finish({
           <h1 className="font-display mt-2 text-[34px] leading-none sm:text-6xl">{result.caught ? "THE DUMP GOT YOU." : beat ? "YOU BEAT THEM." : "THEY BEAT YOU."}</h1>
           <div className="mt-4 flex items-end justify-center gap-6 sm:gap-10">
             <div>
-              <div className="text-[13px] font-semibold text-paper/70">{own ? "Game you" : "You"}</div>
-              <div className={`wide text-[clamp(1.25rem,6.4vw,3.2rem)] leading-none ${result.finalUsd >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(result.finalUsd)}</div>
+              <div className="text-[13px] font-semibold text-paper/70">{result.caught ? "Frozen at" : own ? "Game you" : "You"}</div>
+              <div className={`wide text-[clamp(1.25rem,6.4vw,3.2rem)] leading-none ${result.caught ? "text-paper/45 line-through decoration-dump/70 decoration-2" : result.finalUsd >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(result.finalUsd)}</div>
             </div>
             <div className="pb-2 text-[13px] text-paper/50">vs</div>
             <div>
@@ -120,6 +120,7 @@ export function Finish({
               <div className={`wide text-[clamp(1.25rem,6.4vw,3.2rem)] leading-none ${theirs >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(theirs)}</div>
             </div>
           </div>
+          {result.caught && <div className="mt-3 text-[15px] text-paper/80">Getting caught loses the run. Your bag froze at {usd(result.finalUsd)} when the Dump hit.</div>}
           <div className="mt-2 text-[13px] text-paper/60">
             From {usd(pack.bag.startUsd)} · {right}/{result.lanes.length} right calls · {pct((result.finalUsd / pack.bag.startUsd - 1) * 100)}
             {result.coinUsd > 0.5 && <> · {usd(result.coinUsd)} from coins</>}

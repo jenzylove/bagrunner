@@ -116,9 +116,9 @@ The counts and dollars come from the pack, never typed by hand. This is the reas
 
 ## 6. Game feel (the quality bar, checked before submit)
 
-The engine is **Three.js via React Three Fiber**. The runner is a rigged, animated CC0 character (RobotExpressive by Tomás Laulhé, Quaternius, with modifications by Don McCurdy, from the three.js examples), recoloured, with a gold bag on its back that grows and shrinks with the bag value. The gate arches, SELL bridge and coin are made in Blender. All are exported as Draco compressed glTF, self hosted. The Dump is not a model: it is the road collapsing, built in the world code. Not Unity: a WebGL Unity build is 20 to 50 MB and slow on phones, and the judge's first minute is our strongest row.
+The engine is **Three.js via React Three Fiber**. The runner is a rigged, motion captured mannequin (X Bot from Mixamo, as shipped in the three.js examples), finished in gloss black with gold joints, with a pack on its back that grows and shrinks with the bag value. The gate arches, SELL bridge and coin are made in Blender. All are exported as Draco compressed glTF, self hosted. The Dump is not a model: it is the road collapsing, built in the world code. Not Unity: a WebGL Unity build is 20 to 50 MB and slow on phones, and the judge's first minute is our strongest row.
 
-Type: Bungee for display, Anybody for text.
+Type: Archivo Expanded for display, Anybody for text.
 
 | Bar | Target |
 |---|---|

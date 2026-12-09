@@ -1,8 +1,8 @@
 "use client";
 
-import { Text } from "@react-three/drei";
+import { Environment, Lightformer, Text } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Bloom, ChromaticAberration, EffectComposer, Vignette } from "@react-three/postprocessing";
+import { Bloom, ChromaticAberration, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
 import { BlendFunction } from "postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -11,12 +11,12 @@ import type { Lane } from "@/pack/types";
 import { buzz } from "./audio";
 import { GateArchModel, RunnerModel, SellBridgeModel, useCoinMesh } from "./Models";
 import { currentX, LANE_WIDTH, laneX, switchProgress } from "./lanes";
-import { distAt, momentum, realT, RUN_SECONDS, speedAt, tauAtDist } from "./run";
+import { distAt, momentum, realT, RUN_SECONDS, speedAt } from "./run";
 import { heightAt, HEIGHT_PER_LN, nextGate, powerWindow, smoothLnAt, type Runtime, type Status } from "./runtime";
 
 type RtRef = React.MutableRefObject<Runtime | null>;
 
-export const FONT = "/fonts/bungee.woff";
+export const FONT = "/fonts/archivo-x-800.ttf";
 const C = {
   bg: new THREE.Color("#07050f"),
   warn: new THREE.Color("#2b0612"),
@@ -216,10 +216,10 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
 
 // ---------------- sky and fog ----------------
 
-const SKY_TOP = new THREE.Color("#04050c");
-const SKY_LOW = new THREE.Color("#0c1226");
-const TINT_UP = new THREE.Color("#0c2418"); // a faint green wash while the price rises
-const TINT_DOWN = new THREE.Color("#2a0a0a"); // red smoke while it dumps
+const SKY_TOP = new THREE.Color("#010204");
+const SKY_LOW = new THREE.Color("#0b111c");
+const TINT_UP = new THREE.Color("#0a1d1a"); // a faint green wash while the price rises
+const TINT_DOWN = new THREE.Color("#24090a"); // red smoke while it dumps
 
 function skyTexture() {
   const c = document.createElement("canvas");
@@ -247,17 +247,17 @@ function Sky({ rt }: { rt: RtRef }) {
   const mood = useRef(0); // -1 dumping .. +1 rising, smoothed
   useEffect(() => {
     scene.background = SKY_LOW.clone();
-    scene.fog = new THREE.Fog(SKY_LOW.clone(), 30, 175);
+    scene.fog = new THREE.Fog(SKY_LOW.clone(), 22, 160);
   }, [scene]);
   useFrame(() => {
     const r = rt.current;
     if (!r) return;
     if (!(scene.background instanceof THREE.Color)) scene.background = SKY_LOW.clone();
-    if (!(scene.fog instanceof THREE.Fog)) scene.fog = new THREE.Fog(SKY_LOW.clone(), 30, 175);
+    if (!(scene.fog instanceof THREE.Fog)) scene.fog = new THREE.Fog(SKY_LOW.clone(), 22, 160);
     // the sky follows the market: recent momentum (past only), plus the Dump closing in and the catch
     const target = r.status === "brief" ? 0 : Math.max(-1, Math.min(1, r.mom * 8));
     mood.current += (target - mood.current) * 0.02;
-    const danger = Math.max(r.fx.signal * 0.35, r.status === "caught" ? clamp01(r.endT) : 0, r.frame ? clamp01(1 - r.frame.gap / 14) * 0.7 : 0);
+    const danger = Math.max(r.fx.signal * 0.35, r.status === "caught" ? clamp01(r.endT) * 0.6 : 0, r.frame ? clamp01(1 - r.frame.gap / 14) * 0.35 : 0);
     tint.copy(SKY_LOW);
     if (mood.current > 0) tint.lerp(TINT_UP, mood.current * 0.8);
     else tint.lerp(TINT_DOWN, -mood.current * 0.8);
@@ -276,7 +276,7 @@ function Sky({ rt }: { rt: RtRef }) {
       </mesh>
       <mesh ref={moon}>
         <circleGeometry args={[9, 40]} />
-        <meshBasicMaterial color="#c9cfdc" transparent opacity={0.55} fog={false} />
+        <meshBasicMaterial color="#c9cfdc" transparent opacity={0.22} fog={false} />
       </mesh>
     </>
   );
@@ -287,38 +287,72 @@ function Sky({ rt }: { rt: RtRef }) {
 const TILE = 4;
 const TILES = 56;
 
-function roadTexture() {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 256;
-  const g = c.getContext("2d")!;
-  g.fillStyle = "#000";
-  g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "rgba(200,210,230,0.07)";
-  g.lineWidth = 2;
-  for (let i = 0; i <= 256; i += 32) {
+/** Wet asphalt: a speckled aggregate colour map, and a roughness map where puddles read as mirror smooth. */
+function roadTextures() {
+  const N = 512;
+  const rnd = mulberry32(3);
+  const col = document.createElement("canvas");
+  col.width = col.height = N;
+  const g = col.getContext("2d")!;
+  g.fillStyle = "#16171b";
+  g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 9000; i++) {
+    const v = 14 + Math.floor(rnd() * 26);
+    g.fillStyle = `rgb(${v},${v},${v + 3})`;
+    g.fillRect(rnd() * N, rnd() * N, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+  // tar seams across the slabs
+  g.strokeStyle = "rgba(0,0,0,0.55)";
+  g.lineWidth = 3;
+  for (const y of [0, N / 2]) {
     g.beginPath();
-    g.moveTo(i, 0);
-    g.lineTo(i, 256);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(0, i);
-    g.lineTo(256, i);
+    g.moveTo(0, y + 1);
+    g.lineTo(N, y + 1);
     g.stroke();
   }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(2, 1);
-  return t;
+  const rough = document.createElement("canvas");
+  rough.width = rough.height = N;
+  const h = rough.getContext("2d")!;
+  h.fillStyle = "rgb(150,150,150)";
+  h.fillRect(0, 0, N, N);
+  // fine grain, then smoother wheel tracks down each lane: the wet road shines along where traffic runs
+  for (let i = 0; i < 14000; i++) {
+    const v = 120 + Math.floor(rnd() * 60);
+    h.fillStyle = `rgb(${v},${v},${v})`;
+    h.fillRect(rnd() * N, rnd() * N, 2, 2);
+  }
+  for (let lane = 0; lane < 3; lane++) {
+    for (const off of [-0.22, 0.22]) {
+      const cx = ((lane + 0.5) / 3 + off / 3) * N;
+      for (let y = 0; y < N; y += 2) {
+        const w = 10 + Math.sin(y * 0.05 + lane) * 3 + rnd() * 4;
+        const x = cx + Math.sin(y * 0.013 + off * 9) * 4;
+        const grad = h.createLinearGradient(x - w, 0, x + w, 0);
+        grad.addColorStop(0, "rgba(40,40,40,0)");
+        grad.addColorStop(0.5, "rgba(60,60,60,0.3)");
+        grad.addColorStop(1, "rgba(40,40,40,0)");
+        h.fillStyle = grad;
+        h.fillRect(x - w, y, w * 2, 2);
+      }
+    }
+  }
+  const mk = (c: HTMLCanvasElement, srgb: boolean) => {
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1, 0.5);
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { map: mk(col, true), rough: mk(rough, false) };
 }
 
 function Road({ rt }: { rt: RtRef }) {
   const surf = useRef<THREE.InstancedMesh>(null);
   const lines = useRef<THREE.InstancedMesh>(null);
   const rails = useRef<THREE.InstancedMesh>(null);
-  const glowTiles = useRef<THREE.InstancedMesh>(null);
-  const tex = useMemo(() => roadTexture(), []);
-  const heat = useMemo(() => new THREE.Color(), []);
+  const barrier = useRef<THREE.InstancedMesh>(null);
+  const tex = useMemo(() => roadTextures(), []);
   const parent = useMemo(() => new THREE.Object3D(), []);
   const child = useMemo(() => {
     const o = new THREE.Object3D();
@@ -329,9 +363,8 @@ function Road({ rt }: { rt: RtRef }) {
 
   useFrame(() => {
     const r = rt.current;
-    if (!r || !surf.current || !lines.current || !rails.current || !glowTiles.current) return;
+    if (!r || !surf.current || !lines.current || !rails.current || !barrier.current) return;
     const d0 = Math.floor((r.dist - 14) / TILE) * TILE;
-    const items = r.status === "brief" ? [] : r.step.items();
     for (let i = 0; i < TILES; i++) {
       const a = d0 + i * TILE;
       const b = a + TILE;
@@ -341,19 +374,15 @@ function Road({ rt }: { rt: RtRef }) {
       parent.rotation.set(Math.atan2(h2 - h1, TILE), 0, 0);
       parent.updateMatrixWorld();
       surf.current.setMatrixAt(i, parent.matrixWorld);
-      // the road warms to lava where the market is breaking it
-      const lv = damageNear(items, tauAtDist((a + b) / 2));
-      child.position.set(0, 0.105, 0);
-      child.updateMatrixWorld();
-      glowTiles.current.setMatrixAt(i, child.matrixWorld);
-      heat.copy(LAVA).multiplyScalar([0, 0.035, 0.1, 0.22][lv]);
-      glowTiles.current.setColorAt(i, heat);
       for (let k = 0; k < 2; k++) {
-        child.position.set((k ? 0.5 : -0.5) * LANE_WIDTH, 0.11, 0);
-        child.scale.set(1, 1, 1);
+        child.position.set((k ? 0.5 : -0.5) * LANE_WIDTH, 0.105, 0);
         child.updateMatrixWorld();
         lines.current.setMatrixAt(i * 2 + k, child.matrixWorld);
-        child.position.set((k ? 1 : -1) * halfW, 0.18, 0);
+        // a low dark crash barrier with a thin LED strip along its top
+        child.position.set((k ? 1 : -1) * halfW, 0.38, 0);
+        child.updateMatrixWorld();
+        barrier.current.setMatrixAt(i * 2 + k, child.matrixWorld);
+        child.position.set((k ? 1 : -1) * (halfW - 0.1), 0.67, 0);
         child.updateMatrixWorld();
         rails.current.setMatrixAt(i * 2 + k, child.matrixWorld);
       }
@@ -361,27 +390,26 @@ function Road({ rt }: { rt: RtRef }) {
     surf.current.instanceMatrix.needsUpdate = true;
     lines.current.instanceMatrix.needsUpdate = true;
     rails.current.instanceMatrix.needsUpdate = true;
-    glowTiles.current.instanceMatrix.needsUpdate = true;
-    if (glowTiles.current.instanceColor) glowTiles.current.instanceColor.needsUpdate = true;
+    barrier.current.instanceMatrix.needsUpdate = true;
   });
 
   return (
     <>
       <instancedMesh ref={surf} args={[undefined, undefined, TILES]} frustumCulled={false}>
-        <boxGeometry args={[halfW * 2, 0.2, TILE + 0.04]} />
-        <meshStandardMaterial color="#090c17" roughness={0.22} metalness={0.8} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={0.9} />
-      </instancedMesh>
-      <instancedMesh ref={glowTiles} args={[undefined, undefined, TILES]} frustumCulled={false}>
-        <boxGeometry args={[halfW * 2, 0.01, TILE + 0.04]} />
-        <meshBasicMaterial transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <boxGeometry args={[halfW * 2, 0.2, TILE + 0.02]} />
+        <meshStandardMaterial map={tex.map} roughnessMap={tex.rough} roughness={0.55} metalness={0.35} envMapIntensity={1.3} color="#7d8087" />
       </instancedMesh>
       <instancedMesh ref={lines} args={[undefined, undefined, TILES * 2]} frustumCulled={false}>
-        <boxGeometry args={[0.07, 0.02, TILE * 0.55]} />
-        <meshBasicMaterial color={glow("#dfe6f5", 1.4)} toneMapped={false} />
+        <boxGeometry args={[0.06, 0.01, TILE * 0.45]} />
+        <meshStandardMaterial color="#d8dbe2" roughness={0.4} emissive="#d8dbe2" emissiveIntensity={0.25} />
+      </instancedMesh>
+      <instancedMesh ref={barrier} args={[undefined, undefined, TILES * 2]} frustumCulled={false}>
+        <boxGeometry args={[0.22, 0.56, TILE + 0.02]} />
+        <meshStandardMaterial color="#14161c" roughness={0.3} metalness={0.8} envMapIntensity={1.5} />
       </instancedMesh>
       <instancedMesh ref={rails} args={[undefined, undefined, TILES * 2]} frustumCulled={false}>
-        <boxGeometry args={[0.14, 0.14, TILE + 0.04]} />
-        <meshBasicMaterial color={glow("#9fb0cc", 1.1)} toneMapped={false} />
+        <boxGeometry args={[0.025, 0.025, TILE + 0.02]} />
+        <meshBasicMaterial color={glow("#cfe0ff", 2.2)} toneMapped={false} />
       </instancedMesh>
     </>
   );
@@ -390,25 +418,28 @@ function Road({ rt }: { rt: RtRef }) {
 // ---------------- city ----------------
 
 function windowTexture() {
-  // dim warm windows, small and sparse: about one in eight lit, so the city reads as a city, not a disco
+  // 64 x 64 window cells (each 1.2 m wide, 3 m tall): whole floors lit like late offices, most of the city dark
+  const CELL = 8;
   const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 256;
+  c.width = c.height = 64 * CELL;
   const g = c.getContext("2d")!;
   g.fillStyle = "#000";
-  g.fillRect(0, 0, 64, 256);
+  g.fillRect(0, 0, c.width, c.height);
   const rnd = mulberry32(11);
-  for (let y = 5; y < 256; y += 8)
-    for (let x = 5; x < 64; x += 8) {
-      if (rnd() < 0.12) {
-        const warm = 200 + Math.floor(rnd() * 40);
-        g.fillStyle = `rgb(${warm},${warm - 30},${warm - 80})`;
-        g.globalAlpha = 0.35 + rnd() * 0.45;
-        g.fillRect(x, y, 3, 3);
-      }
+  for (let row = 0; row < 64; row++) {
+    const busy = rnd() < 0.22;
+    const warm = rnd() < 0.35;
+    for (let col = 0; col < 64; col++) {
+      if (rnd() > (busy ? 0.75 : 0.04)) continue;
+      const k = 0.35 + rnd() * 0.55;
+      g.fillStyle = warm ? `rgba(255,214,160,${k})` : `rgba(196,214,240,${k})`;
+      g.fillRect(col * CELL + 1, row * CELL + 2, CELL - 2, CELL - 4);
     }
+  }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -421,7 +452,7 @@ function worldWindows(shader: { vertexShader: string; fragmentShader: string }) 
     .replace("#include <common>", "#include <common>\nvarying vec3 vWinPos;")
     .replace(
       "#include <emissivemap_fragment>",
-      "vec4 emissiveColor = texture2D(emissiveMap, vec2((vWinPos.x + vWinPos.z) * 0.125, vWinPos.y * 0.031));\ntotalEmissiveRadiance *= emissiveColor.rgb;",
+      "vec4 emissiveColor = texture2D(emissiveMap, vec2((vWinPos.x + vWinPos.z) / 44.8, vWinPos.y / 140.8));\ntotalEmissiveRadiance *= emissiveColor.rgb;",
     );
 }
 
@@ -437,13 +468,14 @@ function City({ rt }: { rt: RtRef }) {
     const rnd = mulberry32(7);
     return Array.from({ length: BUILDINGS }, (_, i) => {
       const side = i % 2 === 0 ? -1 : 1;
-      const h = 8 + Math.pow(rnd(), 1.6) * 40;
+      const h = 18 + Math.pow(rnd(), 1.4) * 70;
+      const w = 7 + rnd() * 9;
       return {
-        x: side * (LANE_WIDTH * 1.5 + 5 + rnd() * 20),
+        x: side * (LANE_WIDTH * 1.5 + 5 + w / 2 + rnd() * 18),
         d: rnd() * CITY_SPAN,
-        w: 2.5 + rnd() * 4,
+        w,
         h,
-        depth: 2.5 + rnd() * 4.5,
+        depth: 7 + rnd() * 9,
         // a setback crown on taller towers, a mast on some of them
         top: h > 18 && rnd() < 0.7 ? 0.45 + rnd() * 0.3 : 0,
         topH: 2 + rnd() * 6,
@@ -482,7 +514,7 @@ function City({ rt }: { rt: RtRef }) {
     <>
       <instancedMesh ref={towers} args={[undefined, undefined, BUILDINGS]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#0b0f1e" roughness={0.6} metalness={0.5} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={1.1} onBeforeCompile={worldWindows} />
+        <meshStandardMaterial color="#0b0e14" roughness={0.4} metalness={0.6} envMapIntensity={0.3} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={1.15} onBeforeCompile={worldWindows} />
       </instancedMesh>
       <instancedMesh ref={tops} args={[undefined, undefined, BUILDINGS]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
@@ -515,7 +547,7 @@ function Runner({ rt }: { rt: RtRef }) {
   return (
     <group ref={root}>
       <RunnerModel rt={rt} />
-      <pointLight color="#ffd9a0" intensity={4} distance={6} position={[0, 1.8, -0.8]} />
+      <pointLight color="#ffd9a0" intensity={2.5} distance={6} position={[0, 2.2, -1.2]} />
     </group>
   );
 }
@@ -535,7 +567,7 @@ function Dump({ rt }: { rt: RtRef }) {
   const tmp = useMemo(() => new THREE.Object3D(), []);
   const seeds = useMemo(() => {
     const rnd = mulberry32(23);
-    return Array.from({ length: CHUNKS }, () => ({ x: (rnd() - 0.5) * 9, z: rnd() * 10, s: 0.4 + rnd() * 1.1, spin: (rnd() - 0.5) * 4, ph: rnd() * 6.28, rise: 0.6 + rnd() * 2.2 }));
+    return Array.from({ length: CHUNKS }, () => ({ x: (rnd() - 0.5) * 9, z: rnd() * 10, s: 0.25 + rnd() * 0.6, spin: (rnd() - 0.5) * 4, ph: rnd() * 6.28, rise: 0.6 + rnd() * 2.2 }));
   }, []);
   const smokeSeeds = useMemo(() => {
     const rnd = mulberry32(41);
@@ -558,9 +590,12 @@ function Dump({ rt }: { rt: RtRef }) {
     seeds.forEach((c, i) => {
       // chunks of road tear loose and tumble up out of the lava
       const k = (t * 0.35 + c.ph) % 1;
-      tmp.position.set(c.x, h - 0.3 + Math.sin(k * Math.PI) * c.rise, f + c.z * (0.4 + k * 0.6));
+      const z = f + c.z * (0.4 + k * 0.6);
+      tmp.position.set(c.x, h - 0.3 + Math.sin(k * Math.PI) * c.rise, z);
       tmp.rotation.set(t * c.spin + c.ph, t * c.spin * 0.6, c.ph);
-      tmp.scale.set(c.s * 1.4, c.s * 0.35, c.s);
+      // keep chunks out of the lens while running: the camera only turns to face them on the catch
+      const hide = r.status !== "caught" && z > 6;
+      tmp.scale.set(hide ? 1e-4 : c.s * 1.4, hide ? 1e-4 : c.s * 0.35, hide ? 1e-4 : c.s);
       tmp.updateMatrix();
       chunks.current!.setMatrixAt(i, tmp.matrix);
     });
@@ -581,7 +616,7 @@ function Dump({ rt }: { rt: RtRef }) {
     }
     if (light.current) {
       light.current.position.set(0, h + 2.5, Math.min(f, 16) - 1);
-      light.current.intensity = 25 + clamp01(1 - gap / 25) * 170 + (r.status === "caught" ? 220 : 0);
+      light.current.intensity = 25 + clamp01(1 - gap / 25) * 170 + (r.status === "caught" ? 90 : 0);
     }
   });
 
@@ -589,7 +624,7 @@ function Dump({ rt }: { rt: RtRef }) {
     <>
       <instancedMesh ref={chunks} args={[undefined, undefined, CHUNKS]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#120c12" roughness={0.8} metalness={0.4} emissive="#ff3a0a" emissiveIntensity={0.35} flatShading />
+        <meshStandardMaterial color="#3a3835" roughness={0.85} metalness={0.1} emissive="#ff3a0a" emissiveIntensity={0.12} flatShading />
       </instancedMesh>
       <mesh ref={lavaField} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[14, 36]} />
@@ -604,7 +639,7 @@ function Dump({ rt }: { rt: RtRef }) {
         <circleGeometry args={[1, 16]} />
         <meshBasicMaterial color="#1a0606" transparent opacity={0.45} depthWrite={false} />
       </instancedMesh>
-      <pointLight ref={light} color="#ff3a14" intensity={40} distance={36} decay={1.6} />
+      <pointLight ref={light} color="#ff4a1a" intensity={40} distance={16} decay={2} />
     </>
   );
 }
@@ -622,14 +657,16 @@ function Arch({ lane }: { lane: Lane }) {
         <planeGeometry args={[2.3, lane === 1 ? 1.5 : 0.95]} />
         <meshBasicMaterial color="#05060c" transparent opacity={0.82} />
       </mesh>
-      <Text font={FONT} fontSize={0.78} maxWidth={2.2} lineHeight={0.95} textAlign="center" position={[0, 5.95, 0]} color={col} anchorX="center" anchorY="middle" outlineWidth={0.025} outlineColor="#000">
+      <Text font={FONT} fontSize={0.52} maxWidth={2.3} lineHeight={1} letterSpacing={0.04} textAlign="center" position={[0, 5.95, 0]} color={col} anchorX="center" anchorY="middle" outlineWidth={0.025} outlineColor="#000">
         {lane === 1 ? "BUY\nMORE" : LANE_LABELS[lane]}
       </Text>
       {/* lane floor glow */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.13, 4]}>
-        <planeGeometry args={[2.2, 8]} />
-        <meshBasicMaterial color={col} toneMapped={false} transparent opacity={0.12} depthWrite={false} />
-      </mesh>
+      {[-1.02, 1.02].map((ex) => (
+        <mesh key={ex} rotation-x={-Math.PI / 2} position={[ex, 0.115, 3]}>
+          <planeGeometry args={[0.05, 6]} />
+          <meshBasicMaterial color={col} toneMapped={false} transparent opacity={0.55} depthWrite={false} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -734,18 +771,9 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
   });
   return (
     <>
-      <mesh ref={whale} rotation-x={-Math.PI / 2} scale={[1.6, 4.5, 1]} visible={false}>
-        <circleGeometry args={[1.4, 32]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.8} depthWrite={false} />
-        {/* a deep blue glowing rim so the shadow reads on the dark road */}
-        <mesh position={[0, 0, 0.01]}>
-          <ringGeometry args={[1.3, 1.55, 48]} />
-          <meshBasicMaterial color={glow("#3b6bff", 2.4)} toneMapped={false} transparent opacity={0.9} depthWrite={false} />
-        </mesh>
-        <mesh position={[0, -0.9, 0.012]} scale={[0.5, 0.35, 1]}>
-          <circleGeometry args={[1.4, 3]} />
-          <meshBasicMaterial color={glow("#3b6bff", 1.6)} toneMapped={false} transparent opacity={0.5} depthWrite={false} />
-        </mesh>
+      <mesh ref={whale} rotation-x={-Math.PI / 2} scale={[1.1, 3.4, 1]} visible={false}>
+        <planeGeometry args={[2.4, 2.4]} />
+        <meshBasicMaterial map={soft()} color={glow("#2f6bff", 1.4)} toneMapped={false} transparent opacity={0.75} blending={THREE.AdditiveBlending} depthWrite={false} />
       </mesh>
       <group ref={crowd} visible={false}>
         {Array.from({ length: 9 }, (_, k) => (
@@ -793,26 +821,49 @@ function crackTexture() {
   const g = c.getContext("2d")!;
   g.clearRect(0, 0, 256, 256);
   const rnd = mulberry32(5);
-  g.strokeStyle = "rgba(255,140,40,1)";
   g.lineCap = "round";
-  for (let n = 0; n < 5; n++) {
-    let x = 128 + (rnd() - 0.5) * 40;
-    let y = 128 + (rnd() - 0.5) * 40;
-    g.lineWidth = 6 - n;
-    g.beginPath();
-    g.moveTo(x, y);
-    const ang = rnd() * Math.PI * 2;
-    for (let k = 0; k < 7; k++) {
-      x += Math.cos(ang + (rnd() - 0.5) * 1.6) * 18;
-      y += Math.sin(ang + (rnd() - 0.5) * 1.6) * 18;
-      g.lineTo(x, y);
-    }
-    g.stroke();
+  g.lineJoin = "round";
+  // a fissure: one main jagged split across the lane with thin branches, a molten glow around a white hot core
+  const paths: [number, number][][] = [];
+  const main: [number, number][] = [];
+  let x = 8;
+  let y = 128 + (rnd() - 0.5) * 30;
+  while (x < 248) {
+    main.push([x, y]);
+    x += 10 + rnd() * 14;
+    y += (rnd() - 0.5) * 22;
   }
+  paths.push(main);
+  for (let b = 0; b < 6; b++) {
+    const [sx, sy] = main[1 + Math.floor(rnd() * (main.length - 2))];
+    const br: [number, number][] = [[sx, sy]];
+    const dir = rnd() < 0.5 ? -1 : 1;
+    let bx = sx;
+    let by = sy;
+    for (let k = 0; k < 3 + rnd() * 3; k++) {
+      bx += (rnd() - 0.3) * 16;
+      by += dir * (6 + rnd() * 12);
+      br.push([bx, by]);
+    }
+    paths.push(br);
+  }
+  const stroke = (w: number, style: string, blur: number) => {
+    g.strokeStyle = style;
+    g.shadowColor = style;
+    g.shadowBlur = blur;
+    paths.forEach((p, i) => {
+      g.lineWidth = i === 0 ? w : w * 0.45;
+      g.beginPath();
+      p.forEach(([px, py], k) => (k ? g.lineTo(px, py) : g.moveTo(px, py)));
+      g.stroke();
+    });
+  };
+  stroke(9, "rgba(255,70,10,0.35)", 12);
+  stroke(3.2, "rgba(255,140,40,1)", 4);
+  stroke(1.1, "rgba(255,240,200,1)", 0);
   return new THREE.CanvasTexture(c);
 }
 
-const LAVA = new THREE.Color("#ff5a1a");
 const MAXH = 60;
 
 function Course({ rt }: { rt: RtRef }) {
@@ -849,9 +900,9 @@ function Course({ rt }: { rt: RtRef }) {
       const x = laneX(it.lane);
       if (it.kind === "crack" && nc < MAXH) {
         // glowing cracks across the lane
-        tmp.position.set(x, y + 0.13, -rel);
-        tmp.rotation.set(-Math.PI / 2, 0, (it.id % 7) * 0.9);
-        tmp.scale.set(2.4, 2.4, 1);
+        tmp.position.set(x, y + 0.112, -rel);
+        tmp.rotation.set(-Math.PI / 2, 0, ((it.id % 5) - 2) * 0.12);
+        tmp.scale.set(2.6, 1.6, 1);
         tmp.updateMatrix();
         cracks.current.setMatrixAt(nc++, tmp.matrix);
       } else if (it.kind === "pothole" && nh < MAXH) {
@@ -862,22 +913,24 @@ function Course({ rt }: { rt: RtRef }) {
         tmp.updateMatrix();
         holes.current.setMatrixAt(nh++, tmp.matrix);
         tmp.position.set(x, y + 0.13, -rel);
-        const pulse = 0.75 + Math.sin(t * 6 + it.id) * 0.12;
-        tmp.scale.set(0.82 * pulse, 1.05 * pulse, 1);
+        const pulse = 1 + Math.sin(t * 5 + it.id) * 0.015;
+        tmp.scale.set(1.05 * pulse, 1.3 * pulse, 1);
         tmp.updateMatrix();
         lava.current.setMatrixAt(nl++, tmp.matrix);
       } else if (it.kind === "debris" && nd < MAXH) {
         // a chunk of building falling onto the lane; a red circle on the road warns first
-        const fallH = st === "hit" ? 0 : Math.min(9, Math.max(0, rel - 6) * 0.1);
-        tmp.position.set(x, y + 0.7 + fallH, -rel);
-        tmp.rotation.set(t * 2 + it.id, t * 1.3, 0);
-        tmp.scale.setScalar(st === "hit" ? 0.6 : 1);
+        // a slab of concrete dropping onto the lane, tumbling slowly; a thin ring marks where it lands
+        const fallH = st === "hit" ? 0 : Math.min(4, Math.max(0, rel - 8) * 0.045);
+        const spin = fallH > 0.05 ? t * 0.9 : 0;
+        tmp.position.set(x, y + 0.42 + fallH, -rel);
+        tmp.rotation.set(0.25 + spin * 0.6 + (it.id % 3) * 0.2, (it.id % 7) * 0.7, 0.18 + spin * 0.3);
+        tmp.scale.set(st === "hit" ? 1.1 : 1.6, st === "hit" ? 0.35 : 0.6, st === "hit" ? 0.8 : 1.2);
         tmp.updateMatrix();
         debris.current.setMatrixAt(nd++, tmp.matrix);
         if (rel < 90 && rel > 0) {
-          tmp.position.set(x, y + 0.14, -rel);
+          tmp.position.set(x, y + 0.115, -rel);
           tmp.rotation.set(-Math.PI / 2, 0, 0);
-          tmp.scale.setScalar(1 + Math.sin(t * 10) * 0.08);
+          tmp.scale.setScalar(1.25 - Math.min(1, fallH / 4) * 0.5);
           tmp.updateMatrix();
           warn.current.setMatrixAt(nw++, tmp.matrix);
         }
@@ -911,38 +964,29 @@ function Course({ rt }: { rt: RtRef }) {
     <>
       <instancedMesh ref={cracks} args={[undefined, undefined, MAXH]} frustumCulled={false}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={crackTex} color={glow("#ff7a2a", 2.2)} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial map={crackTex} color={glow("#ffffff", 1.8)} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={holes} args={[undefined, undefined, MAXH]} frustumCulled={false}>
-        <circleGeometry args={[1, 18]} />
-        <meshBasicMaterial color="#020203" />
+        <circleGeometry args={[1, 28]} />
+        <meshStandardMaterial color="#050506" roughness={0.9} />
       </instancedMesh>
+      {/* the pothole's broken edge, glowing from the heat below */}
       <instancedMesh ref={lava} args={[undefined, undefined, MAXH]} frustumCulled={false}>
-        <circleGeometry args={[1, 18]} />
-        <meshBasicMaterial color={glow("#ff5a1a", 2.6)} transparent opacity={0.9} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <ringGeometry args={[0.9, 1.04, 28]} />
+        <meshBasicMaterial color={glow("#ff6a1a", 2.2)} transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={debris} args={[undefined, undefined, MAXH]} frustumCulled={false}>
-        <dodecahedronGeometry args={[0.85, 0]} />
-        <meshStandardMaterial color="#2a1c18" roughness={0.9} emissive="#ff3a0a" emissiveIntensity={0.5} flatShading />
+        <icosahedronGeometry args={[0.8, 0]} />
+        <meshStandardMaterial color="#3c3c40" roughness={1} metalness={0} flatShading />
       </instancedMesh>
       <instancedMesh ref={warn} args={[undefined, undefined, MAXH]} frustumCulled={false}>
-        <ringGeometry args={[0.75, 1.05, 28]} />
-        <meshBasicMaterial color={glow("#ff2a2a", 2.4)} transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <planeGeometry args={[2, 2]} />
+        <meshBasicMaterial map={soft()} color="#ff5a1a" transparent opacity={0.3} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={coins} args={[coin.geometry, coin.material, MAXK]} frustumCulled={false} />
       {coin.extra[0] && <instancedMesh ref={coinMarks} args={[coin.extra[0].geometry, coin.extra[0].material, MAXK]} frustumCulled={false} />}
     </>
   );
-}
-
-/** Damage level (0 clean .. 3 trench) of the road around a game time, from the course as it stands. */
-function damageNear(items: { tau: number; level: number; kind: string }[], tau: number): number {
-  let lv = 0;
-  for (const it of items) {
-    if (it.kind === "coin") continue;
-    if (Math.abs(it.tau - tau) < 0.75) lv = Math.max(lv, it.level);
-  }
-  return lv;
 }
 
 // ---------------- coin bursts ----------------
@@ -985,6 +1029,143 @@ function Coins({ rt }: { rt: RtRef }) {
 
 const BOARD_GAP = 70;
 
+/** A soft round falloff, white in the middle: shadows and glows without hard edges. */
+function softTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.55, "rgba(255,255,255,0.55)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+let SOFT: THREE.Texture | null = null;
+const soft = () => (SOFT ??= softTexture());
+
+/** A backlit LCD: deep navy falling to black, fine scanlines, a soft hot spot. */
+function screenTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext("2d")!;
+  const grad = g.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, "#1a2336");
+  grad.addColorStop(1, "#06080e");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 128);
+  const spot = g.createRadialGradient(70, 40, 0, 70, 40, 140);
+  spot.addColorStop(0, "rgba(120,150,210,0.18)");
+  spot.addColorStop(1, "rgba(120,150,210,0)");
+  g.fillStyle = spot;
+  g.fillRect(0, 0, 256, 128);
+  g.fillStyle = "rgba(0,0,0,0.22)";
+  for (let y = 0; y < 128; y += 2) g.fillRect(0, y, 256, 1);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// ---------------- reflections: a studio light rig baked into an environment map (no network HDR) ----------------
+
+function Reflections() {
+  return (
+    <Environment resolution={256} frames={1} background={false}>
+      {/* a warm city glow low on the horizon ahead: the long sheen down the wet road */}
+      <Lightformer form="rect" intensity={2.2} color="#ffb27a" position={[0, 1.5, -40]} scale={[90, 5, 1]} />
+      <Lightformer form="rect" intensity={0.9} color="#b9c8e6" position={[0, 6, -40]} scale={[90, 4, 1]} />
+      {/* cool side strips: clean highlights down the runner and barriers */}
+      <Lightformer form="rect" intensity={1.6} color="#a9c1ff" position={[-20, 6, 0]} rotation-y={Math.PI / 2} scale={[40, 2, 1]} />
+      <Lightformer form="rect" intensity={1.2} color="#a9c1ff" position={[20, 6, 0]} rotation-y={-Math.PI / 2} scale={[40, 2, 1]} />
+      {/* the collapse behind: an orange rim */}
+      <Lightformer form="rect" intensity={2.4} color="#ff5a1f" position={[0, 2, 30]} rotation-y={Math.PI} scale={[30, 4, 1]} />
+      <Lightformer form="rect" intensity={0.4} color="#1b2438" position={[0, 30, 0]} rotation-x={Math.PI / 2} scale={[60, 60, 1]} />
+    </Environment>
+  );
+}
+
+// ---------------- rain: thin streaks around the camera, lit by the scene ----------------
+
+const DROPS = 900;
+
+function Rain({ rt, lite }: { rt: RtRef; lite: boolean }) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const tmp = useMemo(() => new THREE.Object3D(), []);
+  const seeds = useMemo(() => {
+    const rnd = mulberry32(77);
+    return Array.from({ length: DROPS }, () => ({ x: (rnd() - 0.5) * 34, z: -55 + rnd() * 66, ph: rnd(), v: 0.8 + rnd() * 0.4 }));
+  }, []);
+  useFrame((state) => {
+    const r = rt.current;
+    if (!r || !mesh.current) return;
+    const t = state.clock.elapsedTime;
+    const n = lite ? DROPS / 3 : DROPS;
+    for (let i = 0; i < n; i++) {
+      const s = seeds[i];
+      const k = (t * 1.6 * s.v + s.ph) % 1;
+      tmp.position.set(s.x, r.hNow + 16 - k * 17, s.z);
+      tmp.rotation.set(0.18, 0, 0.05);
+      tmp.updateMatrix();
+      mesh.current.setMatrixAt(i, tmp.matrix);
+    }
+    mesh.current.count = n;
+    mesh.current.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, DROPS]} frustumCulled={false}>
+      <boxGeometry args={[0.012, 0.75, 0.012]} />
+      <meshBasicMaterial color="#9fb3d6" transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} />
+    </instancedMesh>
+  );
+}
+
+// ---------------- embers: sparks rising from the broken road near the runner ----------------
+
+const EMBERS = 220;
+
+function Embers({ rt }: { rt: RtRef }) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const tmp = useMemo(() => new THREE.Object3D(), []);
+  const seeds = useMemo(() => {
+    const rnd = mulberry32(91);
+    return Array.from({ length: 10 }, () => ({ x: (rnd() - 0.5) * 1.6, z: (rnd() - 0.5) * 1.6, ph: rnd(), v: 0.5 + rnd() * 0.8, sway: rnd() * 6 }));
+  }, []);
+  useFrame((state) => {
+    const r = rt.current;
+    if (!r || !mesh.current) return;
+    const t = state.clock.elapsedTime;
+    let n = 0;
+    if (r.status !== "brief") {
+      for (const it of r.step.items()) {
+        if (it.kind === "coin") continue;
+        const d = distAt(it.tau);
+        const rel = d - r.dist;
+        if (rel < -4 || rel > 70) continue;
+        const per = it.kind === "crack" ? 4 : 10;
+        const y0 = heightAt(r, d);
+        for (let k = 0; k < per && n < EMBERS; k++) {
+          const s = seeds[k];
+          const life = (t * 0.45 * s.v + s.ph + it.id * 0.137) % 1;
+          tmp.position.set(laneX(it.lane) + s.x + Math.sin(t * 2 + s.sway) * 0.15 * life, y0 + 0.15 + life * 2.6, -rel + s.z);
+          tmp.scale.setScalar((1 - life) * 1);
+          tmp.updateMatrix();
+          mesh.current.setMatrixAt(n++, tmp.matrix);
+        }
+      }
+    }
+    mesh.current.count = n;
+    mesh.current.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, EMBERS]} frustumCulled={false}>
+      <boxGeometry args={[0.05, 0.05, 0.05]} />
+      <meshBasicMaterial color={glow("#ff8a2a", 3)} toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
 function Billboards({ rt }: { rt: RtRef }) {
   const [items, setItems] = useState<{ symbol: string; h24: number }[]>([]);
   useEffect(() => {
@@ -994,6 +1175,7 @@ function Billboards({ rt }: { rt: RtRef }) {
       .catch(() => {});
   }, []);
   const refs = useRef<(THREE.Group | null)[]>([]);
+  const screenMat = useMemo(() => new THREE.MeshBasicMaterial({ map: screenTexture(), toneMapped: false }), []);
   const span = Math.max(1, items.length) * BOARD_GAP;
   useFrame(() => {
     const r = rt.current;
@@ -1018,26 +1200,33 @@ function Billboards({ rt }: { rt: RtRef }) {
         const col = glow(up ? C.buy : C.sell, 2.2);
         return (
           <group key={it.symbol + k} ref={(el) => void (refs.current[k] = el)}>
-            <mesh position={[0, -2.6, -0.2]}>
-              <boxGeometry args={[0.18, 4, 0.18]} />
-              <meshStandardMaterial color="#1a1428" metalness={0.6} roughness={0.4} />
+            {/* steel mount, a thick dark housing, and a lit screen inside it */}
+            <mesh position={[0, -2.7, -0.25]}>
+              <boxGeometry args={[0.22, 4, 0.22]} />
+              <meshStandardMaterial color="#15171d" metalness={0.85} roughness={0.3} />
             </mesh>
             <mesh>
-              <boxGeometry args={[4.4, 2.3, 0.12]} />
-              <meshStandardMaterial color="#0b0816" roughness={0.6} />
+              <boxGeometry args={[4.7, 2.55, 0.28]} />
+              <meshStandardMaterial color="#0c0d11" metalness={0.7} roughness={0.35} envMapIntensity={1.3} />
             </mesh>
-            <mesh position={[0, 0, 0.07]}>
-              <planeGeometry args={[4.5, 2.4]} />
-              <meshBasicMaterial color={glow("#dfe6f5", 1.3)} toneMapped={false} wireframe />
+            <mesh position={[0, 0, 0.145]} material={screenMat}>
+              <planeGeometry args={[4.45, 2.3]} />
             </mesh>
-            <Text font={FONT} fontSize={0.62} position={[0, 0.35, 0.08]} color="#f3efff" anchorX="center" anchorY="middle" maxWidth={4.1}>
+            <mesh position={[-2.05, 0, 0.15]}>
+              <planeGeometry args={[0.06, 1.9]} />
+              <meshBasicMaterial color={col} toneMapped={false} />
+            </mesh>
+            <Text font={FONT} fontSize={0.17} letterSpacing={0.12} position={[-1.85, 0.82, 0.16]} color="#7f8aa3" anchorX="left" anchorY="middle">
+              TRENDING ON SOLANA
+            </Text>
+            <Text font={FONT} fontSize={0.66} position={[-1.85, 0.12, 0.16]} color="#f2f4f8" anchorX="left" anchorY="middle" maxWidth={3.9}>
               {it.symbol.toUpperCase()}
             </Text>
-            <Text font={FONT} fontSize={0.5} position={[0, -0.35, 0.08]} color={col} anchorX="center" anchorY="middle">
-              {`${up ? "+" : ""}${it.h24.toFixed(1)}%`}
+            <Text font={FONT} fontSize={0.4} position={[-1.85, -0.62, 0.16]} color={col} anchorX="left" anchorY="middle">
+              {`${up ? "▲" : "▼"} ${Math.abs(it.h24).toFixed(1)}%  24H`}
             </Text>
-            <Text font={FONT} fontSize={0.16} position={[0, -0.92, 0.08]} color="#9aa0c8" anchorX="center" anchorY="middle">
-              LIVE NOW · TRENDING ON COINGECKO
+            <Text font={FONT} fontSize={0.12} letterSpacing={0.1} position={[2.05, -0.92, 0.16]} color="#56607a" anchorX="right" anchorY="middle">
+              LIVE · COINGECKO
             </Text>
           </group>
         );
@@ -1063,9 +1252,10 @@ function Fx({ rt, lite }: { rt: RtRef; lite: boolean }) {
       </EffectComposer>
     ) : (
       <EffectComposer multisampling={0}>
-        <Bloom intensity={0.85} luminanceThreshold={0.75} mipmapBlur />
+        <Bloom intensity={0.7} luminanceThreshold={0.82} luminanceSmoothing={0.2} mipmapBlur />
+        <Noise opacity={0.045} />
         <ChromaticAberration offset={offset} blendFunction={BlendFunction.NORMAL} radialModulation={false} modulationOffset={0} />
-        <Vignette eskil={false} offset={0.22} darkness={0.8} />
+        <Vignette eskil={false} offset={0.28} darkness={0.85} />
       </EffectComposer>
     )
   );
@@ -1075,9 +1265,10 @@ export default function World({ rt, onStatus, lite = false }: { rt: RtRef; onSta
   const gates = rt.current?.pack.gates.length ?? 0;
   return (
     <>
-      <ambientLight intensity={0.35} />
-      <hemisphereLight args={["#5a4bff", "#120018", 0.5]} />
-      <directionalLight position={[6, 14, 4]} intensity={0.7} color="#8fa8ff" />
+      <ambientLight intensity={0.08} />
+      <hemisphereLight args={["#33415f", "#040406", 0.35]} />
+      <directionalLight position={[-8, 12, -10]} intensity={0.9} color="#9fb6ff" />
+      <Reflections />
       <Driver rt={rt} onStatus={onStatus} />
       <Sky rt={rt} />
       <Road rt={rt} />
@@ -1090,6 +1281,8 @@ export default function World({ rt, onStatus, lite = false }: { rt: RtRef; onSta
       <Course rt={rt} />
       <Billboards rt={rt} />
       <Coins rt={rt} />
+      <Rain rt={rt} lite={lite} />
+      <Embers rt={rt} />
       <Fx rt={rt} lite={lite} />
     </>
   );

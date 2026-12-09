@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/bungee/400.css";
 import "@fontsource-variable/anybody/standard.css";
 import "./globals.css";
 

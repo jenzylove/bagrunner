@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@font-face { font-family: "Archivo Expanded"; src: url("/fonts/archivo-x-600.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Archivo Expanded"; src: url("/fonts/archivo-x-800.ttf") format("truetype"); font-weight: 800; font-display: swap; }
+@font-face { font-family: "Archivo Expanded"; src: url("/fonts/archivo-x-900.ttf") format("truetype"); font-weight: 900; font-display: swap; }
+
 @theme {
   --color-ink: #07050f;
   --color-paper: #f3efff;
@@ -9,7 +13,7 @@
   --color-dump: #ff2a2a;
   --color-cyan: #22e4ff;
   --color-magenta: #ff2bd6;
-  --font-display: "Bungee", system-ui, sans-serif;
+  --font-display: "Archivo Expanded", system-ui, sans-serif;
   --font-sans: "Anybody Variable", system-ui, sans-serif;
   --font-mono: "Anybody Variable", system-ui, sans-serif;
 }
@@ -25,8 +29,8 @@ body {
 
 .font-display {
   font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: 0.01em;
+  font-weight: 800;
+  letter-spacing: -0.005em;
 }
 
 /* Anybody's width axis: condensed labels, wide numbers */

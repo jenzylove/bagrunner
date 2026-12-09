@@ -1,7 +1,7 @@
 "use client";
 
 // Hero models made in Blender (scripts in the launch folder), loaded as Draco compressed glTF.
-import { useAnimations, useGLTF } from "@react-three/drei";
+import { RoundedBox, useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -10,94 +10,110 @@ import { speedAt } from "./run";
 import type { Runtime } from "./runtime";
 
 const DRACO = "/draco/";
-export const MODELS = ["/models/runner-rig.glb", "/models/gate_arch.glb", "/models/sell_bridge.glb", "/models/coin.glb"];
+export const MODELS = ["/models/runner-xbot.glb", "/models/gate_arch.glb", "/models/sell_bridge.glb", "/models/coin.glb"];
 export const preloadModels = () => MODELS.forEach((m) => useGLTF.preload(m, DRACO));
 
 type RtRef = React.MutableRefObject<Runtime | null>;
 
 /**
- * The runner: a rigged, animated CC0 character (RobotExpressive by Quaternius, recoloured to our palette)
- * with a glowing gold bag on its back that grows and shrinks with the bag's value.
+ * The runner: a rigged, motion captured mannequin (X Bot from Mixamo, as shipped in the three.js examples),
+ * finished in gloss black with gold joints, carrying a dark pack with a gold seam that grows and shrinks
+ * with the bag's value.
  */
 export function RunnerModel({ rt }: { rt: RtRef }) {
   const group = useRef<THREE.Group>(null);
-  const bagMesh = useRef<THREE.Mesh>(null);
-  const { scene, animations } = useGLTF("/models/runner-rig.glb", DRACO);
+  const body = useRef<THREE.Group>(null);
+  const bag = useRef<THREE.Group>(null);
+  const { scene, animations } = useGLTF("/models/runner-xbot.glb", DRACO);
   const { actions } = useAnimations(animations, group);
   const mode = useRef<"run" | "hop" | "caught" | "won">("run");
-  // recolour once: body cool white, joints dark navy, visor black
+  const hopT = useRef(0);
+  const fall = useRef(0);
   const fit = useMemo(() => {
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
-      const mat = (m.material as THREE.MeshStandardMaterial).clone();
-      if (mat.name === "Main") mat.color.set("#e6eaf4");
-      if (mat.name === "Grey") mat.color.set("#262d42");
-      mat.metalness = 0.15;
-      mat.roughness = 0.55;
-      m.material = mat;
+      const src = m.material as THREE.MeshStandardMaterial;
+      const joints = src.name.includes("Joints");
+      m.material = new THREE.MeshStandardMaterial({
+        name: src.name,
+        color: joints ? "#c9962e" : "#0d0f14",
+        metalness: joints ? 0.9 : 0.55,
+        roughness: joints ? 0.28 : 0.22,
+        emissive: joints ? "#ff9d1a" : "#000000",
+        emissiveIntensity: joints ? 0.35 : 0,
+        envMapIntensity: 1.4,
+      });
       m.castShadow = false;
+      m.frustumCulled = false;
     });
     const box = new THREE.Box3().setFromObject(scene);
     const h = box.max.y - box.min.y || 1;
-    return { scale: 1.95 / h, torso: scene.getObjectByName("Torso") as THREE.Object3D | undefined };
+    return { scale: 1.9 / h };
   }, [scene]);
   useEffect(() => {
-    actions.Running?.reset().play();
-    for (const k of ["Jump", "Death", "ThumbsUp"]) {
-      const a = actions[k];
-      if (a) {
-        a.setLoop(THREE.LoopOnce, 1);
-        a.clampWhenFinished = true;
-      }
-    }
+    actions.run?.reset().play();
+    actions.agree?.setLoop(THREE.LoopOnce, 1);
+    if (actions.agree) actions.agree.clampWhenFinished = true;
   }, [actions]);
-  const swap = (to: string, from = "Running", fade = 0.12) => {
-    actions[from]?.fadeOut(fade);
-    actions[to]?.reset().fadeIn(fade).play();
+  const to = (name: string, fade: number) => {
+    for (const k of Object.keys(actions)) if (k !== name) actions[k]?.fadeOut(fade);
+    actions[name]?.reset().fadeIn(fade).play();
   };
-  useFrame(() => {
+  useFrame((_, rawDt) => {
     const r = rt.current;
-    const run = actions.Running;
+    const run = actions.run;
     if (!r || !run) return;
+    const dt = Math.min(rawDt, 0.05);
     const moving = r.status === "running" || r.status === "intro";
-    run.timeScale = r.status === "brief" ? 0.7 : moving ? (speedAt(r.tau) / 16) * 0.9 * (r.status === "running" ? r.timeScale : 1) : 0.6;
+    run.timeScale = r.status === "brief" ? 0.85 : moving ? (speedAt(r.tau) / 16) * 1.05 * (r.status === "running" ? r.timeScale : 1) : 0.6;
     if (r.status === "caught" && mode.current !== "caught") {
       mode.current = "caught";
-      swap("Death", mode.current === "caught" ? "Running" : "Running", 0.15);
+      to("sad_pose", 0.35);
     } else if (r.status === "finished" && mode.current !== "won") {
       mode.current = "won";
-      swap("ThumbsUp", "Running", 0.3);
+      to("agree", 0.4);
     } else if (r.status === "running" && mode.current === "run" && r.fx.stumble > 0.45) {
-      // a hazard hit: a stumbling hop, then back to the run
       mode.current = "hop";
-      swap("Jump", "Running", 0.06);
-      setTimeout(() => {
-        if (mode.current !== "hop") return;
-        mode.current = "run";
-        swap("Running", "Jump", 0.15);
-      }, 520);
-    } else if ((r.status === "brief" || r.status === "intro") && mode.current !== "run") {
+      hopT.current = 0;
+    } else if ((r.status === "brief" || r.status === "intro") && (mode.current === "caught" || mode.current === "won")) {
       mode.current = "run";
-      for (const k of ["Jump", "Death", "ThumbsUp"]) actions[k]?.fadeOut(0.1);
-      actions.Running?.reset().fadeIn(0.1).play();
+      to("run", 0.2);
     }
-    // the bag follows the money
-    if (bagMesh.current) {
-      const k = r.pack.bag.startUsd > 0 ? Math.min(1.7, Math.max(0.55, Math.sqrt((r.frame?.usd ?? r.pack.bag.startUsd) / r.pack.bag.startUsd))) : 1;
-      bagMesh.current.scale.setScalar(bagMesh.current.scale.x + (k - bagMesh.current.scale.x) * 0.1);
+    // a hazard hit: a stumble that pitches the body forward and back, the legs keep running
+    if (mode.current === "hop") {
+      hopT.current += dt;
+      if (hopT.current > 0.5) mode.current = "run";
+    }
+    const k = mode.current === "hop" ? Math.sin((hopT.current / 0.5) * Math.PI) : 0;
+    fall.current += ((mode.current === "caught" ? 1 : 0) - fall.current) * 0.06;
+    if (body.current) {
+      body.current.rotation.x = k * 0.35 + fall.current * 0.5;
+      body.current.position.y = k * 0.25 - fall.current * 0.35;
+    }
+    // the pack follows the money
+    if (bag.current) {
+      const target = r.pack.bag.startUsd > 0 ? Math.min(1.6, Math.max(0.6, Math.sqrt((r.frame?.usd ?? r.pack.bag.startUsd) / r.pack.bag.startUsd))) : 1;
+      bag.current.scale.setScalar(bag.current.scale.x + (target - bag.current.scale.x) * 0.1);
     }
   });
   return (
     <group ref={group}>
-      {/* the model faces +Z; turn it to run into the screen (-Z) */}
-      <group rotation-y={Math.PI} scale={fit.scale}>
-        <primitive object={scene} />
+      <group ref={body}>
+        {/* the model faces +Z; turn it to run into the screen (-Z) */}
+        <group rotation-y={Math.PI} scale={fit.scale}>
+          <primitive object={scene} />
+        </group>
+        <group ref={bag} position={[0, 1.22, 0.24]}>
+          <RoundedBox args={[0.42, 0.52, 0.22]} radius={0.06} smoothness={3}>
+            <meshStandardMaterial color="#101217" metalness={0.6} roughness={0.25} envMapIntensity={1.4} />
+          </RoundedBox>
+          <mesh position={[0, 0.06, 0.115]}>
+            <planeGeometry args={[0.36, 0.035]} />
+            <meshBasicMaterial color={new THREE.Color("#ffc23a").multiplyScalar(2)} toneMapped={false} />
+          </mesh>
+        </group>
       </group>
-      <mesh ref={bagMesh} position={[0, 1.25, 0.32]}>
-        <boxGeometry args={[0.46, 0.5, 0.28]} />
-        <meshStandardMaterial color="#ffc83d" emissive="#ff9d00" emissiveIntensity={0.9} roughness={0.35} />
-      </mesh>
     </group>
   );
 }

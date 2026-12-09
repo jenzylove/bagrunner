@@ -20,7 +20,7 @@ export function Title({ onStart }: { onStart: () => void }) {
   }, [onStart]);
   return (
     <button onClick={onStart} className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-gradient-to-b from-ink/20 via-transparent to-ink/70 outline-none" aria-label="Tap to start">
-      <span className="font-display rise text-[15vw] leading-none drop-shadow-[0_4px_30px_rgba(0,0,0,0.8)] sm:text-[110px]">
+      <span className="font-display rise text-[10vw] leading-none drop-shadow-[0_4px_30px_rgba(0,0,0,0.8)] sm:text-[110px]">
         BAG<span className="text-gold">RUNNER</span>
       </span>
       <span className="mt-4 text-sm text-paper/70 sm:text-base">Run a real Solana wallet&apos;s real day.</span>

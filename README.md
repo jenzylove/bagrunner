@@ -143,9 +143,9 @@ Build packs yourself: `npx tsx --env-file=.env scripts/curate.ts 5 --seed`. The 
 
 ## Credits
 
-- **Runner model:** "RobotExpressive" by Tomás Laulhé (Quaternius), CC0 1.0, with modifications by Don McCurdy. From the three.js examples (`examples/models/gltf/RobotExpressive`). We recoloured it and added a gold bag that grows and shrinks with your bag value.
+- **Runner model:** "X Bot" from Mixamo (Adobe), as shipped in the three.js examples (`examples/models/gltf/Xbot.glb`), used under the Mixamo terms. We refinished it in gloss black with gold joints and added a pack that grows and shrinks with your bag value.
 - **Other models** (gate arches, SELL bridge, coin) were made in Blender for this project.
-- Type: Bungee and Anybody. Sound is generated in the browser.
+- Type: Archivo Expanded (SIL Open Font License) and Anybody. Sound is generated in the browser.
 
 ## Sources
 
@@ -154,6 +154,6 @@ Build packs yourself: `npx tsx --env-file=.env scripts/curate.ts 5 --seed`. The 
 
 ## Built with
 
-Next.js 16, React Three Fiber, Three.js, drei, postprocessing, Vercel Blob, Privy, Solana web3.js. The gate arches, SELL bridge and coin were made in Blender. The runner is a CC0 model (see Credits). Type: Bungee and Anybody. Sound is generated in the browser.
+Next.js 16, React Three Fiber, Three.js, drei, postprocessing, Vercel Blob, Privy, Solana web3.js. The gate arches, SELL bridge and coin were made in Blender. The runner is the Mixamo X Bot (see Credits). Type: Archivo Expanded and Anybody. Sound is generated in the browser.
 
 Built for Long Tail by Superteam Earn and CoinGecko API, December 2026.

@@ -403,7 +403,7 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
       {/* the Dump closing in: the screen edges glow red */}
-      <div className="absolute inset-0 transition-shadow duration-300" style={{ boxShadow: `inset 0 0 ${40 + Math.max(0, 1 - s.gap / 18) * 140}px ${Math.max(0, 1 - s.gap / 18) * 40}px rgba(255,42,20,${Math.max(0, 1 - s.gap / 18) * 0.55})` }} />
+      <div className="absolute inset-0 transition-shadow duration-300" style={{ boxShadow: `inset 0 0 ${60 + Math.max(0, 1 - s.gap / 18) * 120}px ${Math.max(0, 1 - s.gap / 18) * 12}px rgba(255,52,24,${Math.max(0, 1 - s.gap / 18) * 0.38})` }} />
       {/* a quick green or red flash on each call */}
       {ev && s.tau - ev.at < 0.5 && <div key={ev.i} className={`flash absolute inset-0 ${ev.right ? "bg-buy/25" : "bg-sell/30"}`} />}
       {/* coin pickups: real gains while the price rose */}
