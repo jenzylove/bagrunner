@@ -15,6 +15,7 @@ import { realT, RUN_SECONDS } from "./run";
 import { COURSE, type Mode, type Timeline } from "./run";
 import { createRuntime, nextGate, powerWindow, recordLane, spareCharges, firePowerup, type Runtime, type Status } from "./runtime";
 import { preloadModels } from "./Models";
+import type { Pending } from "./pending";
 import World from "./World";
 
 if (typeof window !== "undefined") preloadModels();
@@ -34,7 +35,7 @@ export type RunResult = {
   powerupsUsed: number;
 };
 
-export default function Game({ packId, own = false, mode = "daily", onResult }: { packId?: string; own?: boolean; mode?: Mode; onResult?: (r: RunResult, pack: RunPack) => void }) {
+export default function Game({ packId, own = false, mode = "daily", onResult, resume = null }: { packId?: string; own?: boolean; mode?: Mode; onResult?: (r: RunResult, pack: RunPack) => void; resume?: Pending | null }) {
   const [pack, setPack] = useState<RunPack | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("brief");
@@ -68,6 +69,12 @@ export default function Game({ packId, own = false, mode = "daily", onResult }: 
         if (dead) return;
         rt.current = createRuntime(p, picked, sound!, mode);
         setPack(p);
+        if (resume && resume.packId === p.id) {
+          // back from Google or email sign in: straight to the finish of the run they just played
+          setResult(resume.result);
+          setScoreId(resume.scoreId);
+          setStatus("finished");
+        }
       } catch (e) {
         if (!dead) setError((e as Error).message);
       }
@@ -175,7 +182,7 @@ export default function Game({ packId, own = false, mode = "daily", onResult }: 
         <Hud rt={rt} key={runId} />
       )}
       {pack && result && (
-        <Finish pack={pack} result={result} onAgain={start} scoreId={scoreId} cta={<AfterRun key={runId} pack={pack} result={result} own={own} onScore={setScoreId} />} />
+        <Finish pack={pack} result={result} onAgain={start} scoreId={scoreId} cta={<AfterRun key={runId} pack={pack} result={result} own={own} onScore={setScoreId} restored={resume && resume.scoreId === scoreId ? resume : null} />} />
       )}
 
       <button

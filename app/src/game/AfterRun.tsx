@@ -5,6 +5,7 @@ import type { RunPack } from "@/pack/types";
 import type { Verdict } from "@/pack/verdict";
 import { useAccount } from "@/wallet/Account";
 import type { RunResult } from "./Game";
+import { clearPending, savePending, type Pending } from "./pending";
 import { usd } from "./format";
 
 type Entry = { id: string; name: string; finalUsd: number; caught: boolean; memoTx?: string; perfect?: boolean };
@@ -32,20 +33,28 @@ const plain = (e: unknown, fallback: string) => {
   return fallback;
 };
 
-export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result: RunResult; own: boolean; onScore?: (id: string) => void }) {
+export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPack; result: RunResult; own: boolean; onScore?: (id: string) => void; restored?: Pending | null }) {
   const { account, privyEnabled, connectPhantom, loginPrivy, signTx, error: accErr } = useAccount();
-  const [score, setScore] = useState<{ id: string; rank: number | null; player: string | null; memoTx?: string } | null>(null);
+  const [score, setScore] = useState<{ id: string; rank: number | null; player: string | null; memoTx?: string } | null>(restored ? { id: restored.scoreId, rank: restored.rank, player: null } : null);
   const [board, setBoard] = useState<Board | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const sent = useRef(false);
-  const claimToken = useRef<string | null>(null);
+  const claimToken = useRef<string | null>(restored?.claimToken ?? null);
 
   // submit once: the server recomputes the bag from the lanes
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
+    const boardUrl = `/api/board/${result.mode === "trenches" ? `${result.packId}--trenches` : result.packId}`;
+    if (own) fetch(`/api/verdict/${pack.id}`).then((r) => r.json()).then(setVerdict).catch(() => {});
+    if (restored) {
+      // back from Google or email sign in: the score is already saved, only the claim is left
+      onScore?.(restored.scoreId);
+      fetch(boardUrl).then((r) => r.json()).then(setBoard).catch(() => {});
+      return;
+    }
     post<{ entry: { id: string; player: string | null }; rank: number | null; claimToken: string }>("/api/score", {
       packId: result.packId,
       timeline: result.timeline,
@@ -57,10 +66,10 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
         claimToken.current = r.claimToken;
         setScore({ id: r.entry.id, rank: r.rank, player: r.entry.player });
         onScore?.(r.entry.id);
+        savePending({ packId: result.packId, mode: result.mode, own, result, scoreId: r.entry.id, claimToken: r.claimToken, rank: r.rank });
       })
       .catch((e) => setMsg(plain(e, "Your score could not be saved. Your run still counts here.")))
-      .finally(() => fetch(`/api/board/${result.mode === "trenches" ? `${result.packId}--trenches` : result.packId}`).then((r) => r.json()).then(setBoard).catch(() => {}));
-    if (own) fetch(`/api/verdict/${pack.id}`).then((r) => r.json()).then(setVerdict).catch(() => {});
+      .finally(() => fetch(boardUrl).then((r) => r.json()).then(setBoard).catch(() => {}));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -68,7 +77,12 @@ export function AfterRun({ pack, result, own, onScore }: { pack: RunPack; result
   useEffect(() => {
     if (!account || !score || score.player) return;
     post<{ entry: { player: string } }>("/api/score/claim", { scoreId: score.id, player: account.address, claimToken: claimToken.current })
-      .then((r) => setScore((s) => (s ? { ...s, player: r.entry.player } : s)))
+      .then((r) => {
+        setScore((s) => (s ? { ...s, player: r.entry.player } : s));
+        clearPending();
+        // tidy the address bar after a Google or email round trip
+        if (/privy_oauth_/.test(window.location.search)) window.history.replaceState(null, "", window.location.pathname + (result.packId ? `?pack=${result.packId}` : ""));
+      })
       .catch(() => {});
   }, [account, score]);
 
