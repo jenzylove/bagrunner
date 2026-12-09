@@ -179,8 +179,12 @@ export function smoothLnAt(rt: Runtime, t: number): number {
     const frac = m - i;
     return S[i] + (i < n ? frac * (S[i + 1] - S[i]) : 0);
   };
-  const hi = t;
-  const lo = t - SMOOTH_MIN * 60;
+  // average only over minutes that have data: before the first candle there is nothing to average,
+  // and counting those minutes as zero lifted the road start ~36 m into the air
+  const first = t0;
+  const last = t0 + n * 60;
+  const hi = Math.min(Math.max(t, first + 60), last);
+  const lo = Math.max(hi - SMOOTH_MIN * 60, first);
   const span = (hi - lo) / 60;
   return (at(hi) - at(lo)) / span;
 }
