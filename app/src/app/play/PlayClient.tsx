@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { loadPending, returningFromSignIn, type Pending } from "@/game/pending";
+import type { LeakKind } from "@/pack/verdict";
 
 let resumeCache: Pending | null | undefined;
 const readResume = () => (resumeCache === undefined ? (resumeCache = returningFromSignIn() ? loadPending() : null) : resumeCache);
@@ -10,27 +11,43 @@ const noop = () => () => {};
 
 const Game = dynamic(() => import("@/game/Game"), { ssr: false });
 
-export default function PlayClient({ pack, next, own, mode = "daily" }: { pack?: string; next?: boolean; own?: boolean; mode?: "daily" | "trenches" }) {
-  const pick = next || (mode === "trenches" && !pack);
+export default function PlayClient({
+  pack,
+  next,
+  own,
+  mode = "daily",
+  train = null,
+}: {
+  pack?: string;
+  next?: boolean;
+  own?: boolean;
+  mode?: "daily" | "trenches";
+  train?: LeakKind | null;
+}) {
+  const pick = next || (mode === "trenches" && !pack) || !!train;
   const [id, setId] = useState<string | undefined>(pick ? undefined : pack);
   const [ready, setReady] = useState(!pick);
   useEffect(() => {
     if (!pick) return;
-    fetch("/api/daily")
+    // a training run asks the server for a real day whose gates test this leak
+    (train ? fetch(`/api/train?leak=${train}&not=${pack ?? ""}`) : fetch("/api/daily"))
       .then((r) => r.json())
-      .then((idx: { daily: string; pool: string[]; trenches?: string[] }) => {
-        const from = mode === "trenches" && idx.trenches?.length ? idx.trenches : idx.pool;
+      .then((idx: { daily?: string; pool?: string[]; trenches?: string[]; id?: string }) => {
+        if (train && idx.id) {
+          setId(idx.id);
+          setReady(true);
+          return;
+        }
+        const from = mode === "trenches" && idx.trenches?.length ? idx.trenches : (idx.pool ?? []);
         const others = from.filter((p) => p !== pack);
         setId(others[Math.floor(Math.random() * others.length)] ?? idx.daily);
         setReady(true);
       })
       .catch(() => setReady(true));
-  }, [pick, pack, mode]);
+  }, [pick, pack, mode, train]);
   // coming back from Google or email sign in: resume the finished run instead of a fresh dossier
   const resume = useSyncExternalStore(noop, readResume, () => undefined);
   if (!ready || resume === undefined) return <main className="fixed inset-0 bg-ink" />;
   if (resume) return <Game packId={resume.packId} own={resume.own} mode={resume.mode} resume={resume} />;
-  return (
-<Game packId={id} own={own} mode={mode} />
-  );
+  return <Game packId={id} own={own} mode={mode} train={train} />;
 }

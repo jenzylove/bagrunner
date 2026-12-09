@@ -69,7 +69,7 @@ const seeded = (seed0: number) => {
   return () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) ^ Math.imul(seed ^ (seed >>> 13), 3266489909)) >>> 0) / 4294967296;
 };
 
-export const COURSE = { step: 0.9, beforeGate: 3.2, afterGate: 0.8, lookbackMin: 15, coinsPerCharge: 10, coinCap: 0.1 };
+export const COURSE = { step: 0.9, beforeGate: 3.2, afterGate: 0.8, lookbackMin: 15, coinsPerCharge: 10, coinCap: 0.05 };
 
 /** What each hazard costs in Dump metres, by damage level 1, 2, 3. */
 export const HAZARD = { crack: 1.2, pothole: 2.4, debris: 3.6 } as const;
@@ -109,7 +109,7 @@ export function courseFor(p: Pick<RunPack, "id" | "gates" | "prices" | "window" 
   const base = hash(p.id);
   const items: Item[] = [];
   const lanes: Lane[] = [-1, 0, 1];
-  const coinUnit = p.bag.startUsd * 0.002;
+  const coinUnit = p.bag.startUsd * 0.001;
   for (const s of slots(p)) {
     const o = s.stretch > 0 ? outcomes[s.stretch - 1] : undefined;
     const mod = o === undefined ? 0 : o ? -1 : 1;

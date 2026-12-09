@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import type { RunPack } from "@/pack/types";
+import { LEAK_LABEL, type LeakKind } from "@/pack/verdict";
 import { clock, usd } from "./format";
 
 export function Title({ onStart }: { onStart: () => void }) {
@@ -28,7 +29,7 @@ export function Title({ onStart }: { onStart: () => void }) {
   );
 }
 
-export function Mission({ pack, onRun, own = false, mode = "daily" }: { pack: RunPack; onRun: () => void; own?: boolean; mode?: "daily" | "trenches" }) {
+export function Mission({ pack, onRun, own = false, mode = "daily", train = null }: { pack: RunPack; onRun: () => void; own?: boolean; mode?: "daily" | "trenches"; train?: LeakKind | null }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === " " || e.key === "Enter") {
@@ -44,7 +45,13 @@ export function Mission({ pack, onRun, own = false, mode = "daily" }: { pack: Ru
   return (
     <div className="absolute inset-0 z-20 flex items-end justify-center bg-ink/40 p-4 sm:items-center sm:p-8">
       <div className="rise w-full max-w-md rounded-3xl bg-[#0a0716]/[0.88] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:p-8">
+        <LoopStrip />
         {mode === "trenches" && <div className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-dump">The Trenches · one of the hardest real days</div>}
+        {train && (
+          <div className="mb-3 text-[13px] font-semibold text-gold">
+            Training: {LEAK_LABEL[train].toLowerCase()}. This real day tests {TRAIN_LINE[train]}.
+          </div>
+        )}
         <p className="text-[22px] font-semibold leading-snug sm:text-[26px]">
           {who} had <span className="text-gold">{usd(pack.bag.startUsd)}</span> on <span className="text-gold">{sym}</span> at {clock(pack.window.start)}.{" "}
           {own ? "Run your own next 24 hours. Beat yourself." : "Trade their next 24 hours. Beat them."}
@@ -94,6 +101,44 @@ export function Mission({ pack, onRun, own = false, mode = "daily" }: { pack: Ru
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+const TRAIN_LINE: Record<LeakKind, string> = {
+  sold_early: "holding on through a run instead of selling early",
+  missed_rise: "getting in when a run starts",
+  bought_top: "not buying right before a drop",
+  held_drop: "stepping aside before a drop",
+};
+
+/** Learn → Prove → Mirror → Train, shown once a player has signed in. Stored on this device. */
+function LoopStrip() {
+  const read = (k: string) => {
+    try {
+      return !!localStorage.getItem(k);
+    } catch {
+      return false;
+    }
+  };
+  if (typeof window === "undefined" || !read("bagrunner.loop.prove")) return null;
+  const steps: [string, boolean][] = [
+    ["Learn", true],
+    ["Prove", true],
+    ["Mirror", read("bagrunner.loop.mirror")],
+    ["Train", read("bagrunner.loop.train")],
+  ];
+  return (
+    <div className="mb-4 flex items-center gap-1.5 text-[12px] font-semibold">
+      {steps.map(([name, done], i) => (
+        <span key={name} className="flex items-center gap-1.5">
+          <span className={`rounded-full px-2.5 py-1 ${done ? "bg-gold/20 text-gold" : "bg-white/5 text-paper/50"}`}>
+            {done ? "✓ " : ""}
+            {name}
+          </span>
+          {i < steps.length - 1 && <span className="text-paper/30">→</span>}
+        </span>
+      ))}
     </div>
   );
 }

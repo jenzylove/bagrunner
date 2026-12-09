@@ -73,6 +73,14 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // the home screen shows the loop progress once a player has signed in
+  useEffect(() => {
+    if (!account) return;
+    try {
+      localStorage.setItem("bagrunner.loop.prove", "1");
+    } catch {}
+  }, [account]);
+
   // signing in after a guest run claims the score
   useEffect(() => {
     if (!account || !score || score.player) return;
@@ -118,28 +126,10 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
 
   return (
     <div className="flex flex-col gap-3">
-      {own && verdict && (
-        <div className="glass rise rounded-3xl p-5 ring-2 ring-gold">
-          <div className="cond text-[11px] text-gold">YOUR DOLLAR VERDICT · YOUR REAL TRADES</div>
-          <p className="mt-2 text-lg font-semibold leading-snug sm:text-xl">{verdict.headline}</p>
-          <p className="mt-2 text-sm text-gold">{verdict.habit}</p>
-          <div className="mt-3 grid gap-1">
-            {verdict.leaks.map((l) => (
-              <div key={l.gate} className="text-xs text-paper/70">
-                · {l.text}
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-[10px] text-paper/40">
-            Best lanes follow BAGRUNNER&apos;s rules (half the bag per move, real price path). Past trades only, not advice.
-          </p>
-        </div>
-      )}
-
       <div className="glass rise rounded-3xl p-4 sm:p-5">
         <div className="flex items-baseline justify-between cond text-[11px] text-paper/65">
           <span>LEADERBOARD · THIS WALLET DAY</span>
-          {board && <span>{board.plays} runs{beatPct !== null ? ` · ${beatPct}% beat them` : ""}</span>}
+          {board && <span>{board.plays} run{board.plays === 1 ? "" : "s"}{beatPct !== null ? ` · ${beatPct}% beat them` : ""}</span>}
         </div>
         {score?.rank && <div className="font-display mt-1 text-lg">You are #{score.rank}</div>}
         <div className="mt-2 grid gap-1">
@@ -181,7 +171,7 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
             </a>
           ) : (
             <button onClick={signScore} disabled={!score || busy !== null} className="font-display mt-3 w-full rounded-2xl bg-white/10 py-3 text-sm disabled:opacity-40">
-              {busy === "sign" ? "Signing…" : "Sign my score on Solana"}
+              {busy === "sign" ? "Saving…" : "Save my score on Solana (free)"}
             </button>
           )}
           {!own && (

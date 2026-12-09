@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Lane, RunPack } from "@/pack/types";
+import { habitTitle, LEAK_LABEL, leakOf, mirrorLeaks, verdict, type LeakKind } from "@/pack/verdict";
 import type { RunResult } from "./Game";
-import { clock, LANE_CLASS, LANE_EMOJI, LANE_NAME, pct, usd } from "./format";
+import { clock, LANE_CLASS, LANE_EMOJI, LANE_NAME, pct, POWERUPS, usd } from "./format";
 import { realT } from "./run";
 import { Replay } from "./Replay";
 import { runnerTitle, saveRun, TITLE_AFTER, type Title } from "./titles";
@@ -15,22 +16,60 @@ export function shareText(pack: RunPack, res: RunResult, url: string) {
   return `BAGRUNNER · ${pack.token.symbol}\n${head}\nMy bag ${usd(res.finalUsd)} · theirs ${usd(pack.ghost.final.usd)}\nThey were: ${pack.identity.title}\nme   ${strip}\nthem ${theirs}\n${url}`;
 }
 
-export function Finish({ pack, result, onAgain, cta, scoreId }: { pack: RunPack; result: RunResult; onAgain: () => void; cta?: React.ReactNode; scoreId?: string | null }) {
-  const [flipped, setFlipped] = useState(false);
+/** Training progress per device: how often the trained habit showed up in each training run. */
+function trainProgress(leak: LeakKind, count: number): number[] {
+  try {
+    const key = `bagrunner.train.${leak}`;
+    const list = [...(JSON.parse(localStorage.getItem(key) ?? "[]") as number[]), count].slice(-20);
+    localStorage.setItem(key, JSON.stringify(list));
+    localStorage.setItem("bagrunner.loop.train", "1");
+    return list;
+  } catch {
+    return [count];
+  }
+}
+
+export function Finish({
+  pack,
+  result,
+  onAgain,
+  cta,
+  scoreId,
+  startRevealed = false,
+  own = false,
+  train = null,
+}: {
+  pack: RunPack;
+  result: RunResult;
+  onAgain: () => void;
+  cta?: React.ReactNode;
+  scoreId?: string | null;
+  startRevealed?: boolean;
+  own?: boolean;
+  train?: LeakKind | null;
+}) {
+  const [revealed, setRevealed] = useState(startRevealed);
   const [copied, setCopied] = useState(false);
   const [title, setTitle] = useState<{ t: Title | null; runs: number } | null>(null);
+  const [trainList, setTrainList] = useState<number[] | null>(null);
   const saved = useRef(false);
+  const trainCount = useMemo(() => (train ? result.lanes.filter((l, i) => leakOf(l, pack.gates[i].best) === train).length : 0), [train, result, pack]);
   useEffect(() => {
     if (saved.current) return;
     saved.current = true;
     const h = saveRun(result.lanes.map((lane, i) => ({ lane, best: pack.gates[i].best })));
     setTitle({ t: runnerTitle(h), runs: h.length });
-  }, [pack, result]);
+    if (own) {
+      try {
+        localStorage.setItem("bagrunner.loop.mirror", "1");
+      } catch {}
+    }
+    if (train) setTrainList(trainProgress(train, trainCount));
+  }, [pack, result, own, train, trainCount]);
   const theirs = pack.ghost.final.usd;
   const beat = !result.caught && result.finalUsd > theirs;
   const right = result.lanes.filter((l, i) => l === pack.gates[i].best).length;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  // a scored run gets its own link with a result card; before the score lands, share the run itself
   const url = scoreId ? `${origin}/s/${scoreId}` : `${origin}/play?pack=${pack.id}`;
 
   const share = async () => {
@@ -61,37 +100,60 @@ export function Finish({ pack, result, onAgain, cta, scoreId }: { pack: RunPack;
   };
 
   return (
-    <div className="absolute inset-0 z-20 overflow-y-auto bg-ink/80 p-3 backdrop-blur-sm sm:p-6">
-      <div className="mx-auto flex max-w-2xl flex-col gap-3 pb-16">
-        <div className="rise pt-2 text-center">
-          <div className={`cond text-[11px] ${result.caught ? "text-dump" : "text-gold"}`}>
+    <div className="absolute inset-0 z-20 overflow-y-auto bg-ink/85 p-3 backdrop-blur-sm sm:p-6">
+      <div className="mx-auto flex max-w-2xl flex-col gap-4 pb-16">
+        {/* the result, big */}
+        <div className="rise pt-4 text-center">
+          <div className={`text-[13px] font-bold tracking-wide ${result.caught ? "text-dump" : "text-gold"}`}>
             {result.caught ? `CAUGHT AT ${clock(realT(pack, result.caughtAt ?? 0))}` : "24 HOURS SURVIVED"}
+            {train && <span className="text-paper/60"> · TRAINING: {LEAK_LABEL[train].toUpperCase()}</span>}
           </div>
-          <h1 className="font-display mt-2 text-3xl leading-tight sm:text-5xl">
-            {result.caught ? "The Dump got you." : beat ? "You beat them." : "They beat you."}
-          </h1>
+          <h1 className="font-display mt-2 text-[34px] leading-none sm:text-6xl">{result.caught ? "THE DUMP GOT YOU." : beat ? "YOU BEAT THEM." : "THEY BEAT YOU."}</h1>
+          <div className="mt-4 flex items-end justify-center gap-6 sm:gap-10">
+            <div>
+              <div className="text-[13px] font-semibold text-paper/70">{own ? "Game you" : "You"}</div>
+              <div className={`wide text-[clamp(1.25rem,6.4vw,3.2rem)] leading-none ${result.finalUsd >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(result.finalUsd)}</div>
+            </div>
+            <div className="pb-2 text-[13px] text-paper/50">vs</div>
+            <div>
+              <div className="text-[13px] font-semibold text-paper/70">{own ? "Real you" : "Them, for real"}</div>
+              <div className={`wide text-[clamp(1.25rem,6.4vw,3.2rem)] leading-none ${theirs >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(theirs)}</div>
+            </div>
+          </div>
+          <div className="mt-2 text-[13px] text-paper/60">
+            From {usd(pack.bag.startUsd)} · {right}/{result.lanes.length} right calls · {pct((result.finalUsd / pack.bag.startUsd - 1) * 100)}
+            {result.coinUsd > 0.5 && <> · {usd(result.coinUsd)} from coins</>}
+          </div>
         </div>
 
-        <div className="rise grid grid-cols-2 border-y border-white/10">
-          <div className="p-4 sm:p-6">
-            <div className="cond text-[11px] text-paper/55">Your bag</div>
-            <div className={`wide mt-1 text-[clamp(1.35rem,6.6vw,3rem)] leading-tight ${result.finalUsd >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(result.finalUsd)}</div>
-            <div className="text-xs text-paper/50">{pct((result.finalUsd / pack.bag.startUsd - 1) * 100)} · {right}/{result.lanes.length} right calls</div>
+        {own && <MirrorReport pack={pack} result={result} />}
+
+        {train && trainList && (
+          <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10">
+            <div className="text-[13px] font-bold text-gold">TRAINING · {LEAK_LABEL[train].toUpperCase()}</div>
+            <div className="mt-1 text-[17px] font-semibold">
+              {LEAK_LABEL[train]} this run: {trainCount}
+              {trainList.length > 1 && (
+                <span className="text-paper/70">
+                  {" "}
+                  · first training run {trainList[0]} → now {trainList[trainList.length - 1]}
+                </span>
+              )}
+            </div>
+            <p className="mt-2 text-[13px] text-paper/60">Run your own wallet again after your next real trades to see if it carried over.</p>
+            <a href={`/play?train=${train}`} className="font-display mt-3 inline-block rounded-full bg-white/10 px-5 py-2.5 text-sm">
+              TRAIN AGAIN
+            </a>
           </div>
-          <div className="p-4 text-right sm:p-6">
-            <div className="cond text-[11px] text-paper/55">Theirs, for real</div>
-            <div className={`wide mt-1 text-[clamp(1.35rem,6.6vw,3rem)] leading-tight ${theirs >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(theirs)}</div>
-            <div className="text-xs text-paper/50">{pct((theirs / pack.bag.startUsd - 1) * 100)} · from {usd(pack.bag.startUsd)}</div>
-          </div>
-        </div>
+        )}
 
         {title && (
-          <div className="rise flex items-baseline justify-between gap-3 border-b border-white/10 pb-3">
-            <span className="cond text-[11px] text-paper/65">Runner title</span>
+          <div className="rise flex items-baseline justify-between gap-3 border-y border-white/10 py-3">
+            <span className="text-[13px] font-semibold text-paper/70">Runner title</span>
             {title.t ? (
               <span className="text-right">
                 <span className="font-display text-gold">{title.t.name}</span>
-                <span className="block text-[12px] text-paper/60">{title.t.why}</span>
+                <span className="block text-[13px] text-paper/60">{title.t.why}</span>
               </span>
             ) : (
               <span className="text-[13px] text-paper/70">
@@ -101,84 +163,139 @@ export function Finish({ pack, result, onAgain, cta, scoreId }: { pack: RunPack;
           </div>
         )}
 
-        <Replay pack={pack} result={result} />
-
-        {/* lane by lane replay */}
-        <div className="rise py-1">
-          <div className="cond mb-2 grid grid-cols-[64px_1fr_1fr_1fr] gap-2 text-[10px] text-paper/50">
-            <span>TIME</span>
-            <span>YOU</span>
-            <span>THEM</span>
-            <span className="text-right">PRICE AFTER</span>
+        {!revealed ? (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button onClick={() => setRevealed(true)} className="font-display rounded-full bg-gold py-4 text-lg text-ink shadow-[0_0_40px_rgba(255,200,61,0.35)]">
+              {own ? "SEE THE FULL DAY" : "REVEAL THE TRADER"}
+            </button>
+            <button onClick={onAgain} className="font-display rounded-full bg-white/10 py-4 text-lg">
+              PLAY AGAIN
+            </button>
           </div>
-          {pack.gates.map((g, i) => {
-            const mine = result.lanes[i] as Lane | undefined;
-            return (
-              <div key={i} className="grid grid-cols-[64px_1fr_1fr_1fr] items-center gap-2 border-t border-white/5 py-2 text-[13px]">
-                <span className="text-paper/60">{clock(g.t).slice(0, 5)}</span>
-                <span className={mine === undefined ? "text-paper/30" : LANE_CLASS[mine]}>
-                  {mine === undefined ? "caught" : `${LANE_EMOJI[mine]} ${LANE_NAME[mine]}`} {mine !== undefined && (mine === g.best ? "✓" : "")}
-                </span>
-                <span className={LANE_CLASS[g.ghost]}>
-                  {LANE_EMOJI[g.ghost]} {LANE_NAME[g.ghost]} {g.ghostUsd > 0 && <span className="text-paper/40">({usd(g.ghostUsd)})</span>}
-                </span>
-                <span className={`text-right ${g.next.changePct >= 0 ? "text-buy" : "text-sell"}`}>{pct(g.next.changePct, 0)}</span>
+        ) : (
+          <>
+            {!own && (
+              <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-2 ring-gold/70">
+                <div className="text-[12px] font-semibold text-paper/65">
+                  Wallet <span className="normal-case">{pack.wallet.short}</span> · a signal from public data, not an accusation
+                </div>
+                <div className="font-display mt-1 text-4xl text-gold">{pack.identity.title}</div>
+                <div className="mt-1 text-[15px] text-paper/85">{pack.identity.rule}</div>
+                <div className="mt-3 grid gap-1">
+                  {pack.identity.receipts.map((r) => (
+                    <div key={r.label} className="flex justify-between gap-3 text-[13px]">
+                      <span className="text-paper/55">{r.label}</span>
+                      <span>{r.value}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            );
-          })}
-        </div>
+            )}
 
-        {/* identity flip */}
-        <button className="flip rise h-56 w-full text-left sm:h-52" onClick={() => setFlipped(true)} aria-label="Reveal who they were">
-          <div className={`flip-inner relative h-full w-full ${flipped ? "flipped" : ""}`}>
-            <div className="flip-face glass absolute inset-0 grid place-items-center rounded-3xl ring-1 ring-gold/40">
-              <div className="text-center">
-                <div className="cond text-[11px] text-paper/65">Wallet <span className="normal-case">{pack.wallet.short}</span></div>
-                <div className="font-display mt-2 text-2xl sm:text-3xl">Who were they?</div>
-                <div className="mt-2 text-xs text-gold">Tap to reveal</div>
+            <Replay pack={pack} result={result} />
+
+            <div className="rise py-1">
+              <div className="mb-2 grid grid-cols-[64px_1fr_1fr_1fr] gap-2 text-[12px] font-semibold text-paper/55">
+                <span>Time</span>
+                <span>You</span>
+                <span>{own ? "Real you" : "Them"}</span>
+                <span className="text-right">Price after</span>
               </div>
-            </div>
-            <div className="flip-face flip-back glass absolute inset-0 rounded-3xl p-5 ring-2 ring-gold">
-              <div className="cond text-[11px] text-paper/65">Wallet <span className="normal-case">{pack.wallet.short}</span> · SIGNAL, NOT AN ACCUSATION</div>
-              <div className="font-display mt-1 text-3xl text-gold sm:text-4xl">{pack.identity.title}</div>
-              <div className="mt-1 text-sm text-paper/80">{pack.identity.rule}</div>
-              <div className="mt-3 grid gap-1">
-                {pack.identity.receipts.map((r) => (
-                  <div key={r.label} className="flex justify-between gap-3 text-xs">
-                    <span className="text-paper/50">{r.label}</span>
-                    <span>{r.value}</span>
+              {pack.gates.map((g, i) => {
+                const mine = result.lanes[i] as Lane | undefined;
+                return (
+                  <div key={i} className="grid grid-cols-[64px_1fr_1fr_1fr] items-center gap-2 border-t border-white/5 py-2 text-[13px]">
+                    <span className="text-paper/60">{clock(g.t).slice(0, 5)}</span>
+                    <span className={mine === undefined ? "text-paper/30" : LANE_CLASS[mine]}>
+                      {mine === undefined ? "caught" : `${LANE_EMOJI[mine]} ${LANE_NAME[mine]}`} {mine !== undefined && (mine === g.best ? "✓" : "")}
+                    </span>
+                    <span className={LANE_CLASS[g.ghost]}>
+                      {LANE_EMOJI[g.ghost]} {LANE_NAME[g.ghost]} {g.ghostUsd > 0 && <span className="text-paper/40">({usd(g.ghostUsd)})</span>}
+                    </span>
+                    <span className={`text-right ${g.next.changePct >= 0 ? "text-buy" : "text-sell"}`}>{pct(g.next.changePct, 0)}</span>
                   </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
-          </div>
-        </button>
 
-        {cta}
+            {cta}
 
-        <div className="grid grid-cols-3 gap-2">
-          <button onClick={onAgain} className="font-display rounded-full bg-gold py-3.5 text-ink">
-            RUN AGAIN
-          </button>
-          <button onClick={share} className="font-display rounded-full bg-white/10 py-3.5">
-            {copied ? "COPIED" : "SHARE"}
-          </button>
-          <button onClick={saveImage} disabled={!scoreId} className="font-display rounded-full bg-white/10 py-3.5 disabled:opacity-40">
-            CARD
-          </button>
-        </div>
-        <div className="flex justify-center gap-5 text-xs text-paper/55">
-          <a href={result.mode === "trenches" ? "/play?next=1&mode=trenches" : "/play?next=1"} className="hover:text-paper">
-            Another wallet →
-          </a>
-          <a href={`/proof/${pack.id}`} className="hover:text-paper">
-            See the data behind this run →
-          </a>
-        </div>
-        <p className="text-center text-[10px] text-paper/35">
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={onAgain} className="font-display rounded-full bg-white/10 py-3.5">
+                PLAY AGAIN
+              </button>
+              <button onClick={share} className="font-display rounded-full bg-white/10 py-3.5">
+                {copied ? "COPIED" : "SHARE"}
+              </button>
+            </div>
+            <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-paper/60">
+              {scoreId && (
+                <button onClick={saveImage} className="hover:text-paper">
+                  Save the result card →
+                </button>
+              )}
+              <a href={result.mode === "trenches" ? "/play?next=1&mode=trenches" : "/play?next=1"} className="hover:text-paper">
+                Another wallet →
+              </a>
+              <a href={`/proof/${pack.id}`} className="hover:text-paper">
+                See the data behind this run →
+              </a>
+            </div>
+          </>
+        )}
+        <p className="text-center text-[11px] text-paper/40">
           Simulated on the real price path with slippage from pool depth. No real trades, no money moved. Data by CoinGecko API.
         </p>
       </div>
+    </div>
+  );
+}
+
+/** Mirror Report: shown first after an own wallet run. Real you against game you, and where the money leaked. */
+function MirrorReport({ pack, result }: { pack: RunPack; result: RunResult }) {
+  const v = useMemo(() => verdict(pack), [pack]);
+  const leaks = useMemo(() => mirrorLeaks(pack), [pack]);
+  const habit = habitTitle(leaks);
+  const top = leaks.length ? [...leaks.reduce((m, l) => m.set(l.kind, (m.get(l.kind) ?? 0) + 1), new Map<LeakKind, number>())].sort((a, b) => b[1] - a[1])[0][0] : null;
+  return (
+    <div className="rise rounded-3xl bg-white/[0.05] p-5 ring-2 ring-gold sm:p-6">
+      <div className="text-[13px] font-bold text-gold">MIRROR REPORT · YOUR REAL TRADES</div>
+      <div className="mt-2 text-[19px] font-semibold leading-snug sm:text-[22px]">
+        Real you: {usd(v.theirUsd)} · Game you: {usd(result.finalUsd)} · You left {usd(v.cost)} on the table.
+      </div>
+      <div className="mt-3">
+        <span className="font-display text-2xl text-gold">{habit.name}</span>
+        <span className="ml-2 text-[14px] text-paper/75">{habit.why}</span>
+      </div>
+      {leaks.length > 0 && (
+        <div className="mt-4 space-y-2">
+          {leaks.map((l) => (
+            <div key={l.gate} className="border-t border-white/10 pt-2 text-[14px] leading-snug">
+              <span className="font-semibold">
+                {clock(l.t).slice(0, 5)} · {l.text}.
+              </span>{" "}
+              {l.catcher ? (
+                <span className="text-paper/75">
+                  {POWERUPS[l.catcher.kind].icon} {POWERUPS[l.catcher.kind].name} showed: {l.catcher.headline}.
+                </span>
+              ) : (
+                <span className="text-paper/50">No power up saw this one coming.</span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {top && (
+          <a href={`/play?train=${top}`} className="font-display rounded-full bg-gold px-5 py-3 text-sm text-ink">
+            TRAIN YOUR WEAK SPOT
+          </a>
+        )}
+        <a href={`/api/og/mirror/${pack.id}`} target="_blank" rel="noreferrer" className="font-display rounded-full bg-white/10 px-5 py-3 text-sm">
+          SHARE THE MIRROR CARD
+        </a>
+      </div>
+      <p className="mt-3 text-[11px] text-paper/45">Best lanes follow BAGRUNNER&apos;s rules (half the bag per move, real price path). Past trades only, not advice.</p>
     </div>
   );
 }

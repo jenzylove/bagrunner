@@ -81,7 +81,7 @@ describe.runIf(packs.length > 0)("runs on real packs", () => {
       const o = outcome(p, botTimeline(p, lanes, 1));
       // coins are kept apart from the trading bag, so the trading part still equals the pack simulation
       expect(o.finalUsd - o.coinUsd).toBeCloseTo(simulate(p, lanes).finalUsd, 1);
-      expect(o.coinUsd).toBeLessThanOrEqual(p.bag.startUsd * 0.1 + 0.01);
+      expect(o.coinUsd).toBeLessThanOrEqual(p.bag.startUsd * 0.05 + 0.01);
     }
   });
 

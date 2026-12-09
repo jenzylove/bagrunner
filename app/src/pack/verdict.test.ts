@@ -54,3 +54,28 @@ describe.runIf(packs.length > 0)("dollar verdict", () => {
     }
   });
 });
+
+describe("mirror and train", () => {
+  it("names a leak from one choice against the move", async () => {
+    const { leakOf } = await import("./verdict");
+    expect(leakOf(-1, 1)).toBe("sold_early");
+    expect(leakOf(1, -1)).toBe("bought_top");
+    expect(leakOf(0, -1)).toBe("held_drop");
+    expect(leakOf(0, 1)).toBe("missed_rise");
+    expect(leakOf(1, 1)).toBeNull();
+  });
+  it("titles a real day by its most common leak", async () => {
+    const { habitTitle } = await import("./verdict");
+    expect(habitTitle([]).name).toBe("Canary Whisperer");
+    expect(habitTitle([{ kind: "held_drop" }, { kind: "held_drop" }, { kind: "sold_early" }]).name).toBe("Diamond Fool");
+  });
+  it.runIf(packs.length > 0)("pairs leaks only with power ups that leaned the right way before the gate", async () => {
+    const { mirrorLeaks } = await import("./verdict");
+    for (const p of packs)
+      for (const l of mirrorLeaks(p)) {
+        const g = p.gates[l.gate];
+        if (l.catcher) expect(g.hints[l.catcher.kind].lean).toBe(g.best);
+        expect(l.t).toBe(g.t);
+      }
+  });
+});

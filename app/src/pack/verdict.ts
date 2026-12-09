@@ -1,7 +1,7 @@
 // Score checks and the own wallet dollar verdict. Pure, unit tested.
 import { outcome, type Mode, type Timeline } from "@/game/run";
 import { round2, simulate } from "./build";
-import type { Lane, RunPack } from "./types";
+import type { HintKind, Lane, RunPack } from "./types";
 
 export type Checked = { ok: true; finalUsd: number; caught: boolean; right: number; lanes: Lane[]; hits: number; coins: number } | { ok: false; reason: string };
 
@@ -65,4 +65,55 @@ export function verdict(pack: RunPack): Verdict {
     ? `You ${parts.join(", ")}. Against the best lanes that day, that cost ${usd(cost)}.`
     : `You were on the right side of every big move. The best lanes would have added only ${usd(cost)}.`;
   return { theirUsd, bestUsd: best.finalUsd, cost, leaks, headline, habit: top ? habitText[top[0]] : "No leak found on this day." };
+}
+
+// ---------- Mirror and Train ----------
+
+export type LeakKind = Leak["kind"];
+
+/** The habit a single choice shows, against what the price did next (same rules as the verdict). */
+export function leakOf(lane: Lane, best: Lane): LeakKind | null {
+  if (lane === -1 && best === 1) return "sold_early";
+  if (lane === 1 && best === -1) return "bought_top";
+  if (lane === 0 && best === -1) return "held_drop";
+  if (lane === 0 && best === 1) return "missed_rise";
+  return null;
+}
+
+export const LEAK_LABEL: Record<LeakKind, string> = {
+  sold_early: "Sold early",
+  bought_top: "Bought tops",
+  held_drop: "Held drops",
+  missed_rise: "Missed runs",
+};
+
+/** Which way the price has to move at a gate for that gate to test a leak. Used to pick training days. */
+export const LEAK_TESTS_BEST: Record<LeakKind, Lane> = { sold_early: 1, missed_rise: 1, bought_top: -1, held_drop: -1 };
+
+/** A habit title from real trades (no five run minimum: one real day is enough to show a habit). */
+export function habitTitle(leaks: { kind: LeakKind }[]): { name: string; why: string } {
+  if (!leaks.length) return { name: "Canary Whisperer", why: "You were on the right side of every big move." };
+  const n = new Map<LeakKind, number>();
+  for (const l of leaks) n.set(l.kind, (n.get(l.kind) ?? 0) + 1);
+  const [top, count] = [...n].sort((a, b) => b[1] - a[1])[0];
+  const names: Record<LeakKind, string> = { sold_early: "Paper Hands", bought_top: "Top Buyer", held_drop: "Diamond Fool", missed_rise: "Bench Warmer" };
+  const why: Record<LeakKind, string> = {
+    sold_early: `You sold before a run ${count} time${count > 1 ? "s" : ""}.`,
+    bought_top: `You bought right before a drop ${count} time${count > 1 ? "s" : ""}.`,
+    held_drop: `You stayed in through ${count} drop${count > 1 ? "s" : ""}.`,
+    missed_rise: `You sat out ${count} run${count > 1 ? "s" : ""}.`,
+  };
+  return { name: names[top], why: why[top] };
+}
+
+export type MirrorLeak = Leak & { t: number; catcher: { kind: HintKind; headline: string } | null };
+
+/** Each real leak, with the power up whose pre gate data leaned the right way (if any did). */
+export function mirrorLeaks(pack: RunPack): MirrorLeak[] {
+  return verdict(pack).leaks.map((l) => {
+    const g = pack.gates[l.gate];
+    const kinds: HintKind[] = ["whale", "crowd", "sonar", "smart"];
+    const k = kinds.find((h) => g.hints[h].lean === g.best && g.best !== 0);
+    return { ...l, t: g.t, catcher: k ? { kind: k, headline: g.hints[k].headline } : null };
+  });
 }

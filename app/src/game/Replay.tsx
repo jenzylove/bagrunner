@@ -67,7 +67,7 @@ export function Replay({ pack, result }: { pack: RunPack; result: RunResult }) {
   return (
     <div className="rise">
       <div className="flex items-end justify-between">
-        <div className="cond text-[11px] text-paper/65">Replay · the whole day</div>
+        <div className="text-[13px] font-semibold text-paper/70">Replay · the whole day</div>
         <div className="flex gap-4 text-[12px]">
           <span className="text-gold">● you {usd(last(data.mine, caughtIdx))}</span>
           <span className="text-cyan">● them {usd(last(data.theirs))}</span>

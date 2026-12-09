@@ -15,6 +15,7 @@ import { realT, RUN_SECONDS } from "./run";
 import { COURSE, type Mode, type Timeline } from "./run";
 import { createRuntime, endTeach, firePowerup, nextGate, powerWindow, recordLane, spareCharges, type Runtime, type Status } from "./runtime";
 import { preloadModels } from "./Models";
+import type { LeakKind } from "@/pack/verdict";
 import type { Pending } from "./pending";
 import World from "./World";
 
@@ -28,6 +29,7 @@ export type RunResult = {
   mode: Mode;
   timeline: Timeline;
   hits: number;
+  coinUsd: number;
   caught: boolean;
   caughtAt: number | null;
   finalUsd: number;
@@ -35,13 +37,27 @@ export type RunResult = {
   powerupsUsed: number;
 };
 
-export default function Game({ packId, own = false, mode = "daily", onResult, resume = null }: { packId?: string; own?: boolean; mode?: Mode; onResult?: (r: RunResult, pack: RunPack) => void; resume?: Pending | null }) {
+export default function Game({
+  packId,
+  own = false,
+  mode = "daily",
+  onResult,
+  resume = null,
+  train = null,
+}: {
+  packId?: string;
+  own?: boolean;
+  mode?: Mode;
+  onResult?: (r: RunResult, pack: RunPack) => void;
+  resume?: Pending | null;
+  train?: LeakKind | null;
+}) {
   const [pack, setPack] = useState<RunPack | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("brief");
   // every run starts with one charge of each power up; no picker
   const picked: HintKind[] = HINT_ORDER;
-  const [stage, setStage] = useState<"title" | "mission">(own || resume ? "mission" : "title");
+  const [stage, setStage] = useState<"title" | "mission">(own || resume || train ? "mission" : "title");
   const [runId, setRunId] = useState(0);
   const [result, setResult] = useState<RunResult | null>(null);
   const [muted, setMuted] = useState(false);
@@ -113,6 +129,7 @@ export default function Game({ packId, own = false, mode = "daily", onResult, re
         mode: r.mode,
         timeline: r.timeline.slice(),
         hits: r.frame.hits,
+        coinUsd: Math.round(r.frame.coinUsd * 100) / 100,
         caught: s === "caught",
         caughtAt: r.step.caughtAt(),
         finalUsd: Math.round(r.frame.usd * 100) / 100,
@@ -188,12 +205,12 @@ export default function Game({ packId, own = false, mode = "daily", onResult, re
           }}
         />
       )}
-      {pack && status === "brief" && stage === "mission" && <Mission pack={pack} onRun={start} own={own} mode={mode} />}
+      {pack && status === "brief" && stage === "mission" && <Mission pack={pack} onRun={start} own={own} mode={mode} train={train} />}
       {pack && (status === "intro" || status === "running" || ((status === "caught" || status === "finished") && !result)) && (
         <Hud rt={rt} key={runId} />
       )}
       {pack && result && (
-        <Finish pack={pack} result={result} onAgain={start} scoreId={scoreId} cta={<AfterRun key={runId} pack={pack} result={result} own={own} onScore={setScoreId} restored={resume && resume.scoreId === scoreId ? resume : null} />} />
+        <Finish pack={pack} result={result} onAgain={start} scoreId={scoreId} startRevealed={!!resume} own={own} train={train} cta={<AfterRun key={runId} pack={pack} result={result} own={own} onScore={setScoreId} restored={resume && resume.scoreId === scoreId ? resume : null} />} />
       )}
 
       <button
