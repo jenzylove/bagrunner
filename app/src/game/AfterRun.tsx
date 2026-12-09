@@ -7,6 +7,7 @@ import { useAccount } from "@/wallet/Account";
 import type { RunResult } from "./Game";
 import { clearPending, savePending, type Pending } from "./pending";
 import { usd } from "./format";
+import { SignIn } from "./SignIn";
 
 type Entry = { id: string; name: string; finalUsd: number; caught: boolean; memoTx?: string; perfect?: boolean };
 type Board = { plays: number; beatThem: number; entries: Entry[] };
@@ -34,7 +35,7 @@ const plain = (e: unknown, fallback: string) => {
 };
 
 export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPack; result: RunResult; own: boolean; onScore?: (id: string) => void; restored?: Pending | null }) {
-  const { account, privyEnabled, connectPhantom, loginPrivy, signTx, error: accErr } = useAccount();
+  const { account, signTx, error: accErr } = useAccount();
   const [score, setScore] = useState<{ id: string; rank: number | null; player: string | null; memoTx?: string } | null>(restored ? { id: restored.scoreId, rank: restored.rank, player: null } : null);
   const [board, setBoard] = useState<Board | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -42,6 +43,7 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const sent = useRef(false);
   const claimToken = useRef<string | null>(restored?.claimToken ?? null);
+  const [handoffToken, setHandoffToken] = useState<string | null>(restored?.claimToken ?? null);
 
   // submit once: the server recomputes the bag from the lanes
   useEffect(() => {
@@ -64,6 +66,7 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
     })
       .then((r) => {
         claimToken.current = r.claimToken;
+        setHandoffToken(r.claimToken);
         setScore({ id: r.entry.id, rank: r.rank, player: r.entry.player });
         onScore?.(r.entry.id);
         savePending({ packId: result.packId, mode: result.mode, own, result, scoreId: r.entry.id, claimToken: r.claimToken, rank: r.rank });
@@ -146,20 +149,11 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
       </div>
 
       {!account ? (
-        <div className="glass rise rounded-3xl p-5">
-          <div className="font-display text-lg">Run again? Save your bag.</div>
-          <p className="mt-1 text-xs text-paper/60">Sign in to keep your score on the board and sign it on Solana.</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {privyEnabled && (
-              <button onClick={loginPrivy} className="font-display rounded-2xl bg-paper py-3 text-sm text-ink">
-                Google or email
-              </button>
-            )}
-            <button onClick={connectPhantom} className="font-display rounded-2xl bg-[#ab9ff2] py-3 text-sm text-ink">
-              Phantom
-            </button>
-          </div>
-        </div>
+        <SignIn
+          title="Save your bag"
+          note="Sign in to keep this score on the board, sign it on Solana, and run your own wallet next."
+          handoff={score && handoffToken ? `/claim?s=${score.id}&t=${handoffToken}&p=${encodeURIComponent(result.packId)}` : null}
+        />
       ) : (
         <div className="glass rise rounded-3xl p-5">
           <div className="cond text-[11px] text-paper/65">

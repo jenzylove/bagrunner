@@ -1,5 +1,6 @@
 "use client";
 
+import { CoinGeckoBadge } from "./CoinGecko";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Lane, RunPack } from "@/pack/types";
 import { habitTitle, LEAK_LABEL, leakOf, mirrorLeaks, verdict, type LeakKind } from "@/pack/verdict";
@@ -124,6 +125,10 @@ export function Finish({
           <div className="mt-2 text-[13px] text-paper/60">
             From {usd(pack.bag.startUsd)} · {right}/{result.lanes.length} right calls · {pct((result.finalUsd / pack.bag.startUsd - 1) * 100)}
             {result.coinUsd > 0.5 && <> · {usd(result.coinUsd)} from coins</>}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[12px] text-paper/60">
+            <CoinGeckoBadge label="Data by CoinGecko" />
+            <span>Every price, pool and trade in this run is real CoinGecko onchain data.</span>
           </div>
         </div>
 
@@ -251,7 +256,7 @@ export function Finish({
           </>
         )}
         <p className="text-center text-[11px] text-paper/40">
-          Simulated on the real price path with slippage from pool depth. No real trades, no money moved. Data by CoinGecko API.
+          Simulated on the real price path with slippage from pool depth. No real trades, no money moved.
         </p>
       </div>
     </div>

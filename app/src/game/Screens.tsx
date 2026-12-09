@@ -1,6 +1,7 @@
 "use client";
 
 // Screen 1: the title. Screen 2: the mission. Nothing else stands between a visitor and the run.
+import { CoinGeckoBadge } from "./CoinGecko";
 import Link from "next/link";
 import { useEffect } from "react";
 import type { RunPack } from "@/pack/types";
@@ -64,6 +65,10 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
           <span>
             Wallet {pack.wallet.short} · {pack.pool.dex}
           </span>
+        </div>
+        <div className="mt-3 flex items-center gap-2 text-[12px] text-paper/60">
+          <CoinGeckoBadge label="Live from CoinGecko" />
+          <span>Real price, pool and trades</span>
         </div>
 
         <ul className="mt-6 space-y-3 text-[15px] leading-snug">

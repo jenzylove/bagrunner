@@ -8,6 +8,9 @@ export async function GET(req: Request) {
   const idx = await getIndex();
   const pack = idx?.daily ? await getPack(idx.daily) : null;
   const font = (f: string) => fetch(new URL(`/fonts/${f}`, req.url)).then((r) => r.arrayBuffer());
+  // the CoinGecko mark, inlined: the image renderer will not load from our own address
+  const markRes = await fetch(new URL("/coingecko-mark.png", req.url));
+  const markSrc = `data:image/png;base64,${Buffer.from(await markRes.arrayBuffer()).toString("base64")}`;
   const [display, body] = await Promise.all([font("archivo-x-900.ttf"), font("anybody-800.woff")]);
   const wallet = pack ? pack.wallet.short : "today";
   const token = pack ? pack.token.symbol.toUpperCase() : "";
@@ -26,7 +29,8 @@ export async function GET(req: Request) {
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontFamily: "Display", fontSize: 58, color: "#ff2a2a" }}>UP OR DOWN?</div>
-          <div style={{ fontSize: 28, color: "rgba(243,239,255,0.6)" }}>Call it, then run their real day. Data by CoinGecko API</div>
+          <div style={{ fontSize: 28, color: "rgba(243,239,255,0.6)" }}>Call it, then run their real day.</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 26, color: "#b5e36b", marginTop: 10 }}><img src={markSrc} width={32} height={32} style={{ borderRadius: 16 }} />Data by CoinGecko API</div>
         </div>
       </div>
     ),

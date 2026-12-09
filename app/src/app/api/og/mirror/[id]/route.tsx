@@ -14,6 +14,9 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/mirror/[id]">
   const v = verdict(pack);
   const habit = habitTitle(mirrorLeaks(pack));
   const font = (f: string) => fetch(new URL(`/fonts/${f}`, req.url)).then((r) => r.arrayBuffer());
+  // the CoinGecko mark, inlined: the image renderer will not load from our own address
+  const markRes = await fetch(new URL("/coingecko-mark.png", req.url));
+  const markSrc = `data:image/png;base64,${Buffer.from(await markRes.arrayBuffer()).toString("base64")}`;
   const [display, body] = await Promise.all([font("archivo-x-900.ttf"), font("anybody-800.woff")]);
   return new ImageResponse(
     (
@@ -32,7 +35,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/mirror/[id]">
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: "auto", fontSize: 24, color: "rgba(243,239,255,0.6)" }}>
           <span>{`${pack.token.symbol.toUpperCase()} · ${pack.wallet.short} · run your own wallet at bagrunner`}</span>
-          <span>Data by CoinGecko API</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 8 }}><img src={markSrc} width={26} height={26} style={{ borderRadius: 13 }} />Data by CoinGecko API</span>
         </div>
       </div>
     ),

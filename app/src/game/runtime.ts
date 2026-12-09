@@ -117,8 +117,19 @@ export function powerWindow(rt: Runtime): number {
   return dt <= 7 && dt >= 0.6 ? i : -1;
 }
 
-/** Charges earned from coins: one for every COURSE.coinsPerCharge coins, usable on any power up. */
+/** Charges earned from coins: one for every COURSE.coinsPerCharge coins, not yet given to a power up. */
 export const spareCharges = (rt: Runtime) => Math.floor(rt.frame.coins / COURSE.coinsPerCharge) - rt.spareUsed;
+
+/** Each power up holds at most one charge. Coins refill whichever one is empty. */
+export function refillFromCoins(rt: Runtime) {
+  for (const k of rt.picked) {
+    if (spareCharges(rt) <= 0) return;
+    if (!rt.charges[k]) {
+      rt.charges[k] = 1;
+      rt.spareUsed++;
+    }
+  }
+}
 
 /** Record a lane switch at the current game time. Never adds an event in the past. */
 export function recordLane(rt: Runtime, lane: Lane) {
@@ -131,12 +142,12 @@ export function recordLane(rt: Runtime, lane: Lane) {
 
 export function firePowerup(rt: Runtime, kind: HintKind): boolean {
   const i = powerWindow(rt);
-  if (i < 0 || (!rt.charges[kind] && spareCharges(rt) <= 0)) return false;
+  if (i < 0 || !rt.charges[kind]) return false;
   const used = rt.revealed.get(i) ?? [];
   if (used.includes(kind)) return false;
   rt.revealed.set(i, [...used, kind]);
-  if (rt.charges[kind]) rt.charges[kind]--;
-  else rt.spareUsed++;
+  rt.charges[kind]--;
+  refillFromCoins(rt);
   rt.powerupsUsed++;
   rt.sound.hint();
   return true;

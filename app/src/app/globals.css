@@ -74,4 +74,5 @@ body {
 .flip-back { transform: rotateY(180deg); }
 
 @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+.fade-out { animation: flash 0.7s ease-out forwards; }
 .flash { animation: flash 0.5s ease-out both; }

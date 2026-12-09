@@ -14,6 +14,9 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/score/[id]">)
   const pack = score ? await getPack(score.packId) : null;
   if (!score || !pack) return new Response("Not found", { status: 404 });
   const font = (f: string) => fetch(new URL(`/fonts/${f}`, req.url)).then((r) => r.arrayBuffer());
+  // the CoinGecko mark, inlined: the image renderer will not load from our own address
+  const markRes = await fetch(new URL("/coingecko-mark.png", req.url));
+  const markSrc = `data:image/png;base64,${Buffer.from(await markRes.arrayBuffer()).toString("base64")}`;
   const [display, body, bold] = await Promise.all([font("archivo-x-900.ttf"), font("anybody-600.woff"), font("anybody-800.woff")]);
   const theirs = pack.ghost.final.usd;
   const beat = !score.caught && score.finalUsd > theirs;
@@ -36,8 +39,8 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/score/[id]">)
         <div style={{ fontFamily: "Display", fontSize: 76, marginTop: 40, color: score.caught ? "#ff2a2a" : "#f3efff" }}>{head}</div>
         <div style={{ display: "flex", marginTop: 26 }}>
           <div style={{ display: "flex", flexDirection: "column", marginRight: 90 }}>
-            <div style={{ fontSize: 24, color: "rgba(243,239,255,0.6)" }}>MY BAG</div>
-            <div style={{ fontSize: 84, fontWeight: 800, color: score.finalUsd >= pack.bag.startUsd ? "#39ff88" : "#ff3b5c" }}>{money(score.finalUsd)}</div>
+            <div style={{ fontSize: 24, color: "rgba(243,239,255,0.6)" }}>{score.caught ? "FROZEN AT" : "MY BAG"}</div>
+            <div style={{ fontSize: 84, fontWeight: 800, color: score.caught ? "rgba(243,239,255,0.45)" : score.finalUsd >= pack.bag.startUsd ? "#39ff88" : "#ff3b5c" }}>{money(score.finalUsd)}</div>
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: 24, color: "rgba(243,239,255,0.6)" }}>THEIRS, FOR REAL</div>
@@ -56,7 +59,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/score/[id]">)
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: "auto", fontSize: 24, color: "rgba(243,239,255,0.6)" }}>
           <span>{`They were: ${pack.identity.title}. A real Solana wallet's real day.`}</span>
-          <span>Data by CoinGecko API</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 8 }}><img src={markSrc} width={26} height={26} style={{ borderRadius: 13 }} />Data by CoinGecko API</span>
         </div>
       </div>
     ),

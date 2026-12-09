@@ -1,18 +1,20 @@
 "use client";
 
-// Sign in after the first run: Google or email through Privy (a Solana wallet is made silently), or Phantom.
+// Sign in after a run: Google or email through Privy (a Solana wallet is made silently), or a wallet
+// (Phantom or Solflare). On a phone a wallet only exists inside its own app, so we open this page there.
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { useSignTransaction, useWallets } from "@privy-io/react-auth/solana";
 import { Transaction } from "@solana/web3.js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-type Kind = "phantom" | "privy";
+export type WalletName = "phantom" | "solflare";
+type Kind = WalletName | "privy";
 export type Account = { address: string; kind: Kind } | null;
 
 type Ctx = {
   account: Account;
   privyEnabled: boolean;
-  connectPhantom: () => Promise<void>;
+  connectWallet: (w: WalletName) => Promise<void>;
   loginPrivy: () => void;
   logout: () => Promise<void>;
   signTx: (b64: string) => Promise<string>;
@@ -33,6 +35,22 @@ const phantom = (): PhantomProvider | null => {
   const w = window as unknown as { phantom?: { solana?: PhantomProvider }; solana?: PhantomProvider };
   return w.phantom?.solana ?? (w.solana?.isPhantom ? w.solana : null);
 };
+const solflare = (): PhantomProvider | null => {
+  const w = window as unknown as { solflare?: PhantomProvider & { isSolflare?: boolean } };
+  return w.solflare?.isSolflare ? w.solflare : null;
+};
+const provider = (w: WalletName) => (w === "phantom" ? phantom() : solflare());
+
+/** Wallets present in this browser (a desktop extension, or a wallet app's own browser). */
+export const walletsHere = (): WalletName[] => (["phantom", "solflare"] as WalletName[]).filter((w) => !!provider(w));
+export const isPhone = () => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+/** Open a page of this site inside the wallet app's browser (works when the app is installed). */
+export const openInWallet = (w: WalletName, path: string) => {
+  const url = encodeURIComponent(window.location.origin + path);
+  const ref = encodeURIComponent(window.location.origin);
+  window.location.href = w === "phantom" ? `https://phantom.app/ul/browse/${url}?ref=${ref}` : `https://solflare.com/ul/v1/browse/${url}?ref=${ref}`;
+};
+export const WALLET_LABEL: Record<WalletName, string> = { phantom: "Phantom", solflare: "Solflare" };
 
 const KEY = "bagrunner.account";
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
@@ -71,6 +89,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
           .then((r) => setAccount({ address: r.publicKey.toString(), kind: "phantom" }))
           .catch(() => localStorage.removeItem(KEY));
       }
+      if (saved?.kind === "solflare") localStorage.removeItem(KEY); // Solflare asks again each visit
     } catch {}
   }, []);
 
@@ -82,26 +101,23 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     // keep the latest functions without re-rendering; only an address change updates state
     privy.current = h;
     if (!h.address) return;
-    setAccount((a) => (a?.kind === "phantom" || (a?.kind === "privy" && a.address === h.address) ? a : { address: h.address!, kind: "privy" }));
+    setAccount((a) => (a?.kind === "phantom" || a?.kind === "solflare" || (a?.kind === "privy" && a.address === h.address) ? a : { address: h.address!, kind: "privy" }));
   }, []);
 
-  const connectPhantom = useCallback(async () => {
+  const connectWallet = useCallback(async (w: WalletName) => {
     setError(null);
-    const p = phantom();
+    const p = provider(w);
     if (!p) {
-      // on a phone without the extension, open this page inside Phantom's browser
-      if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
-        window.location.href = `https://phantom.app/ul/browse/${encodeURIComponent(window.location.href)}?ref=${encodeURIComponent(window.location.origin)}`;
-        return;
-      }
-      setError("Phantom is not installed in this browser.");
+      setError(`${WALLET_LABEL[w]} is not in this browser.`);
       return;
     }
     try {
-      const r = await p.connect();
-      setAccount({ address: r.publicKey.toString(), kind: "phantom" });
+      const r = (await p.connect()) as { publicKey?: { toString(): string } } | undefined;
+      const key = r?.publicKey ?? p.publicKey;
+      if (!key) throw new Error("no key");
+      setAccount({ address: key.toString(), kind: w });
     } catch {
-      setError("Phantom did not connect.");
+      setError(`${WALLET_LABEL[w]} did not connect.`);
     }
   }, []);
 
@@ -111,7 +127,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    if (account?.kind === "phantom") await phantom()?.disconnect().catch(() => {});
+    if (account?.kind === "phantom" || account?.kind === "solflare") await provider(account.kind)?.disconnect().catch(() => {});
     if (account?.kind === "privy") await privy.current?.logout().catch(() => {});
     localStorage.removeItem(KEY);
     setAccount(null);
@@ -120,9 +136,9 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const signTx = useCallback(
     async (txB64: string) => {
       if (!account) throw new Error("Sign in first.");
-      if (account.kind === "phantom") {
-        const p = phantom();
-        if (!p) throw new Error("Phantom is not available.");
+      if (account.kind === "phantom" || account.kind === "solflare") {
+        const p = provider(account.kind);
+        if (!p) throw new Error(`${WALLET_LABEL[account.kind]} is not available.`);
         const signed = await p.signTransaction(Transaction.from(unb64(txB64)));
         return b64(signed.serialize({ requireAllSignatures: false, verifySignatures: false }));
       }
@@ -134,8 +150,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<Ctx>(
-    () => ({ account, privyEnabled: !!appId, connectPhantom, loginPrivy, logout, signTx, error }),
-    [account, appId, connectPhantom, loginPrivy, logout, signTx, error],
+    () => ({ account, privyEnabled: !!appId, connectWallet, loginPrivy, logout, signTx, error }),
+    [account, appId, connectWallet, loginPrivy, logout, signTx, error],
   );
 
   const inner = <AccountCtx.Provider value={value}>{children}</AccountCtx.Provider>;

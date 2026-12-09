@@ -12,7 +12,7 @@ import { buzz } from "./audio";
 import { GateArchModel, RunnerModel, SellBridgeModel, useCoinMesh } from "./Models";
 import { currentX, LANE_WIDTH, laneX, switchProgress } from "./lanes";
 import { distAt, momentum, realT, RUN_SECONDS, speedAt } from "./run";
-import { heightAt, HEIGHT_PER_LN, nextGate, powerWindow, smoothLnAt, type Runtime, type Status } from "./runtime";
+import { heightAt, HEIGHT_PER_LN, nextGate, powerWindow, refillFromCoins, smoothLnAt, type Runtime, type Status } from "./runtime";
 
 type RtRef = React.MutableRefObject<Runtime | null>;
 
@@ -134,14 +134,14 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
       r.sound.signal = s;
       if (gi >= 0 && s > 0.05 && !r.roared.has(gi)) {
         r.roared.add(gi);
-        r.sound.roar();
-        r.fx.shake = Math.max(r.fx.shake, 0.35);
+        r.sound.roar(); // sound only: the camera shakes for hits, never as a warning
       }
       r.sound.intensity = clamp01(1 - r.frame.gap / 30);
       // each Dump footstep shakes the camera a little once it is close
       const stomp = Math.sin(state.clock.elapsedTime * Math.PI * 2 * 1.05);
       if (r.frame.gap < 14 && stomp > 0.97) r.fx.shake = Math.max(r.fx.shake, 0.25 + clamp01(1 - r.frame.gap / 14) * 0.5);
       r.coinsCollected = r.frame.coins;
+      refillFromCoins(r);
       r.fx.stumble = Math.max(0, r.fx.stumble - dt);
       // burst coins from a right call fly into the bag (visual only)
       r.coins = r.coins.filter((c) => c.d > r.dist - 4);
@@ -164,19 +164,14 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
     const runLook = new THREE.Vector3(x * 0.3, h + 0.8 + ahead * 0.5, -16);
     if (r.status === "brief") {
       // a slow glide down the calm road
-      const a = state.clock.elapsedTime * 0.2;
-      cam.position.set(Math.sin(a) * 1.2, 5.2 + Math.sin(a * 0.7) * 0.3, 11);
-      look.set(Math.sin(a * 0.8) * 0.6, 1.2, -30);
+      // a steady camera behind the runner: no sway, so nothing on the title reads as shaking
+      cam.position.set(0, 5.2, 11);
+      look.set(0, 1.2, -30);
     } else if (r.status === "intro") {
-      const t = smooth(r.introT / 2.6);
-      // open facing the runner, the collapse glowing behind it, then swing round behind
-      const front = new THREE.Vector3(1.8, h + 2.6, -9);
-      const frontLook = new THREE.Vector3(0, h + 1.4, 8);
-      cam.position.lerpVectors(front, runPos, t);
-      // swing wide around the runner instead of through it
-      cam.position.x += Math.sin(t * Math.PI) * 8;
-      cam.position.y += Math.sin(t * Math.PI) * 3;
-      look.lerpVectors(frontLook, runLook, t);
+      // glide straight down from the title view into the run view: one smooth move, no swing
+      const t = smooth(r.introT / 1.8);
+      cam.position.lerpVectors(new THREE.Vector3(0, h + 5.2, 11), runPos, t);
+      look.lerpVectors(new THREE.Vector3(0, h + 1.2, -30), runLook, t);
     } else if (r.status === "caught") {
       const t = smooth(r.endT / 1.2);
       cam.position.lerpVectors(runPos, new THREE.Vector3(x + 2.5, h + 1.4, -5.5), t);

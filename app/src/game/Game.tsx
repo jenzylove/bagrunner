@@ -1,11 +1,13 @@
 "use client";
 
-import { PerformanceMonitor } from "@react-three/drei";
+import { CoinGeckoBadge } from "./CoinGecko";
+import { PerformanceMonitor, Preload } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import dynamic from "next/dynamic";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyLane, bagUsd, priceBefore, replayTrades } from "@/pack/build";
 import type { Bag, HintKind, Lane, RunPack } from "@/pack/types";
+import * as THREE from "three";
 import { Sound } from "./audio";
 import { Mission, Title } from "./Screens";
 import { Finish } from "./Finish";
@@ -63,7 +65,10 @@ export default function Game({
   const [muted, setMuted] = useState(false);
   const [scoreId, setScoreId] = useState<string | null>(null);
   // adaptive quality: phones that cannot hold the frame rate get a lower resolution and lighter effects
-  const [dpr, setDpr] = useState(1.5);
+  // phones get a fixed resolution: resizing the canvas mid run reads as a jolt
+  const [phone] = useState(() => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+  const slow = useRef(0);
+  const [dpr, setDpr] = useState(() => (typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 1 : 1.5));
   const [lite, setLite] = useState(false);
   const statusRef = useRef<Status>("brief");
   useEffect(() => {
@@ -109,14 +114,18 @@ export default function Game({
     if (!pack || !sound) return;
     sound.start();
     sound.pauseMusic(false);
+    // a device that struggled last run starts this one lighter, before anything moves
+    if (slow.current) {
+      setLite(true);
+      if (!phone) setDpr(slow.current === 2 ? 0.75 : 1.1);
+    }
     rt.current = createRuntime(pack, picked, sound, mode);
     rt.current.status = "intro";
-    sound.roar();
     setResult(null);
     setScoreId(null);
     setStatus("intro");
     setRunId((n) => n + 1);
-  }, [pack, picked, sound, mode]);
+  }, [pack, picked, sound, mode, phone]);
 
   const onStatus = useCallback(
     (s: Status) => {
@@ -162,7 +171,7 @@ export default function Game({
       {pack && (
         <Canvas
           key={pack.id}
-          frameloop={status === "brief" ? "demand" : "always"}
+          frameloop="always"
           dpr={dpr}
           camera={{ fov: 62, near: 0.1, far: 400, position: [0, 3, 8] }}
           gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
@@ -171,20 +180,19 @@ export default function Game({
           <Suspense fallback={null}>
             <PerformanceMonitor
               onDecline={() => {
-                if (statusRef.current === "brief") return; // the dossier renders slowly on purpose
-                setLite(true);
-                setDpr((d) => Math.max(0.75, d - 0.35));
+                // never swap effects or resize mid run (it shows as a jolt): apply it from the next run
+                slow.current = Math.max(slow.current, 1);
               }}
-              onIncline={() => setDpr((d) => Math.min(1.5, d + 0.25))}
+              onIncline={() => {}}
               flipflops={3}
               onFallback={() => {
-                if (statusRef.current === "brief") return;
-                setLite(true);
-                setDpr(0.75);
+                slow.current = 2;
               }}
             >
               <World rt={rt} onStatus={onStatus} lite={lite} />
-              {status === "brief" && <IdleTicker fps={20} />}
+              {/* compile every shader during loading (hidden gates and effects too), so nothing stalls once the run starts */}
+              <Preload all />
+              <WarmUp />
             </PerformanceMonitor>
           </Suspense>
         </Canvas>
@@ -206,6 +214,8 @@ export default function Game({
         />
       )}
       {pack && status === "brief" && stage === "mission" && <Mission pack={pack} onRun={start} own={own} mode={mode} train={train} />}
+      {/* a short fade from black hides the world resetting to the start of the real day */}
+      {status === "intro" && <div key={runId} className="fade-out pointer-events-none absolute inset-0 z-30 bg-ink" />}
       {pack && (status === "intro" || status === "running" || ((status === "caught" || status === "finished") && !result)) && (
         <Hud rt={rt} key={runId} />
       )}
@@ -224,9 +234,7 @@ export default function Game({
         {muted ? "🔇 sound off" : "🔊 sound on"}
       </button>
       {showFps && <FpsMeter dpr={dpr} lite={lite} />}
-      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="absolute right-3 bottom-2 z-30 rounded-full bg-ink/80 px-2.5 py-1 text-[11px] text-paper/60 hover:text-paper">
-        Data by CoinGecko API
-      </a>
+      <CoinGeckoBadge className="absolute right-3 bottom-2 z-30 bg-ink/80" />
     </main>
   );
 }
@@ -408,11 +416,11 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
       {ev && s.tau - ev.at < 0.5 && <div key={ev.i} className={`flash absolute inset-0 ${ev.right ? "bg-buy/25" : "bg-sell/30"}`} />}
       {/* coin pickups: real gains while the price rose */}
       {s.status === "running" && s.tau - s.coinFx.at < 0.9 && s.coinFx.usd > 0 && (
-        <div key={s.coinFx.n} className="float pop absolute bottom-[34%] left-1/2 -translate-x-1/2 font-display text-xl text-gold sm:text-2xl">+{usd(s.coinFx.usd)}</div>
+        <div key={s.coinFx.n} className="float rise absolute top-[66px] left-4 text-[13px] font-semibold text-gold sm:top-[96px] sm:left-6 sm:text-[15px]">+{usd(s.coinFx.usd)} coins</div>
       )}
       {s.coinFx.n === 1 && s.tau - s.coinFx.at < 3.5 && !firstCoinSeen() && (
-        <div className="float rise absolute bottom-[40%] left-1/2 w-max max-w-[86vw] -translate-x-1/2 rounded-2xl bg-ink/85 px-4 py-2 text-center text-[14px] font-semibold">
-          Coins = real gains while the price rises. 10 coins = 1 power up.
+        <div className="float rise absolute right-3 bottom-[330px] w-[220px] rounded-2xl bg-ink/85 px-3 py-2 text-right text-[12px] font-semibold sm:right-5 sm:bottom-[360px]">
+          Coins are real gains while the price rises. 10 coins refill a used hint.
         </div>
       )}
       {/* top left: your bag */}
@@ -475,6 +483,13 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
         </div>
       )}
 
+      {/* heads up: a moment is close and a hint is ready */}
+      {s.status === "running" && !teaching && s.gateIn < 9 && s.gateIn > 0.6 && s.revealed.length === 0 && r.picked.some((k) => (s.charges[k] ?? 0) > 0) && (
+        <div className="absolute right-3 bottom-[262px] w-max rounded-full bg-gold px-3 py-1.5 text-[12px] font-bold text-ink shadow-lg sm:right-5 sm:bottom-[296px] sm:text-[13px]">
+          {s.pw >= 0 ? "Moment ahead · tap a hint ↓" : `Moment in ${Math.ceil(s.gateIn)}s · hints ready ↓`}
+        </div>
+      )}
+
       {/* right edge: the power up stack, with a coin ring that fills toward the next charge */}
       <div className="absolute right-3 bottom-14 flex flex-col items-end gap-2 sm:right-5 sm:bottom-16">
         <div className="float mb-1 flex items-center gap-2">
@@ -500,7 +515,7 @@ function Hud({ rt }: { rt: React.MutableRefObject<Runtime | null> }) {
           </svg>
         </div>
         {r.picked.map((k, idx) => {
-          const n = (s.charges[k] ?? 0) + s.spare;
+          const n = s.charges[k] ?? 0;
           const can = s.status === "running" && s.pw >= 0 && n > 0 && !s.revealed.includes(k);
           return (
             <button
@@ -572,11 +587,35 @@ function FpsMeter({ dpr, lite }: { dpr: number; lite: boolean }) {
 }
 
 /** While the dossier is up, the city behind it only needs a slow drift: render on request at a low rate. */
-function IdleTicker({ fps }: { fps: number }) {
-  const invalidate = useThree((s) => s.invalidate);
+
+/**
+ * Compile every material again once the reflection lighting is in place, with hidden things (gates, damage,
+ * coins, hint effects) made visible for the pass. Without it the phone compiles them the moment the run
+ * starts, and the game freezes for a third of a second.
+ */
+function WarmUp() {
+  const { gl, scene, camera } = useThree();
   useEffect(() => {
-    const id = setInterval(() => invalidate(), 1000 / fps);
-    return () => clearInterval(id);
-  }, [invalidate, fps]);
+    const pass = () => {
+      const hidden: THREE.Object3D[] = [];
+      scene.traverse((o) => {
+        if (!o.visible) {
+          hidden.push(o);
+          o.visible = true;
+        }
+      });
+      // compile for both outputs: the effects layer (an off screen target) and the screen
+      const prev = gl.getRenderTarget();
+      const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+      gl.setRenderTarget(target);
+      const a = gl.compileAsync(scene, camera);
+      gl.setRenderTarget(prev);
+      const b = gl.compileAsync(scene, camera);
+      for (const o of hidden) o.visible = false;
+      Promise.all([a, b]).catch(() => {}).finally(() => target.dispose());
+    };
+    const ids = [setTimeout(pass, 1200), setTimeout(pass, 3500)];
+    return () => ids.forEach(clearTimeout);
+  }, [gl, scene, camera]);
   return null;
 }
