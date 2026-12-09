@@ -173,6 +173,9 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
       const front = new THREE.Vector3(1.8, h + 2.6, -9);
       const frontLook = new THREE.Vector3(0, h + 1.4, 8);
       cam.position.lerpVectors(front, runPos, t);
+      // swing wide around the runner instead of through it
+      cam.position.x += Math.sin(t * Math.PI) * 8;
+      cam.position.y += Math.sin(t * Math.PI) * 3;
       look.lerpVectors(frontLook, runLook, t);
     } else if (r.status === "caught") {
       const t = smooth(r.endT / 1.2);
