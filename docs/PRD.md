@@ -15,9 +15,9 @@ Take over a real Solana wallet's real day. Outrun the Dump. See if you'd have do
 
 BAGRUNNER is a 3D endless runner where every run is a real Solana wallet's real 24 hours.
 
-You get the wallet's bag, then run through a neon market city while **the Dump**, a giant red colossus, chases you. At the real moments in that wallet's day the road splits into **SELL / HOLD / BUY MORE**. Choose well and you surge ahead; choose badly and the Dump gains. Between the gates the road itself is the real price: red candle walls stand where the price really fell, and coin rows lie where it really rose. Four power ups turn CoinGecko data into hints inside the world. At the finish you see the real wallet's runner beside yours, as an animated split replay on the real price, and learn who they really were: a Legend, the Dev, a Bot, Exit Liquidity, or a plain Trader.
+You get the wallet's bag, then run through a neon market city while **the Dump**, the road behind you breaking into lava, chunks and smoke, chases you. At the real moments in that wallet's day the road splits into **SELL / HOLD / BUY MORE**. Choose well and you surge ahead; choose badly and the Dump gains. Between the gates the road itself is the real price: it is clean, cracked, broken with lava potholes, or a trench with falling debris, depending on how far the price really fell in the 15 minutes before that moment. Coins lie where the price rose. Your calls change the road too: a wrong call makes the next stretch one level rougher, a right call one level smoother. Four power ups turn CoinGecko data into hints inside the world. At the finish you see your bag against the real wallet's, then reveal the trader and watch an animated split replay on the real price. You learn who they really were: a Legend, the Dev, a Bot, Exit Liquidity, or a plain Trader.
 
-Once you are hooked, you run **your own wallet's** real day and get a dollar verdict on your own habits.
+Once you are hooked, you run **your own wallet's** real day and get a Mirror Report: the real you against the game you, in dollars, with a habit title and a way to train your weak spot.
 
 No language model writes anything in the game. The brief, every hint and the reveal text are built by code from the numbers.
 
@@ -41,26 +41,29 @@ The checks that help (holders, bots, liquidity, smart money) exist only as separ
 | Active Solana trader | Runs their own real day and gets told, in dollars, where their habits leak money |
 | Judge or first visitor | One 90 second run that shows what CoinGecko data can do |
 
-**First ten seconds:** the link opens on a dossier card for today's Daily Wallet. One tap on RUN. No signup, no wallet wait. The wallet code (Privy and Phantom) loads only after the first run, so the first screen stays light.
+**First ten seconds:** the link opens on a title screen over the city. One tap on TAP TO START, then a mission screen for today's Daily Wallet, then one tap on RUN. No signup, no wallet wait. The wallet code (Privy and Phantom) loads only after the first run, so the first screen stays light.
 
 ### The funnel (trust is earned in order)
 1. **Guest run.** Full run, no sign in.
 2. **"Run again?"** After the first run, sign in to save your bag and keep playing: **Google or email (Privy, embedded Solana wallet created silently) or Phantom.** User's choice.
-3. **"Now run your own wallet."** Offered only after the player has had fun. It uses the wallet you signed in with. Your real last 3 days become the run, ending in your **dollar verdict**.
+3. **"Now run your own wallet."** Offered only after the player has had fun. It uses the wallet you signed in with. Your real last 3 days become the run, ending in your **Mirror Report**.
 
 ## 5. The game
 
 ### 5.1 Run flow
-1. **Brief (dossier card):** wallet short address, starting bag in dollars, the token, and the day's headline, all written by code from the pack's numbers. Pick **3 of 4 power ups**. Tap RUN.
-2. **The run (90 s = 24 real hours):** neon city at night. The road rises and falls with the real price. The Dump chases; its distance is your risk.
-3. **The course between gates:** red candle walls stand where the price really fell in the 15 minutes up to that moment, coin rows lie where it rose. Running into a wall brings the Dump closer. Every 10 coins earns a free power up charge. Walls and coins are rebuilt from the pack alone, so the server builds the same course.
-4. **Signals:** before each real event the world warns: the sky shifts colour, drums build, the Dump roars.
-5. **Gates (up to 6 per run):** the road splits: left SELL, centre HOLD, right BUY MORE. Swipe (phone) or arrow keys (laptop) while running. No pause.
-6. **Feedback you feel:** good lane, the Dump falls back. Bad lane, the Dump gains. No "wrong" popups.
-7. **Endings:**
+1. **Title:** the city behind the BAGRUNNER logo and TAP TO START (tap, Space or Enter). After the tap, the camera swings wide around the runner.
+2. **Mission:** one card. Who the wallet is (short address), what they had in dollars on the token at the start of the window, and one line: trade their next 24 hours, beat them. It shows the three lanes, and that a right call gives a smooth road, coins and a lead, while a wrong call breaks the road and the Dump catches up. Tap RUN. There is no power up picker: every run starts with one charge of all four power ups (keys 1 to 4). Once signed in, a Learn, Prove, Mirror, Train strip shows on this card and ticks as you go.
+3. **The run (90 s = 24 real hours):** neon city at night with sparse warm windows, towers with crowns and masts, and a sky tinted by the market. The camera sits high. The road rises and falls with the real price. The Dump chases; its distance is your risk.
+4. **The road is the market:** between gates the road has damage levels 0 to 3, built from how far the real price fell over the 15 minutes up to that moment. Level 0 is clean (and carries coins where the price rose), level 1 is cracked, level 2 is broken with lava potholes, level 3 is a trench with falling debris. Hitting a hazard brings the Dump closer. A wrong call makes the next stretch one level rougher, a right call one level smoother. The server rebuilds the same road from the pack and your calls (`courseFor` with outcomes).
+5. **Coins:** each coin adds a small real value tied to the price rise there. The total from coins is capped at 5% of the starting bag and kept apart from the trading bag, and the finish shows how much came from coins. Every 10 coins earns one power up charge.
+6. **Signals:** before each real event the world warns: the sky shifts colour, drums build, the collapse roars.
+7. **Gates (up to 6 per run):** the road splits into three lanes with big labels: left SELL, centre HOLD, right BUY MORE. Swipe (phone) or arrow keys (laptop) while running. No pause. As each gate arrives the game slows to 0.5x and the music filters down, then opens up again on the hit. If the wallet's first move comes late in its day, the pack adds one real early market moment (the biggest volume spike), so the first gate comes within a few seconds. That can make a seventh gate.
+8. **Feedback you feel:** a right call pulls you away from the Dump and smooths the road. A wrong call triggers a short look back camera move at the collapse closing in. A callout in dollars shows RIGHT CALL or WRONG CALL with what it was worth.
+9. **HUD:** your bag top left; a live you against them bar with the moment count top centre; the Dump distance top right; the power up stack on the right edge with a coin ring; one hint card; and, on the first run only, a short lesson at the first gate on what power ups do.
+10. **Endings:**
    - **Caught by the Dump:** run over, bag frozen at that value.
-   - **Finish (24 h):** animated split replay of both bags on the real price, your lanes against the real wallet's lanes, then the identity card flip.
-8. **Share:** every run gets a page at `/s/<scoreId>` with a generated result card image (`/api/og/score/<id>`) for X.
+   - **Finish (24 h):** a big result line with both bags, then two buttons: REVEAL THE TRADER (free, no sign in needed) and PLAY AGAIN. The reveal shows the identity card, the animated split replay of both bags, the trade table (your lanes against the real wallet's), the leaderboard and a prompt to sign in to save.
+11. **Share:** every run gets a page at `/s/<scoreId>` with a generated result card image (`/api/og/score/<id>`) for X.
 
 ### 5.2 Power ups (CoinGecko data as gameplay)
 
@@ -73,7 +76,7 @@ The checks that help (holders, bots, liquidity, smart money) exist only as separ
 | Liquidity Sonar | The SELL bridge looks solid or crumbling | Liquidity added and removed in the 6 hours before the gate where CoinGecko tracks the pool's DEX; where it does not, sell pressure from the hour's trades |
 | Smart Money | Glowing footprints in the lane strong traders took | Wallets already in profit on this token (up 20% or more, at least $100), worked out from their own trades before the gate with average cost, and what they did in the last hour. Never a top traders list, which already knows who won. |
 
-Each power up gives a hint, never the answer. Charges come from the pick (3 of 4) and from coins (every 10 coins earns one free charge).
+Each power up gives a hint, never the answer. Every run starts with one charge of each of the four (keys 1 to 4), and every 10 coins earns one more charge.
 
 ### 5.3 Identity reveal (after the finish, hindsight allowed here)
 
@@ -90,24 +93,30 @@ Labels are "signals", never accusations. Public cards show shortened addresses o
 ### 5.4 Scoring
 - Your bag is simulated on the real price path with slippage estimated from real pool liquidity.
 - Score = final bag value, per board. Leaderboard ranks final bag on the Daily Wallet (everyone runs the same one).
-- **The server replays the whole run.** The browser sends the lane timeline (every lane switch with its game second). The server replays gates, walls, coins and the Dump from the pack and rejects any claimed bag that differs (`verifyScore`).
+- Coin value is added to the bag but capped at 5% of the starting bag, so coins never decide a run.
+- **The server replays the whole run.** The browser sends the lane timeline (every lane switch with its game second). The server replays gates, the road damage, coins and the Dump from the pack and rejects any claimed bag that differs (`verifyScore`).
 - **Scores are signed** by the player's wallet and written with a memo on Solana. The player signs, the server pays the fee, and the server checks the transaction is exactly the memo it prepared before it adds its signature. We call them "signed scores", not "verifiable": a signature proves who claimed a score, and the server replay proves the bag follows from the lanes.
 
-### 5.5 Your own wallet: the dollar verdict
-`/api/own` builds a pack from the caller's busiest token over the last 3 days, on the same pipeline, cached for an hour. After an own wallet run, a verdict screen built from the player's real moves against what the price did next:
-> "You sold early N times, held through a drop M times. Against the best lanes that day, that cost $X. Your leak: selling winners too early."
+### 5.5 Your own wallet: the Mirror Report
+`/api/own` builds a pack from the caller's busiest token over the last 3 days, on the same pipeline, cached for an hour. After an own wallet run, the finish opens with the Mirror Report, built from the player's real moves against what the price did next:
+- **Real you against game you**, in dollars, and how much was left on the table against the best lanes that day.
+- **A habit title from the real trades:** Paper Hands (sold before a run), Top Buyer (bought before a drop), Diamond Fool (held through a drop), Bench Warmer (sat out a run), or Canary Whisperer when no leak was found.
+- **Each leak tied to the power up** whose data from before that gate leaned the right way, or a note that no power up saw it coming.
+- **A share card** at `/api/og/mirror/<packId>`.
+- **A TRAIN YOUR WEAK SPOT button** for the habit that showed up most.
 
 The counts and dollars come from the pack, never typed by hand. This is the reason to come back each week.
 
 ### 5.6 Progression
 - Daily Wallet plus leaderboard.
 - Runner title after 5 runs (stored on the device, from your lane history): Canary Whisperer, Exit Sniper, Paper Hands, Diamond Fool, or Runner.
-- **Trenches Mode:** the hardest days, a hungrier Dump and walls that hurt more. Its own leaderboard. The server replays it with the same harder constants. A harder mode, not the first thing a newcomer sees.
+- **Train your weak spot:** `/play?train=<leak>` serves a real day from the pool whose gates test that leak the most (`/api/train`: drops for held drops and bought tops, runs for sold early and missed runs). The finish shows how often the habit showed up in this run and, after more than one training run, the first against now. Training progress is kept per device, and the Learn, Prove, Mirror, Train strip on the mission screen ticks as you go.
+- **Trenches Mode:** the hardest days, a hungrier Dump and rougher roads that hurt more. Its own leaderboard. The server replays it with the same harder constants. A harder mode, not the first thing a newcomer sees.
 - **Daily Wallet Blink:** `/api/actions/daily` with `/actions.json`. The caller signs a memo that calls the wallet's day UP or DOWN before they run it.
 
 ## 6. Game feel (the quality bar, checked before submit)
 
-The engine is **Three.js via React Three Fiber**. The hero models (runner, the Dump, gate arches, SELL bridge, coin) are made in Blender and exported as Draco compressed glTF, self hosted. Not Unity: a WebGL Unity build is 20 to 50 MB and slow on phones, and the judge's first minute is our strongest row.
+The engine is **Three.js via React Three Fiber**. The runner is a rigged, animated CC0 character (RobotExpressive by Tomás Laulhé, Quaternius, with modifications by Don McCurdy, from the three.js examples), recoloured, with a gold bag on its back that grows and shrinks with the bag value. The gate arches, SELL bridge and coin are made in Blender. All are exported as Draco compressed glTF, self hosted. The Dump is not a model: it is the road collapsing, built in the world code. Not Unity: a WebGL Unity build is 20 to 50 MB and slow on phones, and the judge's first minute is our strongest row.
 
 Type: Bungee for display, Anybody for text.
 
@@ -117,10 +126,10 @@ Type: Bungee for display, Anybody for text.
 | First run | Starts within 5 s on 4G |
 | Lane switch | Eased in about 150 ms, with runner lean and camera tilt |
 | Speed | Ramps over the run; Dump distance readable at a glance |
-| Juice | Camera shake when the Dump gains, coin particles, a short slow motion at each gate, a sound hit and phone vibration |
+| Juice | Camera shake when the Dump gains, coin particles, a look back on wrong calls, dollar tags on coins, 0.5x slow motion at each gate with the music filtered down, a sound hit and phone vibration |
 | Audio | Procedural sound made in the browser. Music intensifies as the Dump closes; drums before each gate, synced with the signals |
-| Look | Our own neon market city, bloom, fog, instanced buildings, live trending billboards from CoinGecko. Original art and characters; the lane runner is a genre, not a copy of any existing game |
-| The Dump | Footstep rumble with camera thumps, red glow on the road behind you, a roar at its big moments |
+| Look | Our own neon market city: sparse warm windows, towers with crowns and masts, a sky tinted by the market, calm bloom, fog, instanced buildings, a high camera, big gate labels, live trending billboards from CoinGecko. Original art and characters; the lane runner is a genre, not a copy of any existing game |
+| The Dump | The collapse: the road behind you breaking into lava, chunks and smoke, a red danger edge as it closes, rumble with camera thumps, a roar at its big moments |
 | Controls | Swipe on phone, arrow keys and A/D on laptop |
 
 ## 7. Data engine
@@ -130,7 +139,7 @@ Type: Bungee for display, Anybody for text.
 **Curation agent (daily job, Vercel cron at 06:00 UTC, `vercel.json`):**
 1. Find candidate Solana tokens with drama (trending pools).
 2. Pull wallets with notable trading on them.
-3. For each candidate wallet: its trades on the token over the last 3 days; pick a 24 h window; plan up to 6 gates at real moments (wallet trade clusters first, then market volume spikes), at least 75 minutes apart.
+3. For each candidate wallet: its trades on the token over the last 3 days; pick a 24 h window; plan up to 6 gates at real moments (wallet trade clusters first, then market volume spikes), at least 75 minutes apart. If the first gate falls late in the day, add the biggest real volume spike from the early stretch so the first gate comes within a few seconds.
 4. Label each gate's best lane from what the price did next (drop: SELL, rise: BUY MORE, flat: HOLD), threshold 5% written in the pack.
 5. Precompute power up hints per gate **with their cutoff timestamps**, ghost lanes (the wallet's real trades), identity and receipts.
 6. All text (brief, hints, reveal) is built by code from the pack's numbers. No language model is used.
@@ -163,7 +172,7 @@ The PnL endpoint has no history, so Smart Money does not use it. It works out pr
 Next.js app (mobile first, works on laptop), deployed on Vercel
  ├─ Game: React Three Fiber + drei + postprocessing, procedural audio, Vibration API
  ├─ Wallet code, loaded after the first run: Privy (Google / email, embedded Solana wallet) · Phantom
- └─ API routes (CoinGecko key server side only): pack, score, board, verdict, own, memo, daily, stats, trending, og images, actions
+ └─ API routes (CoinGecko key server side only): pack, score, board, verdict, own, train, memo, daily, stats, trending, og images (score, mirror), actions
         │
 Server side (Node / TypeScript)
  ├─ CoinGecko client (cache, retry, rate limit aware)
@@ -176,8 +185,8 @@ Server side (Node / TypeScript)
 
 | Criterion | How |
 |---|---|
-| Usefulness | Daily Wallet habit; own wallet dollar verdict tells a real trader where they leak money; newcomers learn risk free |
-| CoinGecko data at work | Price path, gates, the course between gates, slippage, four power ups, ghost, identity and billboards all come from CoinGecko, mostly Analyst endpoints |
+| Usefulness | Daily Wallet habit; own wallet Mirror Report tells a real trader where they leak money; newcomers learn risk free |
+| CoinGecko data at work | Price path, gates, the road between gates, slippage, four power ups, ghost, identity and billboards all come from CoinGecko, mostly Analyst endpoints |
 | Execution | Guest run works from the link; README runs locally with one key; /proof page shows the data behind every gate; the server replays every score |
 | Solana integration | Privy embedded Solana wallet, Phantom, own wallet runs, signed score memo transactions, Daily Wallet Blink on X |
 | Design and demo | 3D runner with Blender models, a clear 3 minute story, own voice |
@@ -188,7 +197,7 @@ Server side (Node / TypeScript)
 |---|---|
 | Every run is a real wallet's real day | Run Pack JSON published; /proof lists every trade and candle with its CoinGecko source |
 | Hints never use the future | Each hint shows its cutoff timestamp on /proof; a test fails if adding data after a gate changes its hints |
-| The course between gates is the real price | Walls and coins are built from the price path only, with a test that walls only stand where the price fell and always leave a free lane |
+| The road is the real price | Road damage and coins are built from the price path only (prices up to each moment), and the server rebuilds the same road from the pack and your calls |
 | How often players beat the real wallet | Live counter from real plays during the window, misses included |
 | Scores are replayed, signed and checked | The server replays the full lane timeline and rejects a bag that differs (tests cover tampered and malformed timelines); memo tx link per score; first mainnet memo transaction `3QomqabzCPPDaCvcoUfVxFaNB2j4PynfwJgtKuxVeL8nh4NZjKiSto68E8bMpjbbbaAYzjXMDRyAwzyJkXBtvaxz` |
 | Data by CoinGecko API | Attribution on every view that shows data |
@@ -206,12 +215,14 @@ Server side (Node / TypeScript)
 **Must** (built)
 - Guest run end to end on a real Daily Wallet
 - Up to 6 gates, 3 lanes with swipe and keys, Dump chase, world feedback
-- The course between gates from the real price, coins that earn power up charges
+- The road as the market: damage levels from the real price fall, reacting to right and wrong calls; capped real value coins that earn power up charges
+- Title and mission screens, the collapse, gate slow motion, the new HUD
 - All 4 power ups from real data, with cutoff timestamps
-- Finish with animated split replay against the ghost, identity reveal with receipts
+- Finish with a big result line, REVEAL THE TRADER, animated split replay against the ghost, identity reveal with receipts
 - Share page and result card image
 - Sign in after the first run (Privy Google / email, or Phantom), leaderboard
-- Run your own wallet with the dollar verdict
+- Run your own wallet with the Mirror Report (habit title, leaks tied to power ups, share card)
+- Train your weak spot runs with per device progress
 - Server replay of every score; signed score memo on Solana
 - Game feel bar (section 6)
 - /proof page, attribution everywhere, README, `.env.example`, video (README, screenshots and video are still to do)

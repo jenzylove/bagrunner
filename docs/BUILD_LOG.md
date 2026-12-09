@@ -21,11 +21,24 @@ Dates and hashes come from `git log`. Newest last.
 | 2026-12-08 | cf6dd03 | Trenches mode with its own board and harder Dump, live trending billboards, runner titles after 5 runs, Daily Wallet Blink with `actions.json`, daily card image, site moves to bagrunner.jdollar.site |
 | 2026-12-08 | 85cccf6 | Game feel: Dump footstep rumble and camera thumps, adaptive quality on slow phones, far gates skip their subtree, lighter HUD cards, fps meter behind `?fps=1` |
 | 2026-12-08 | 132fa6a | The dossier renders the city on demand at 20 fps so phones stay responsive; quality monitor ignores the dossier |
+| 2026-12-09 | cbde039 | Docs: PRD synced to the build, build log, submission checklist, plan status per phase |
+| 2026-12-09 | e434204 | PRD evidence: Bitquery and CoinGecko figures verified with sources, a contested claim dropped |
+| 2026-12-09 | 29f3945 | README for judges and developers, MIT license |
+| 2026-12-09 | b710079 | README screenshots from the live site |
+| 2026-12-09 | 5162dcb | Audit fixes: signed scores rank first and boards cap unsigned copies, boards never expose timelines or claim tokens, claims need the submitting browser's token, own wallet packs get their own id space, rate limits and daily caps, plain sentences for every error, styled not found page |
+| 2026-12-09 | 4dd1c4a | Google and email sign in keep the finished run in the tab and resume its finish screen on return, so the login completes and the score is claimed |
+| 2026-12-09 | 450675c | Phase A: title screen (TAP TO START) then a mission screen, no power up picker, calmer art (sparse warm windows, towers with crowns and masts, market tinted sky), higher camera, big gate labels, 0.5x slow motion at each gate with the music filtered down |
+| 2026-12-09 | 8029ba0 | Phase A: new HUD (bag, you against them bar, the Dump), power up stack on the right edge with a coin ring, one hint card, right and wrong callouts in dollars, first gate lesson on the first run only, an early real market moment in packs so the first gate comes within a few seconds |
+| 2026-12-09 | 8280386 | Vercel git builds from the repo root are stopped; releases go out from `app/` with the CLI |
+| 2026-12-09 | 004cf7e | Engine: the road is the market. Damage levels 0 to 3 from the real price fall over the 15 minutes before each moment replace the candle walls; a wrong call makes the next stretch one level rougher, a right call one level smoother; coins carry a small real value capped at 5% of the starting bag and kept apart from the trading bag; the server replays it all (`courseFor` with outcomes) |
+| 2026-12-09 | 2063981 | Phase B: hazard visuals (glowing cracks, lava potholes, falling debris with warning rings), the Dump is now the collapse of the road behind you (the creature model is gone) with a look back on wrong calls, call flashes, coin value tags, a rigged CC0 runner (RobotExpressive, recoloured) with a gold bag that follows the money |
+| 2026-12-09 | a1d95f3 | Intro camera swings wide around the runner |
+| 2026-12-09 | 91cfa81 | Phase C: finish with a big result line and REVEAL THE TRADER, Mirror Report after own wallet runs (real you, game you, money left on the table, habit title, each leak tied to the power up that leaned right, share card at `/api/og/mirror/<id>`), Train your weak spot runs (`/play?train=<leak>`, `/api/train`) with progress per device, Learn Prove Mirror Train strip, smaller capped coin value |
 
-## Checks run on 2026-12-08
-- `npx vitest run` in `app/`: 5 test files, 37 tests, all passing.
+## Checks run
+- 2026-12-08: `npx vitest run` in `app/`: 5 test files, 37 tests, all passing.
+- 2026-12-09: `npx vitest run` in `app/`: 6 test files, 45 tests, all passing.
 
 ## Not done yet
-- README with setup, "How CoinGecko API is used", "How Solana is used", screenshots and sources
 - Release readiness audit and secret scan of the full history
 - Demo video, repo public, submission on Superteam Earn, X post

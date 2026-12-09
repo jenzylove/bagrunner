@@ -218,8 +218,14 @@ export function Finish({
               })}
             </div>
 
-            {cta}
+          </>
+        )}
 
+        {/* always mounted so the score is saved the moment the run ends; shown once revealed */}
+        <div className={revealed ? "" : "hidden"}>{cta}</div>
+
+        {revealed && (
+          <>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={onAgain} className="font-display rounded-full bg-white/10 py-3.5">
                 PLAY AGAIN
