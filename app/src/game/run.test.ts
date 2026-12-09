@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { priceBefore, simulate } from "@/pack/build";
 import type { Lane, RunPack } from "@/pack/types";
-import { botTimeline, course, distAt, laneAt, outcome, realT, RUN_SECONDS, stepper, tauAtDist, tauOf, walk, type Timeline } from "./run";
+import { botTimeline, course, courseFor, distAt, laneAt, outcome, realT, RUN_SECONDS, stepper, tauAtDist, tauOf, walk, type Timeline } from "./run";
 
 const dir = path.join(__dirname, "../../public/packs");
 const packs: RunPack[] = readdirSync(dir)
@@ -78,11 +78,14 @@ describe.runIf(packs.length > 0)("runs on real packs", () => {
   it("a finished run's bag equals the pack simulation of its gate lanes", () => {
     for (const p of packs) {
       const lanes = p.gates.map((g) => g.best);
-      expect(outcome(p, botTimeline(p, lanes, 1)).finalUsd).toBeCloseTo(simulate(p, lanes).finalUsd, 1);
+      const o = outcome(p, botTimeline(p, lanes, 1));
+      // coins are kept apart from the trading bag, so the trading part still equals the pack simulation
+      expect(o.finalUsd - o.coinUsd).toBeCloseTo(simulate(p, lanes).finalUsd, 1);
+      expect(o.coinUsd).toBeLessThanOrEqual(p.bag.startUsd * 0.1 + 0.01);
     }
   });
 
-  it("running into a red candle brings the Dump closer", () => {
+  it("running into a hazard brings the Dump closer", () => {
     let closer = 0;
     for (const p of packs) {
       const lanes = p.gates.map((g) => g.best);
@@ -96,20 +99,30 @@ describe.runIf(packs.length > 0)("runs on real packs", () => {
     expect(closer).toBeGreaterThan(0);
   });
 
-  it("builds walls only where the price fell, never next to a gate, and always leaves a free lane", () => {
+  it("before any gate is played, the road only breaks where the price fell, never next to a gate, and a lane is always free", () => {
     for (const p of packs) {
       const items = course(p);
       const gateTaus = p.gates.map((g) => tauOf(p, g.t));
-      const walls = new Map<number, number>();
+      const hazards = new Map<number, number>();
       for (const it of items) {
         expect(gateTaus.every((g) => !(it.tau > g - 3.2 && it.tau < g + 0.8))).toBe(true);
-        if (it.kind !== "candle") continue;
-        walls.set(it.tau, (walls.get(it.tau) ?? 0) + 1);
+        if (it.kind === "coin") continue;
+        hazards.set(it.tau, (hazards.get(it.tau) ?? 0) + 1);
         const t = realT(p, it.tau);
         expect(priceBefore(p.prices, t)).toBeLessThan(priceBefore(p.prices, t - 15 * 60));
       }
-      for (const n of walls.values()) expect(n).toBeLessThanOrEqual(2);
+      for (const n of hazards.values()) expect(n).toBeLessThanOrEqual(2);
       expect(course(p)).toEqual(items); // deterministic
+    }
+  });
+
+  it("a wrong call makes the next stretch rougher and a right call makes it smoother", () => {
+    for (const p of packs) {
+      const after0 = (o: boolean) =>
+        courseFor(p, [o])
+          .filter((i) => i.kind !== "coin" && i.tau > tauOf(p, p.gates[0].t) && (p.gates.length < 2 || i.tau < tauOf(p, p.gates[1].t)))
+          .reduce((n, i) => n + i.level, 0);
+      expect(after0(false)).toBeGreaterThanOrEqual(after0(true));
     }
   });
 

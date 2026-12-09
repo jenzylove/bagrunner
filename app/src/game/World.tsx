@@ -72,7 +72,7 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
       if (frames.length) r.frame = frames[frames.length - 1];
       // the course: red candle walls hit, coins collected (resolved by the same stepper the server uses)
       for (const ev of r.step.drain()) {
-        if (ev.item.kind === "candle") {
+        if (ev.item.kind !== "coin") {
           r.itemState.set(ev.item.id, ev.taken ? "hit" : "missed");
           if (ev.taken) {
             r.sound.thud();
@@ -749,13 +749,13 @@ function Course({ rt }: { rt: RtRef }) {
     let nb = 0;
     let nc = 0;
     const visible = r.status !== "brief";
-    for (const it of visible ? r.step.items : []) {
+    for (const it of visible ? r.step.items() : []) {
       const d = distAt(it.tau);
       const rel = d - r.dist;
       if (rel < -8 || rel > 175) continue;
       const st = r.itemState.get(it.id);
       const y = heightAt(r, d);
-      if (it.kind === "candle" && nb < MAXC) {
+      if (it.kind !== "coin" && nb < MAXC) {
         // a red candlestick: thick body, thin wick; a hit one topples
         const fall = st === "hit" ? Math.min(1.4, -rel * 0.25) : 0;
         tmp.position.set(laneX(it.lane), y + 1.25, -rel);

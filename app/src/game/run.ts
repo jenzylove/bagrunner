@@ -19,19 +19,19 @@ export const realT = (p: W, tau: number) => p.window.start + ((p.window.end - p.
 export const tauOf = (p: W, t: number) => ((t - p.window.start) / (p.window.end - p.window.start)) * RUN_SECONDS;
 
 export const DUMP = {
-  start: 32, // metres behind at the start
+  start: 34, // metres behind at the start
   max: 40,
   right: 6, // a right call pushes it back
   wrongBig: -6, // the wrong lane on a real move
   wrongFlat: -3, // the wrong lane on a flat stretch
-  hit: -3, // running into a red candle
+  hazard: 1, // multiplier on the hazard cost (cracks, potholes, debris)
   drift: 0.05, // it closes in a little every second
   drawdown: 30, // and much faster while the bag bleeds: metres per 100% drawdown from the peak
 };
 
 /** Trenches: the hardest real days, a hungrier Dump, walls that hurt more. Part of the score, so the server replays it. */
 export type Mode = "daily" | "trenches";
-export const TRENCHES = { ...DUMP, start: 26, wrongBig: -7, hit: -5, drift: 0.09, drawdown: 36 };
+export const TRENCHES = { ...DUMP, start: 26, wrongBig: -7, hazard: 1.4, drift: 0.09, drawdown: 36 };
 export const dumpFor = (mode: Mode) => (mode === "trenches" ? TRENCHES : DUMP);
 
 type P = Pick<RunPack, "id" | "bag" | "gates" | "prices" | "pool" | "rules" | "window">;
@@ -53,9 +53,10 @@ export function timelineFromLanes(p: Pick<RunPack, "gates" | "window">, lanes: L
   return p.gates.map((g, i) => [Math.max(0, round2(tauOf(p, g.t) - 0.5)), (lanes[i] ?? 0) as Lane] as [number, Lane]);
 }
 
-// ---------- the course between gates, built from the real price path ----------
+// ---------- the course between gates: the road is the market ----------
 
-export type Item = { id: number; tau: number; lane: Lane; kind: "candle" | "coin" };
+export type HazardKind = "crack" | "pothole" | "debris";
+export type Item = { id: number; tau: number; lane: Lane; kind: HazardKind | "coin"; level: number; value: number };
 
 function hash(s: string) {
   let h = 2166136261;
@@ -63,58 +64,92 @@ function hash(s: string) {
   return h >>> 0;
 }
 
-export const COURSE = { step: 0.9, beforeGate: 3.2, afterGate: 0.8, lookbackMin: 15, coinsPerCharge: 10 };
+const seeded = (seed0: number) => {
+  let seed = seed0 || 1;
+  return () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) ^ Math.imul(seed ^ (seed >>> 13), 3266489909)) >>> 0) / 4294967296;
+};
+
+export const COURSE = { step: 0.9, beforeGate: 3.2, afterGate: 0.8, lookbackMin: 15, coinsPerCharge: 10, coinCap: 0.1 };
+
+/** What each hazard costs in Dump metres, by damage level 1, 2, 3. */
+export const HAZARD = { crack: 1.2, pothole: 2.4, debris: 3.6 } as const;
+const KIND_FOR_LEVEL: HazardKind[] = ["crack", "crack", "pothole", "debris"];
+
+export type Slot = { i: number; tau: number; move: number; base: number; stretch: number };
 
 /**
- * Red candle walls where the price really fell, coin rows where it really rose.
- * Deterministic from the pack, so the server rebuilds the same course.
- * Only past and present prices are used (the move over the 15 minutes up to that moment).
+ * The course slots and each one's base road damage (0 clean, 1 cracked, 2 broken, 3 trench), from how hard
+ * the real price fell over the 15 minutes up to that moment. Past and present prices only.
  */
-export function course(p: Pick<RunPack, "id" | "gates" | "prices" | "window">): Item[] {
-  let seed = hash(p.id) || 1;
-  const rnd = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) ^ Math.imul(seed ^ (seed >>> 13), 3266489909)) >>> 0) / 4294967296;
+export function slots(p: Pick<RunPack, "gates" | "prices" | "window">): Slot[] {
   const gateTaus = p.gates.map((g) => tauOf(p, g.t));
-  const slots: { tau: number; move: number }[] = [];
+  const raw: Omit<Slot, "base">[] = [];
+  let i = 0;
   for (let tau = 3; tau < RUN_SECONDS - 1.5; tau = round2(tau + COURSE.step)) {
     if (gateTaus.some((g) => tau > g - COURSE.beforeGate && tau < g + COURSE.afterGate)) continue;
     const t = realT(p, tau);
     const a = priceBefore(p.prices, t - COURSE.lookbackMin * 60);
     const b = priceBefore(p.prices, t);
-    slots.push({ tau, move: a > 0 ? b / a - 1 : 0 });
+    raw.push({ i: i++, tau, move: a > 0 ? b / a - 1 : 0, stretch: gateTaus.filter((g) => g <= tau).length });
   }
-  const sorted = slots.map((x) => x.move).sort((x, y) => x - y);
+  const sorted = raw.map((x) => x.move).sort((x, y) => x - y);
   const q = (f: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * f))] ?? 0;
-  const lo = Math.min(q(0.3), -0.008);
-  const veryLo = Math.min(q(0.1), -0.03);
-  const hi = Math.max(q(0.7), 0.008);
+  const l3 = Math.min(q(0.06), -0.04);
+  const l2 = Math.min(q(0.16), -0.015);
+  const l1 = Math.min(q(0.32), -0.006);
+  return raw.map((s) => ({ ...s, base: s.move <= l3 ? 3 : s.move <= l2 ? 2 : s.move <= l1 ? 1 : 0 }));
+}
+
+/**
+ * The course for a run, given the outcome of each gate so far (true right, false wrong, missing unknown).
+ * A wrong call makes the next stretch one damage level rougher, a right call one level smoother.
+ * Deterministic from the pack and the outcomes, so the server rebuilds exactly what the player saw.
+ */
+export function courseFor(p: Pick<RunPack, "id" | "gates" | "prices" | "window" | "bag">, outcomes: boolean[] = []): Item[] {
+  const base = hash(p.id);
   const items: Item[] = [];
-  let id = 0;
   const lanes: Lane[] = [-1, 0, 1];
-  for (const s of slots) {
-    if (s.move <= lo) {
-      // fixed number of random draws (never a random sort comparator: engines call it a different
-      // number of times, which would give the browser and the server different courses)
-      const n = s.move <= veryLo ? 2 : 1;
-      const first = lanes[Math.floor(rnd() * 3)];
-      const rest = lanes.filter((l) => l !== first);
-      const second = rest[Math.floor(rnd() * 2)];
-      items.push({ id: id++, tau: s.tau, lane: first, kind: "candle" });
-      if (n === 2) items.push({ id: id++, tau: s.tau, lane: second, kind: "candle" });
-    } else if (s.move >= hi) {
-      const lane = lanes[Math.floor(rnd() * 3)];
-      for (let k = 0; k < 4; k++) items.push({ id: id++, tau: round2(s.tau + k * 0.12), lane, kind: "coin" });
-    } else if (rnd() < 0.3) {
-      items.push({ id: id++, tau: s.tau, lane: lanes[Math.floor(rnd() * 3)], kind: "coin" });
+  const coinUnit = p.bag.startUsd * 0.002;
+  for (const s of slots(p)) {
+    const o = s.stretch > 0 ? outcomes[s.stretch - 1] : undefined;
+    const mod = o === undefined ? 0 : o ? -1 : 1;
+    const level = Math.max(0, Math.min(3, s.base + mod));
+    // a fixed number of draws per slot (never a random sort comparator), seeded by slot and level
+    const rnd = seeded(base ^ Math.imul(s.i + 1, 2654435761) ^ Math.imul(level + 1, 40503));
+    const id0 = s.i * 10;
+    if (level === 0) {
+      if (s.move > 0.008) {
+        const lane = lanes[Math.floor(rnd() * 3)];
+        const value = round2(coinUnit * (1 + Math.min(4, s.move * 60)));
+        for (let k = 0; k < 4; k++) items.push({ id: id0 + k, tau: round2(s.tau + k * 0.12), lane, kind: "coin", level: 0, value });
+      } else if (rnd() < 0.3) {
+        items.push({ id: id0, tau: s.tau, lane: lanes[Math.floor(rnd() * 3)], kind: "coin", level: 0, value: round2(coinUnit) });
+      }
+      continue;
     }
+    const kind = KIND_FOR_LEVEL[level];
+    const first = lanes[Math.floor(rnd() * 3)];
+    const rest = lanes.filter((l) => l !== first);
+    const second = rest[Math.floor(rnd() * 2)];
+    const two = level === 3 || (level === 2 && rnd() < 0.5);
+    items.push({ id: id0, tau: s.tau, lane: first, kind, level, value: 0 });
+    if (two) items.push({ id: id0 + 1, tau: s.tau, lane: second, kind, level, value: 0 });
   }
   // keep every item (coin rows included) out of the clear zone around each gate
+  const gateTaus = p.gates.map((g) => tauOf(p, g.t));
   const clear = (tau: number) => gateTaus.every((g) => !(tau > g - COURSE.beforeGate && tau < g + COURSE.afterGate));
   return items.filter((i) => clear(i.tau)).sort((a, b) => a.tau - b.tau || a.id - b.id);
 }
 
-/** A simple player for tuning and tests: given gate lanes, dodges each red candle wall with probability `dodge`. */
-export function botTimeline(p: Pick<RunPack, "id" | "gates" | "prices" | "window">, gateLanes: Lane[], dodge = 0.85, rnd: () => number = Math.random): Timeline {
-  const items = course(p).filter((i) => i.kind === "candle");
+/** The course before any gate is played (every stretch at its base damage). */
+export const course = (p: Pick<RunPack, "id" | "gates" | "prices" | "window" | "bag">) => courseFor(p);
+
+const isHazard = (i: Item) => i.kind !== "coin";
+
+/** A simple player for tuning and tests: given gate lanes, dodges each hazard with probability `dodge`. */
+export function botTimeline(p: Pick<RunPack, "id" | "gates" | "prices" | "window" | "bag">, gateLanes: Lane[], dodge = 0.85, rnd: () => number = Math.random): Timeline {
+  const outcomes = p.gates.map((g, i) => (gateLanes[i] ?? 0) === g.best);
+  const items = courseFor(p, outcomes).filter(isHazard);
   const points: { tau: number; gate?: Lane; blocked?: Set<Lane> }[] = timelineFromLanes(p, gateLanes).map(([t, l]) => ({ tau: t, gate: l }));
   const walls = new Map<number, Set<Lane>>();
   for (const it of items) walls.set(it.tau, (walls.get(it.tau) ?? new Set<Lane>()).add(it.lane));
@@ -137,7 +172,7 @@ export function botTimeline(p: Pick<RunPack, "id" | "gates" | "prices" | "window
 
 export const gateDelta = (lane: Lane, best: Lane, d: typeof DUMP = DUMP) => (lane === best ? d.right : best === 0 ? d.wrongFlat : d.wrongBig);
 
-export type Frame = { tau: number; usd: number; peak: number; gap: number; passed: number; hits: number; coins: number };
+export type Frame = { tau: number; usd: number; peak: number; gap: number; passed: number; hits: number; coins: number; coinUsd: number };
 export type ItemEvent = { item: Item; taken: boolean };
 
 /**
@@ -157,7 +192,10 @@ export function walk(p: P, tl: Timeline, untilTau = RUN_SECONDS, mode: Mode = "d
 export function stepper(p: P, mode: Mode = "daily") {
   const D = dumpFor(mode);
   const gateTaus = p.gates.map((g) => tauOf(p, g.t));
-  const items = course(p);
+  const outcomes: boolean[] = [];
+  let items = courseFor(p, outcomes);
+  const coinCap = p.bag.startUsd * COURSE.coinCap;
+  let coinUsd = 0;
   let k = 0;
   let next = 0; // next course item
   let peak = 0;
@@ -169,11 +207,12 @@ export function stepper(p: P, mode: Mode = "daily") {
   const gateLanes: Lane[] = [];
   const events: ItemEvent[] = [];
   let bag: Bag = { tokens: p.bag.tokens, cash: p.bag.cash };
-  let last: Frame = { tau: 0, usd: 0, peak: 0, gap: D.start, passed: 0, hits: 0, coins: 0 };
+  let last: Frame = { tau: 0, usd: 0, peak: 0, gap: D.start, passed: 0, hits: 0, coins: 0, coinUsd: 0 };
   const maxK = Math.round(RUN_SECONDS / GRID);
   return {
     gateTaus,
-    items,
+    /** The course as it stands: stretches after a played gate already carry its right or wrong effect. */
+    items: () => items,
     caughtAt: () => caught,
     last: () => last,
     bag: () => bag,
@@ -190,11 +229,15 @@ export function stepper(p: P, mode: Mode = "daily") {
         while (next < items.length && items[next].tau <= tau) {
           const it = items[next++];
           const taken = laneAt(tl, it.tau) === it.lane;
-          if (taken && it.kind === "candle") {
+          if (taken && it.kind !== "coin") {
             hits++;
-            bonus += D.hit;
+            bonus -= HAZARD[it.kind] * D.hazard;
           }
-          if (taken && it.kind === "coin") coins++;
+          if (taken && it.kind === "coin") {
+            coins++;
+            // coins are real gains while the price rose: added to the bag, capped so they never decide a run
+            coinUsd = Math.min(coinCap, coinUsd + it.value);
+          }
           events.push({ item: it, taken });
         }
         while (passed < p.gates.length && gateTaus[passed] <= tau) {
@@ -204,12 +247,17 @@ export function stepper(p: P, mode: Mode = "daily") {
           bag = applyLane(bag, lane, g.price, p.pool.reserveUsd, p.rules);
           bonus += gateDelta(lane, g.best, D);
           passed++;
+          // the road ahead reacts to the call: rebuild the later stretches, keep everything already passed
+          outcomes.push(lane === g.best);
+          const done = items.slice(0, next);
+          items = [...done, ...courseFor(p, outcomes).filter((x) => x.tau > (done.length ? done[done.length - 1].tau : -1) && x.tau > tau)];
+          next = done.length;
         }
-        const usd = bagUsd(bag, priceBefore(p.prices, realT(p, tau)));
+        const usd = bagUsd(bag, priceBefore(p.prices, realT(p, tau))) + coinUsd;
         peak = Math.max(peak, usd);
         const draw = peak > 0 ? Math.max(0, 1 - usd / peak) : 0;
         const gap = Math.min(D.max, D.start + bonus - D.drift * tau - D.drawdown * draw);
-        last = { tau, usd, peak, gap, passed, hits, coins };
+        last = { tau, usd, peak, gap, passed, hits, coins, coinUsd };
         out.push(last);
         if (gap <= 0) caught = tau;
       }
@@ -237,6 +285,7 @@ export type Outcome = {
   lanes: Lane[];
   hits: number;
   coins: number;
+  coinUsd: number;
 };
 
 /** The run's result. Caught runs keep the bag value at the moment of the catch. */
@@ -253,6 +302,7 @@ export function outcome(p: P & Pick<RunPack, "ghost">, tl: Timeline, mode: Mode 
     lanes,
     hits: last.hits,
     coins: last.coins,
+    coinUsd: round2(last.coinUsd),
   };
 }
 

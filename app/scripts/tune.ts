@@ -26,7 +26,7 @@ for (const p of packs) {
     return `${o.caught ? `CAUGHT@${o.caughtAt}` : "ok"} $${o.finalUsd} hits ${o.hits} coins ${o.coins}`;
   };
   const c = course(p);
-  console.log(`  course: ${c.filter((i) => i.kind === "candle").length} candles, ${c.filter((i) => i.kind === "coin").length} coins`);
+  console.log(`  course: ${c.filter((i) => i.kind !== "coin").length} hazards, ${c.filter((i) => i.kind === "coin").length} coins`);
   console.log(
     `${p.id.padEnd(32)} start $${p.bag.startUsd} tok ${p.bag.tokenPct}% | best ${f(best)} | ghost ${f(ghost)} | hold ${f(hold)} | random caught ${Math.round((caught / 300) * 100)}% avg $${Math.round(sum / 300)} | moves ${p.gates.map((g) => g.next.changePct.toFixed(0)).join(",")}`,
   );
