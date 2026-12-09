@@ -36,7 +36,7 @@ export type Runtime = {
   paused: boolean;
   hitFx: { at: number; metres: number; coins: number; n: number }; // the latest hit, for the HUD
   events: GateEvent[];
-  fx: { shake: number; flash: number; flashRight: boolean; fov: number; signal: number; stumble: number; lookBack: number };
+  fx: { shake: number; flash: number; flashRight: boolean; fov: number; signal: number; stumble: number; lookBack: number; surge: number };
   coins: Coin[];
   coinsCollected: number;
   powerupsUsed: number; // hints bought this run
@@ -83,7 +83,7 @@ export function createRuntime(pack: RunPack, sound: Sound, mode: Mode = "daily")
     paused: false,
     hitFx: { at: -10, metres: 0, coins: 0, n: 0 },
     events: [],
-    fx: { shake: 0, flash: 0, flashRight: true, fov: 62, signal: 0, stumble: 0, lookBack: 0 },
+    fx: { shake: 0, flash: 0, flashRight: true, fov: 62, signal: 0, stumble: 0, lookBack: 0, surge: 0 },
     coins: [],
     coinsCollected: 0,
     powerupsUsed: 0,

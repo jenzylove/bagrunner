@@ -92,7 +92,7 @@ export const COURSE = { step: 0.9, beforeGate: 3.2, afterGate: 0.8, lookbackMin:
 /** What each hazard costs in Dump metres, by damage level 1, 2, 3. */
 export const HAZARD = { crack: 2, pothole: 3, debris: 5 } as const;
 /** Three hits inside this many game seconds and the Dump catches you. */
-export const HIT_STREAK = { count: 3, within: 8 };
+export const HIT_STREAK = { count: 3, within: 5 };
 const KIND_FOR_LEVEL: HazardKind[] = ["crack", "crack", "pothole", "debris"];
 
 export type Slot = { i: number; tau: number; move: number; base: number; stretch: number };

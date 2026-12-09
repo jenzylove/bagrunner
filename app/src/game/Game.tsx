@@ -112,8 +112,14 @@ export default function Game({
 
   useEffect(() => () => sound?.stop(), [sound]);
 
+  const stale = useStale();
   const start = useCallback(() => {
     if (!pack || !sound) return;
+    // a tab left open across an update runs old code: load the new game before the next run
+    if (stale.current) {
+      window.location.reload();
+      return;
+    }
     sound.start();
     sound.pauseMusic(false);
     // a device that struggled last run starts this one lighter, before anything moves
@@ -128,7 +134,7 @@ export default function Game({
     setScoreId(null);
     setStatus("intro");
     setRunId((n) => n + 1);
-  }, [pack, sound, mode, phone]);
+  }, [pack, sound, mode, phone, stale]);
 
   const onStatus = useCallback(
     (s: Status) => {
@@ -269,6 +275,31 @@ export default function Game({
   );
 }
 
+/** True once the server runs a newer build than this tab. Checked on load, on return to the tab and every two minutes. */
+function useStale() {
+  const stale = useRef(false);
+  useEffect(() => {
+    const mine = process.env.NEXT_PUBLIC_BUILD;
+    const check = () => {
+      if (document.hidden || stale.current || !mine) return;
+      fetch("/api/version", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((v: { build?: string } | null) => {
+          if (v?.build && v.build !== mine) stale.current = true;
+        })
+        .catch(() => {});
+    };
+    check();
+    const id = setInterval(check, 120000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+  return stale;
+}
+
 // ---------------- input ----------------
 
 function useControls(rt: React.MutableRefObject<Runtime | null>, status: Status, togglePause: () => void) {
@@ -380,7 +411,7 @@ function useSnap(rt: React.MutableRefObject<Runtime | null>): Snap | null {
       const pw = powerWindow(r);
       const realNow = realT(r.pack, r.tau);
       // the hint card stays up from the hint window until shortly after its gate
-      const hintGate = pw >= 0 ? pw : gi > 0 && r.tau - r.gateTaus[gi - 1] < 1.4 ? gi - 1 : gi < 0 && r.gateTaus.length && r.tau - r.gateTaus[r.gateTaus.length - 1] < 1.4 ? r.gateTaus.length - 1 : -1;
+      const hintGate = pw >= 0 ? pw : gi >= 0 && r.gateTaus[gi] - r.tau < 0.6 ? gi : gi > 0 && r.tau - r.gateTaus[gi - 1] < 1.4 ? gi - 1 : gi < 0 && r.gateTaus.length && r.tau - r.gateTaus[r.gateTaus.length - 1] < 1.4 ? r.gateTaus.length - 1 : -1;
       const hitsNear = [...r.itemState.entries()].filter(([, v]) => v === "hit").length ? countRecentHits(r) : 0;
       setSnap({
         status: r.status,
@@ -430,6 +461,26 @@ function gateDollars(p: RunPack, lanes: Lane[], i: number) {
   return { vsHold: mine - val(0), vsBest: mine - val(g.best) };
 }
 
+/** The strongest hint bought for a moment: what it read, in one line, and the lane it points to. */
+function HintCard({ p, gate, tier }: { p: RunPack; gate: number; tier: Tier }) {
+  const h = tierHint(p, gate, tier);
+  const lane = h.lean;
+  return (
+    <div className="pop flex w-[min(92vw,380px)] items-center gap-3 rounded-2xl bg-ink/[0.92] px-3.5 py-2 ring-1 ring-white/15">
+      <span className="text-[18px]">{TIER_ICON[tier]}</span>
+      <div className="min-w-0 flex-1">
+        <div className={`text-[14px] leading-tight font-semibold ${tier === 2 ? "text-gold" : ""}`}>{h.line}</div>
+        <div className="mt-0.5 truncate text-[10px] text-paper/50">{h.source}</div>
+      </div>
+      {lane !== null && (
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${lane === 1 ? "bg-buy text-ink" : lane === -1 ? "bg-sell text-ink" : "bg-paper text-ink"}`}>
+          {lane === 1 ? "BUY MORE →" : lane === -1 ? "← SELL" : "HOLD ↑"}
+        </span>
+      )}
+    </div>
+  );
+}
+
 const TIER_RING: Record<Tier, string> = { 0: "#22e4ff", 1: "#5b8cff", 2: "#ffc83d" };
 const TIER_ICON: Record<Tier, string> = { 0: "🔍", 1: "👁", 2: "🎯" };
 
@@ -455,6 +506,10 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
   const running = s.status === "running";
   const showTip = s.status === "intro" || (running && s.tau < 4.5 && s.pw < 0 && s.gateIn > 3);
   const bought = s.hintGate >= 0 ? [...s.revealed].sort() : [];
+  // only the strongest hint bought is shown: one line, one lane
+  const top = bought.length ? bought[bought.length - 1] : null;
+  // a moment arrives in two short beats, each gone after a second or so: first the moment, then the nudge
+  const beat = !running || s.gi < 0 || bought.length ? null : s.gateIn <= 7.5 && s.gateIn > 5.9 ? "coming" : s.gateIn <= 5.9 && s.gateIn > 4.3 && s.wallet >= TIER_COST[0] ? "hint" : null;
 
   const tap = (t: Tier) => {
     if (!running) return;
@@ -471,6 +526,15 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
       {/* a quick green or red flash on each call, red on each hit */}
       {ev && s.tau - ev.at < 0.5 && <div key={ev.i} className={`flash absolute inset-0 ${ev.right ? "bg-buy/25" : "bg-sell/30"}`} />}
       {hit && s.tau - hit.at < 0.5 && <div key={`h${hit.n}`} className="flash absolute inset-0 bg-sell/35" />}
+      {/* the Dump behind you: lava glow rising from the bottom, stronger the closer it is, surging on every hit */}
+      <div
+        className="absolute inset-x-0 bottom-0 transition-[height,opacity] duration-200"
+        style={{
+          height: `${18 + Math.max(0, 1 - s.gap / 30) * 22 + (hit ? Math.max(0, 1 - (s.tau - hit.at) / 1.2) * 30 : 0)}%`,
+          opacity: Math.min(1, Math.max(0, 1 - s.gap / 30) * 0.8 + (hit ? Math.max(0, 1 - (s.tau - hit.at) / 1.2) : 0)),
+          background: "linear-gradient(to top, rgba(255,70,20,0.55), rgba(255,40,10,0.18) 55%, transparent)",
+        }}
+      />
 
       {/* top left: your bag */}
       <div className="float absolute top-3 left-4 sm:top-5 sm:left-6">
@@ -532,11 +596,24 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
 
       {/* centre: only the right or wrong callout */}
       {ev && money && (
-        <div className="absolute top-[38%] left-1/2 w-max -translate-x-1/2 text-center">
+        <div className="absolute top-[40%] left-1/2 w-max -translate-x-1/2 text-center">
           <div className={`pop font-display float text-[26px] sm:text-[40px] ${ev.right ? "text-buy" : "text-sell"}`}>
             {ev.right ? "RIGHT CALL" : "WRONG CALL"} · {ev.right ? (Math.abs(money.vsHold) < 1 ? "safe" : `${money.vsHold >= 0 ? "+" : "-"}${usd(Math.abs(money.vsHold))}`) : `-${usd(Math.abs(money.vsBest))}`}
           </div>
           {!ev.right && <div className="pop float mt-1 text-[13px] font-bold text-dump sm:text-[15px]">THE DUMP IS CLOSING IN</div>}
+        </div>
+      )}
+
+      {beat && (
+        <div key={`${beat}${s.gi}`} className="pointer-events-none absolute top-[21%] left-1/2 w-max -translate-x-1/2 text-center sm:top-[20%]">
+          {beat === "coming" ? (
+            <div className="pop float">
+              <div className="font-display text-[34px] leading-none text-gold sm:text-[48px]">MOMENT {s.gi + 1}</div>
+              <div className="mt-1 text-[15px] font-bold tracking-[0.2em] sm:text-[18px]">COMING UP</div>
+            </div>
+          ) : (
+            <div className="pop font-display float text-[24px] sm:text-[36px]">USE A HINT ↓</div>
+          )}
         </div>
       )}
 
@@ -549,29 +626,11 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
 
       {/* bottom: the hint dock. Coins fill each ring; a full ring is a hint you can buy for the moment ahead */}
       <div className="absolute inset-x-0 bottom-11 flex flex-col items-center gap-2 px-3 sm:bottom-14">
-        {bought.length > 0 && s.hintGate >= 0 && (
-          <div className="rise w-[min(92vw,400px)] rounded-2xl bg-ink/[0.9] px-4 py-2.5 ring-1 ring-white/15">
-            {bought.map((t) => {
-              const h = tierHint(p, s.hintGate, t);
-              return (
-                <div key={t} className="py-0.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-[13px]">{TIER_ICON[t]}</span>
-                    <span className={`text-[14px] leading-snug font-semibold sm:text-[15px] ${t === 2 ? "text-gold" : ""}`}>{h.line}</span>
-                  </div>
-                  <div className="pl-6 text-[11px] text-paper/50">{h.source}</div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {top !== null && s.hintGate >= 0 && <HintCard key={`${s.hintGate}-${top}`} p={p} gate={s.hintGate} tier={top} />}
         {note && (
           <div key={note.n} className="rise rounded-full bg-ink/90 px-3 py-1.5 text-[12px] font-semibold ring-1 ring-white/15">
             {note.text}
           </div>
-        )}
-        {!note && running && s.pw >= 0 && bought.length === 0 && (
-          <div className="rounded-full bg-gold px-3 py-1 text-[12px] font-bold text-ink">Moment ahead · use a hint</div>
         )}
         <div className="flex items-end gap-2.5 sm:gap-3">
           <div className="float mr-1 flex flex-col items-center pb-1">

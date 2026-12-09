@@ -45,7 +45,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
   const who = own ? "You" : "This trader";
   return (
     <div className="absolute inset-0 z-20 flex items-end justify-center bg-ink/40 p-4 sm:items-center sm:p-8">
-      <div className="rise w-full max-w-md rounded-3xl bg-[#0a0716]/[0.88] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:p-8">
+      <div className="rise max-h-[calc(100dvh-5.5rem)] w-full max-w-md overflow-y-auto rounded-3xl bg-[#0a0716]/[0.88] p-5 shadow-[0_20px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:p-8">
         <LoopStrip />
         {mode === "trenches" && <div className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-dump">The Trenches · one of the hardest real days</div>}
         {train && (
@@ -71,7 +71,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
           <span>Real price, pool and trades</span>
         </div>
 
-        <ul className="mt-6 space-y-3 text-[15px] leading-snug">
+        <ul className="mt-5 text-[15px] leading-snug">
           <li>
             <div className="text-[14px] font-bold">
               <span className="text-sell">⬅ SELL</span> <span className="text-paper/40">·</span> <span className="text-paper">⬆ HOLD</span> <span className="text-paper/40">·</span>{" "}
@@ -79,28 +79,31 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
             </div>
             <div className="mt-0.5 text-paper/80">At each real moment, pick a lane.</div>
           </li>
-          <li className="flex gap-3">
-            <span className="w-24 shrink-0 text-[13px] font-semibold text-buy">Right call</span>
-            <span className="text-paper/80">Smooth road, coins, you pull away.</span>
-          </li>
-          <li className="flex gap-3">
-            <span className="w-24 shrink-0 text-[13px] font-semibold text-sell">Wrong call</span>
-            <span className="text-paper/80">The road breaks up and the Dump catches up.</span>
-          </li>
-          <li className="flex gap-3">
-            <span className="w-24 shrink-0 text-[13px] font-semibold text-gold">Coins</span>
-            <span className="text-paper/80">Buy hints at each moment. Clue 10, Peek 15, Answer 25.</span>
-          </li>
-          <li className="flex gap-3">
-            <span className="w-24 shrink-0 text-[13px] font-semibold text-dump">Holes</span>
-            <span className="text-paper/80">Swipe up to jump them. A hit costs coins and ground.</span>
-          </li>
         </ul>
+        {/* the rules in four short cells, so the whole card fits one phone screen */}
+        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] leading-snug">
+          <div>
+            <div className="font-semibold text-buy">Right call</div>
+            <div className="text-paper/75">Smooth road, you pull away</div>
+          </div>
+          <div>
+            <div className="font-semibold text-sell">Wrong call</div>
+            <div className="text-paper/75">Road breaks, the Dump gains</div>
+          </div>
+          <div>
+            <div className="font-semibold text-gold">Coins buy hints</div>
+            <div className="text-paper/75">Clue 10 · Peek 15 · Answer 25</div>
+          </div>
+          <div>
+            <div className="font-semibold text-dump">Holes</div>
+            <div className="text-paper/75">Swipe up to jump them</div>
+          </div>
+        </div>
 
         <button
           onClick={onRun}
           disabled={!ready}
-          className="font-display mt-7 w-full rounded-full bg-gold py-4 text-2xl text-ink shadow-[0_0_48px_rgba(255,200,61,0.4)] transition hover:scale-[1.01] active:scale-[0.98] disabled:bg-gold/40 disabled:text-lg disabled:shadow-none"
+          className="font-display mt-5 w-full rounded-full bg-gold py-4 text-2xl text-ink shadow-[0_0_48px_rgba(255,200,61,0.4)] transition hover:scale-[1.01] active:scale-[0.98] disabled:bg-gold/40 disabled:text-lg disabled:shadow-none"
         >
           {ready ? "RUN" : "Loading the city…"}
         </button>

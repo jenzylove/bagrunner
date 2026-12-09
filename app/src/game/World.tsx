@@ -86,7 +86,9 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
             r.fx.shake = Math.max(r.fx.shake, 1.1);
             r.fx.flash = 0.9;
             r.fx.flashRight = false;
-            r.fx.stumble = 0.6;
+            r.fx.stumble = 0.85;
+            r.fx.surge = 1; // the lava behind flares up: the Dump lunges
+            r.fx.fov = Math.min(r.fx.fov, 54); // the view tightens as you lose pace
           }
         } else if (ev.taken) {
           r.itemState.set(ev.item.id, "got");
@@ -147,7 +149,10 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
       const stomp = Math.sin(state.clock.elapsedTime * Math.PI * 2 * 1.05);
       if (r.frame.gap < 14 && stomp > 0.97) r.fx.shake = Math.max(r.fx.shake, 0.25 + clamp01(1 - r.frame.gap / 14) * 0.5);
       r.coinsCollected = r.frame.coins;
+      const was = r.fx.stumble;
       r.fx.stumble = Math.max(0, r.fx.stumble - dt);
+      if (was > 0 && r.fx.stumble === 0) r.fx.fov = Math.max(r.fx.fov, 72); // back on your feet: a burst of speed
+      r.fx.surge = Math.max(0, r.fx.surge - dt * 0.9);
       // burst coins from a right call fly into the bag (visual only)
       r.coins = r.coins.filter((c) => c.d > r.dist - 4);
       for (const c of r.coins) if (c.alive && c.d <= r.dist + 0.6) c.alive = false;
@@ -618,7 +623,8 @@ function Dump({ rt }: { rt: RtRef }) {
     }
     if (light.current) {
       light.current.position.set(0, h + 2.5, Math.min(f, 16) - 1);
-      light.current.intensity = 25 + clamp01(1 - gap / 25) * 170 + (r.status === "caught" ? 90 : 0);
+      light.current.intensity = 25 + clamp01(1 - gap / 25) * 170 + (r.status === "caught" ? 90 : 0) + r.fx.surge * 420;
+      light.current.distance = 16 + r.fx.surge * 14;
     }
   });
 

@@ -4,7 +4,7 @@
 // Answer: where the real price stood at the next decision (the right lane).
 import { priceBefore } from "@/pack/build";
 import type { HintKind, Lane, RunPack } from "@/pack/types";
-import { clock, LANE_NAME } from "./format";
+import { clock } from "./format";
 
 export type Tier = 0 | 1 | 2;
 export const TIERS: Tier[] = [0, 1, 2];
@@ -48,5 +48,5 @@ export function tierHint(pack: Pick<RunPack, "gates" | "prices" | "rules" | "win
     return { lean: laneFor(pct, pack.rules.laneThresholdPct), line: `Next ${PEEK_MIN} min: price ${moveWord(pct)}`, source: "Real price after the moment · it can still turn" };
   }
   const pct = g.next.changePct;
-  return { lean: g.best, line: `By the next moment: ${moveWord(pct)}. Take ${LANE_NAME[g.best]}`, source: `Real price at ${clock(g.next.t)}` };
+  return { lean: g.best, line: `Price ${moveWord(pct)} by the next moment`, source: `Real price at ${clock(g.next.t)}` };
 }
