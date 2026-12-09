@@ -12,7 +12,7 @@ import { buzz } from "./audio";
 import { DumpModel, GateArchModel, RunnerModel, SellBridgeModel, useCoinMesh } from "./Models";
 import { currentX, LANE_WIDTH, laneX, switchProgress } from "./lanes";
 import { distAt, momentum, realT, RUN_SECONDS, speedAt } from "./run";
-import { heightAt, HEIGHT_PER_LN, nextGate, type Runtime, type Status } from "./runtime";
+import { heightAt, HEIGHT_PER_LN, nextGate, smoothLnAt, type Runtime, type Status } from "./runtime";
 
 type RtRef = React.MutableRefObject<Runtime | null>;
 
@@ -59,10 +59,11 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
         onStatus("running");
       }
     } else if (r.status === "running") {
-      if (r.slow > 0) {
-        r.slow -= dt;
-        r.timeScale += (0.28 - r.timeScale) * 0.35;
-      } else r.timeScale += (1 - r.timeScale) * 0.08;
+      const ng = nextGate(r);
+      const approach = ng >= 0 && r.gateTaus[ng] - r.tau < 0.7;
+      if (approach) r.timeScale += (0.5 - r.timeScale) * 0.25;
+      else r.timeScale += (1 - r.timeScale) * 0.35;
+      r.sound.duck(approach);
       r.tau += dt * r.timeScale;
       const before = r.frame.passed;
       const frames = r.step.advance(r.tau, r.timeline);
@@ -92,7 +93,7 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
         const lane = gateLanes[i];
         const right = lane === p.gates[i].best;
         r.events.push({ i, lane, right, at: r.tau });
-        r.slow = 0.45;
+        r.timeScale = 1; // snap back to full speed on the hit
         r.fx.flash = 1;
         r.fx.flashRight = right;
         if (right) {
@@ -145,20 +146,22 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
       if (r.status === "finished") r.tau += dt * Math.max(0, 1 - r.endT / 1.5) * 0.6;
     }
 
-    r.dist = distAt(r.tau);
-    const pNow = priceBefore(p.prices, realT(p, r.tau));
-    r.hNow = pNow > 0 ? HEIGHT_PER_LN * Math.log(pNow / r.p0) : 0;
+    if (r.status === "brief") r.idle += dt * 7; // the title glide
+    r.dist = r.status === "brief" ? r.idle : distAt(r.tau);
+    r.hNow = r.status === "brief" ? 0 : HEIGHT_PER_LN * (smoothLnAt(r, realT(p, r.tau)) - Math.log(r.p0));
 
     // ---------- camera ----------
     const x = currentX(r.lane, now);
     const h = r.hNow;
     const ahead = heightAt(r, r.dist + 10) - h;
-    const runPos = new THREE.Vector3(x * 0.6, h + 3.4, 7.5);
-    const runLook = new THREE.Vector3(x * 0.4, h + 1.2 + ahead * 0.5, -8);
+    // higher and further back: the runner sits in the lower third with the road ahead in view
+    const runPos = new THREE.Vector3(x * 0.5, h + 4.8, 9.8);
+    const runLook = new THREE.Vector3(x * 0.3, h + 0.6 + ahead * 0.5, -16);
     if (r.status === "brief") {
-      const a = state.clock.elapsedTime * 0.18;
-      cam.position.set(Math.sin(a) * 9, h + 2.6 + Math.sin(a * 0.7) * 0.6, -Math.cos(a) * 9);
-      look.set(0, h + 1.4, 0);
+      // a slow glide down the calm road
+      const a = state.clock.elapsedTime * 0.2;
+      cam.position.set(Math.sin(a) * 1.2, 5.2 + Math.sin(a * 0.7) * 0.3, 11);
+      look.set(Math.sin(a * 0.8) * 0.6, 1.2, -30);
     } else if (r.status === "intro") {
       const t = smooth(r.introT / 2.6);
       const front = new THREE.Vector3(0.8, h + 1.6, -6.5);
@@ -198,30 +201,69 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
 
 // ---------------- sky and fog ----------------
 
+const SKY_TOP = new THREE.Color("#04050c");
+const SKY_LOW = new THREE.Color("#0c1226");
+const TINT_UP = new THREE.Color("#0c2418"); // a faint green wash while the price rises
+const TINT_DOWN = new THREE.Color("#2a0a0a"); // red smoke while it dumps
+
+function skyTexture() {
+  const c = document.createElement("canvas");
+  c.width = 4;
+  c.height = 256;
+  const g = c.getContext("2d")!;
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, "#ffffff");
+  grad.addColorStop(1, "#4a4a4a");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function Sky({ rt }: { rt: RtRef }) {
   const { scene } = useThree();
+  const dome = useRef<THREE.Mesh>(null);
   const moon = useRef<THREE.Mesh>(null);
-  const col = useMemo(() => new THREE.Color(), []);
+  const tex = useMemo(() => skyTexture(), []);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false }), [tex]);
+  const haze = useMemo(() => new THREE.Color(), []);
+  const tint = useMemo(() => new THREE.Color(), []);
+  const mood = useRef(0); // -1 dumping .. +1 rising, smoothed
   useEffect(() => {
-    scene.background = C.bg.clone();
-    scene.fog = new THREE.Fog(C.bg.clone(), 30, 170);
+    scene.background = SKY_LOW.clone();
+    scene.fog = new THREE.Fog(SKY_LOW.clone(), 30, 175);
   }, [scene]);
   useFrame(() => {
     const r = rt.current;
     if (!r) return;
-    if (!(scene.background instanceof THREE.Color)) scene.background = C.bg.clone();
-    if (!(scene.fog instanceof THREE.Fog)) scene.fog = new THREE.Fog(C.bg.clone(), 30, 170);
-    const caught = r.status === "caught" ? clamp01(r.endT) : 0;
-    col.copy(C.bg).lerp(C.warn, Math.max(r.fx.signal * 0.85, caught, r.frame ? clamp01(1 - r.frame.gap / 14) * 0.6 : 0));
-    (scene.background as THREE.Color).copy(col);
-    (scene.fog as THREE.Fog).color.copy(col);
+    if (!(scene.background instanceof THREE.Color)) scene.background = SKY_LOW.clone();
+    if (!(scene.fog instanceof THREE.Fog)) scene.fog = new THREE.Fog(SKY_LOW.clone(), 30, 175);
+    // the sky follows the market: recent momentum (past only), plus the Dump closing in and the catch
+    const target = r.status === "brief" ? 0 : Math.max(-1, Math.min(1, r.mom * 8));
+    mood.current += (target - mood.current) * 0.02;
+    const danger = Math.max(r.fx.signal * 0.35, r.status === "caught" ? clamp01(r.endT) : 0, r.frame ? clamp01(1 - r.frame.gap / 14) * 0.7 : 0);
+    tint.copy(SKY_LOW);
+    if (mood.current > 0) tint.lerp(TINT_UP, mood.current * 0.8);
+    else tint.lerp(TINT_DOWN, -mood.current * 0.8);
+    tint.lerp(TINT_DOWN, danger);
+    haze.copy(tint);
+    (scene.background as THREE.Color).copy(haze);
+    (scene.fog as THREE.Fog).color.copy(haze);
+    mat.color.copy(tint).lerp(SKY_TOP, 0.35).multiplyScalar(2.2);
+    if (dome.current) dome.current.position.set(0, r.hNow, 0);
     if (moon.current) moon.current.position.set(-70, r.hNow + 62, -260);
   });
   return (
-    <mesh ref={moon}>
-      <circleGeometry args={[16, 48]} />
-      <meshBasicMaterial color={glow(C.magenta, 1.4)} toneMapped={false} fog={false} />
-    </mesh>
+    <>
+      <mesh ref={dome} material={mat} renderOrder={-1}>
+        <sphereGeometry args={[300, 24, 16]} />
+      </mesh>
+      <mesh ref={moon}>
+        <circleGeometry args={[9, 40]} />
+        <meshBasicMaterial color="#c9cfdc" transparent opacity={0.55} fog={false} />
+      </mesh>
+    </>
   );
 }
 
@@ -237,7 +279,7 @@ function roadTexture() {
   const g = c.getContext("2d")!;
   g.fillStyle = "#000";
   g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "rgba(34,228,255,0.22)";
+  g.strokeStyle = "rgba(200,210,230,0.07)";
   g.lineWidth = 2;
   for (let i = 0; i <= 256; i += 32) {
     g.beginPath();
@@ -301,15 +343,15 @@ function Road({ rt }: { rt: RtRef }) {
     <>
       <instancedMesh ref={surf} args={[undefined, undefined, TILES]} frustumCulled={false}>
         <boxGeometry args={[halfW * 2, 0.2, TILE + 0.04]} />
-        <meshStandardMaterial color="#0c0a1a" roughness={0.3} metalness={0.7} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={0.9} />
+        <meshStandardMaterial color="#090c17" roughness={0.22} metalness={0.8} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={0.9} />
       </instancedMesh>
       <instancedMesh ref={lines} args={[undefined, undefined, TILES * 2]} frustumCulled={false}>
         <boxGeometry args={[0.07, 0.02, TILE * 0.55]} />
-        <meshBasicMaterial color={glow(C.magenta, 2.2)} toneMapped={false} />
+        <meshBasicMaterial color={glow("#dfe6f5", 1.4)} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={rails} args={[undefined, undefined, TILES * 2]} frustumCulled={false}>
         <boxGeometry args={[0.14, 0.14, TILE + 0.04]} />
-        <meshBasicMaterial color={glow(C.cyan, 2.4)} toneMapped={false} />
+        <meshBasicMaterial color={glow("#9fb0cc", 1.1)} toneMapped={false} />
       </instancedMesh>
     </>
   );
@@ -318,20 +360,21 @@ function Road({ rt }: { rt: RtRef }) {
 // ---------------- city ----------------
 
 function windowTexture() {
+  // dim warm windows, small and sparse: about one in eight lit, so the city reads as a city, not a disco
   const c = document.createElement("canvas");
   c.width = 64;
   c.height = 256;
   const g = c.getContext("2d")!;
   g.fillStyle = "#000";
   g.fillRect(0, 0, 64, 256);
-  const cols = ["#ff2bd6", "#22e4ff", "#ffc83d", "#7a5cff"];
   const rnd = mulberry32(11);
-  for (let y = 4; y < 256; y += 9)
-    for (let x = 4; x < 64; x += 10) {
-      if (rnd() < 0.34) {
-        g.fillStyle = cols[Math.floor(rnd() * cols.length)];
-        g.globalAlpha = 0.5 + rnd() * 0.5;
-        g.fillRect(x, y, 5, 4);
+  for (let y = 5; y < 256; y += 8)
+    for (let x = 5; x < 64; x += 8) {
+      if (rnd() < 0.12) {
+        const warm = 200 + Math.floor(rnd() * 40);
+        g.fillStyle = `rgb(${warm},${warm - 30},${warm - 80})`;
+        g.globalAlpha = 0.35 + rnd() * 0.45;
+        g.fillRect(x, y, 3, 3);
       }
     }
   const t = new THREE.CanvasTexture(c);
@@ -343,35 +386,70 @@ const BUILDINGS = 150;
 const CITY_SPAN = 280;
 
 function City({ rt }: { rt: RtRef }) {
-  const mesh = useRef<THREE.InstancedMesh>(null);
+  const towers = useRef<THREE.InstancedMesh>(null);
+  const tops = useRef<THREE.InstancedMesh>(null);
+  const masts = useRef<THREE.InstancedMesh>(null);
   const tex = useMemo(() => windowTexture(), []);
   const data = useMemo(() => {
     const rnd = mulberry32(7);
     return Array.from({ length: BUILDINGS }, (_, i) => {
       const side = i % 2 === 0 ? -1 : 1;
-      return { x: side * (LANE_WIDTH * 1.5 + 4 + rnd() * 18), d: rnd() * CITY_SPAN, w: 2 + rnd() * 3.5, h: 6 + Math.pow(rnd(), 2) * 34, depth: 2 + rnd() * 4 };
+      const h = 8 + Math.pow(rnd(), 1.6) * 40;
+      return {
+        x: side * (LANE_WIDTH * 1.5 + 5 + rnd() * 20),
+        d: rnd() * CITY_SPAN,
+        w: 2.5 + rnd() * 4,
+        h,
+        depth: 2.5 + rnd() * 4.5,
+        // a setback crown on taller towers, a mast on some of them
+        top: h > 18 && rnd() < 0.7 ? 0.45 + rnd() * 0.3 : 0,
+        topH: 2 + rnd() * 6,
+        mast: h > 22 && rnd() < 0.45 ? 3 + rnd() * 7 : 0,
+      };
     });
   }, []);
   const tmp = useMemo(() => new THREE.Object3D(), []);
   useFrame(() => {
     const r = rt.current;
-    if (!r || !mesh.current) return;
+    if (!r || !towers.current || !tops.current || !masts.current) return;
     data.forEach((b, i) => {
       const rel = (((b.d - r.dist) % CITY_SPAN) + CITY_SPAN) % CITY_SPAN;
       const d = r.dist - 24 + rel;
       const base = heightAt(r, d) - 14;
-      tmp.position.set(b.x, base + (b.h + 14) / 2, -(d - r.dist));
+      const z = -(d - r.dist);
+      tmp.position.set(b.x, base + (b.h + 14) / 2, z);
       tmp.scale.set(b.w, b.h + 14, b.depth);
       tmp.updateMatrix();
-      mesh.current!.setMatrixAt(i, tmp.matrix);
+      towers.current!.setMatrixAt(i, tmp.matrix);
+      const roof = base + b.h + 14;
+      tmp.position.set(b.x, roof + b.topH / 2, z);
+      tmp.scale.set(b.top ? b.w * b.top : 0.0001, b.top ? b.topH : 0.0001, b.top ? b.depth * b.top : 0.0001);
+      tmp.updateMatrix();
+      tops.current!.setMatrixAt(i, tmp.matrix);
+      tmp.position.set(b.x, roof + (b.top ? b.topH : 0) + b.mast / 2, z);
+      tmp.scale.set(b.mast ? 0.12 : 0.0001, b.mast || 0.0001, b.mast ? 0.12 : 0.0001);
+      tmp.updateMatrix();
+      masts.current!.setMatrixAt(i, tmp.matrix);
     });
-    mesh.current.instanceMatrix.needsUpdate = true;
+    towers.current.instanceMatrix.needsUpdate = true;
+    tops.current.instanceMatrix.needsUpdate = true;
+    masts.current.instanceMatrix.needsUpdate = true;
   });
   return (
-    <instancedMesh ref={mesh} args={[undefined, undefined, BUILDINGS]} frustumCulled={false}>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color="#120d22" roughness={0.5} metalness={0.6} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={1.6} />
-    </instancedMesh>
+    <>
+      <instancedMesh ref={towers} args={[undefined, undefined, BUILDINGS]} frustumCulled={false}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#0b0f1e" roughness={0.6} metalness={0.5} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={1.1} />
+      </instancedMesh>
+      <instancedMesh ref={tops} args={[undefined, undefined, BUILDINGS]} frustumCulled={false}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#0d1224" roughness={0.6} metalness={0.5} />
+      </instancedMesh>
+      <instancedMesh ref={masts} args={[undefined, undefined, BUILDINGS]} frustumCulled={false}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#1a2033" roughness={0.5} metalness={0.7} />
+      </instancedMesh>
+    </>
   );
 }
 
@@ -469,9 +547,15 @@ function Arch({ lane }: { lane: Lane }) {
   const col = glow(LANE_COLORS[lane], 2.4);
   return (
     <group position={[laneX(lane), 0, 0]}>
-      <GateArchModel color={LANE_COLORS[lane]} />
-      <Text font={FONT} fontSize={lane === 1 ? 0.42 : 0.5} position={[0, 4.15, 0]} color={col} anchorX="center" anchorY="middle" outlineWidth={0.02} outlineColor="#000">
-        {LANE_LABELS[lane]}
+      <group scale={[1.02, 1.45, 1]}>
+        <GateArchModel color={LANE_COLORS[lane]} />
+      </group>
+      <mesh position={[0, 5.95, -0.05]}>
+        <planeGeometry args={[2.3, lane === 1 ? 1.5 : 0.95]} />
+        <meshBasicMaterial color="#05060c" transparent opacity={0.82} />
+      </mesh>
+      <Text font={FONT} fontSize={0.78} maxWidth={2.2} lineHeight={0.95} textAlign="center" position={[0, 5.95, 0]} color={col} anchorX="center" anchorY="middle" outlineWidth={0.025} outlineColor="#000">
+        {lane === 1 ? "BUY\nMORE" : LANE_LABELS[lane]}
       </Text>
       {/* lane floor glow */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.13, 4]}>
@@ -788,7 +872,7 @@ function Billboards({ rt }: { rt: RtRef }) {
             </mesh>
             <mesh position={[0, 0, 0.07]}>
               <planeGeometry args={[4.5, 2.4]} />
-              <meshBasicMaterial color={glow(k % 2 ? C.cyan : C.magenta, 1.6)} toneMapped={false} wireframe />
+              <meshBasicMaterial color={glow("#dfe6f5", 1.3)} toneMapped={false} wireframe />
             </mesh>
             <Text font={FONT} fontSize={0.62} position={[0, 0.35, 0.08]} color="#f3efff" anchorX="center" anchorY="middle" maxWidth={4.1}>
               {it.symbol.toUpperCase()}
@@ -819,11 +903,11 @@ function Fx({ rt, lite }: { rt: RtRef; lite: boolean }) {
   return (
     lite ? (
       <EffectComposer multisampling={0}>
-        <Bloom intensity={1} luminanceThreshold={0.6} mipmapBlur levels={4} />
+        <Bloom intensity={0.8} luminanceThreshold={0.78} mipmapBlur levels={4} />
       </EffectComposer>
     ) : (
       <EffectComposer multisampling={0}>
-        <Bloom intensity={1.05} luminanceThreshold={0.55} mipmapBlur />
+        <Bloom intensity={0.85} luminanceThreshold={0.75} mipmapBlur />
         <ChromaticAberration offset={offset} blendFunction={BlendFunction.NORMAL} radialModulation={false} modulationOffset={0} />
         <Vignette eskil={false} offset={0.22} darkness={0.8} />
       </EffectComposer>

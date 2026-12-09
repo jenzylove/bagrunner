@@ -9,6 +9,8 @@ export class Sound {
   private music!: GainNode;
   private sfx!: GainNode;
   private bassFilter!: BiquadFilterNode;
+  private musicLP!: BiquadFilterNode;
+  private ducked = false;
   private noise!: AudioBuffer;
   private timer: ReturnType<typeof setInterval> | null = null;
   private nextBeat = 0;
@@ -35,7 +37,10 @@ export class Sound {
     this.master.connect(comp).connect(ctx.destination);
     this.music = ctx.createGain();
     this.music.gain.value = 0.55;
-    this.music.connect(this.master);
+    this.musicLP = ctx.createBiquadFilter();
+    this.musicLP.type = "lowpass";
+    this.musicLP.frequency.value = 18000;
+    this.music.connect(this.musicLP).connect(this.master);
     this.sfx = ctx.createGain();
     this.sfx.gain.value = 0.9;
     this.sfx.connect(this.master);
@@ -62,6 +67,13 @@ export class Sound {
   setMuted(m: boolean) {
     this.muted = m;
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05);
+  }
+
+  /** Filter the music down as a gate arrives, like a drop in a track; open it again on the hit. */
+  duck(on: boolean) {
+    if (!this.ctx || on === this.ducked) return;
+    this.ducked = on;
+    this.musicLP.frequency.setTargetAtTime(on ? 520 : 18000, this.ctx.currentTime, on ? 0.08 : 0.03);
   }
 
   pauseMusic(on: boolean) {
@@ -245,6 +257,11 @@ export class Sound {
   wrong() {
     this.tone("sawtooth", 140, 45, 0.5, 0.45);
     this.burst(0.45, 0.4, 400, 90, "lowpass");
+  }
+  /** Logo sting on the first tap: a rising power chord with a shimmer. */
+  sting() {
+    [0, 7, 12, 16].forEach((n, i) => this.tone("sawtooth", 110 * Math.pow(2, n / 12), 110 * Math.pow(2, n / 12) * 1.01, 0.9, 0.12, i * 0.05));
+    this.burst(0.9, 0.2, 2000, 8000, "highpass", 0.05);
   }
   thud() {
     this.tone("sine", 120, 50, 0.25, 0.5);

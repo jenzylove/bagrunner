@@ -42,6 +42,8 @@ export type Runtime = {
   introT: number;
   endT: number;
   roared: Set<number>;
+  idle: number; // distance covered by the title glide
+  lnSum: Float64Array; // prefix sums of ln(price) per minute, for a smooth road
 };
 
 export const CHARGES = 1;
@@ -81,16 +83,15 @@ export function createRuntime(pack: RunPack, picked: HintKind[], sound: Sound, m
     introT: 0,
     endT: 0,
     roared: new Set(),
+    idle: 0,
+    lnSum: prefixLn(pack.prices.close),
   };
 }
 
 /** Road height at an absolute distance: real price history behind the runner, recent momentum ahead (never the future). */
 export function heightAt(rt: Runtime, d: number): number {
-  if (d <= rt.dist) {
-    const tau = Math.max(0, tauAtDist(d));
-    const p = priceBefore(rt.pack.prices, realT(rt.pack, tau));
-    return p > 0 ? HEIGHT_PER_LN * Math.log(p / rt.p0) : 0;
-  }
+  if (rt.status === "brief") return 0; // the title and mission show a calm flat road: no hint of the day's shape
+  if (d <= rt.dist) return HEIGHT_PER_LN * (smoothLnAt(rt, realT(rt.pack, Math.max(0, tauAtDist(d)))) - Math.log(rt.p0));
   const slope = Math.max(-0.09, Math.min(0.09, rt.mom * 0.12));
   const ahead = d - rt.dist;
   return rt.hNow + slope * ahead * Math.max(0, 1 - ahead / 360);
@@ -133,4 +134,36 @@ export function firePowerup(rt: Runtime, kind: HintKind): boolean {
   rt.powerupsUsed++;
   rt.sound.hint();
   return true;
+}
+
+function prefixLn(close: number[]): Float64Array {
+  const out = new Float64Array(close.length + 1);
+  let last = close.find((x) => x > 0) ?? 1;
+  for (let i = 0; i < close.length; i++) {
+    if (close[i] > 0) last = close[i];
+    out[i + 1] = out[i] + Math.log(last);
+  }
+  return out;
+}
+
+/**
+ * Mean ln(price) over the 20 minutes up to time t (past only), with fractional minutes, so the road
+ * is one continuous surface instead of stepping at every candle.
+ */
+export const SMOOTH_MIN = 20;
+export function smoothLnAt(rt: Runtime, t: number): number {
+  const { t0, close } = rt.pack.prices;
+  const n = close.length;
+  const S = rt.lnSum;
+  const at = (x: number) => {
+    // integral of the step function ln(close) from t0 up to x (in minutes)
+    const m = Math.max(0, Math.min(n, (x - t0) / 60));
+    const i = Math.floor(m);
+    const frac = m - i;
+    return S[i] + (i < n ? frac * (S[i + 1] - S[i]) : 0);
+  };
+  const hi = t;
+  const lo = t - SMOOTH_MIN * 60;
+  const span = (hi - lo) / 60;
+  return (at(hi) - at(lo)) / span;
 }

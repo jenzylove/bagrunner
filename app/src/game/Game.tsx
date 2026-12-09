@@ -7,7 +7,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { priceBefore } from "@/pack/build";
 import type { HintKind, Lane, RunPack } from "@/pack/types";
 import { Sound } from "./audio";
-import { Brief } from "./Brief";
+import { Mission, Title } from "./Screens";
 import { Finish } from "./Finish";
 import { clock, HINT_ORDER, LANE_NAME, pct, POWERUPS, usd } from "./format";
 import { laneName, steer, swipeDir } from "./lanes";
@@ -39,7 +39,9 @@ export default function Game({ packId, own = false, mode = "daily", onResult, re
   const [pack, setPack] = useState<RunPack | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("brief");
-  const [picked, setPicked] = useState<HintKind[]>(["whale", "crowd", "smart"]);
+  // every run starts with one charge of each power up; no picker
+  const picked: HintKind[] = HINT_ORDER;
+  const [stage, setStage] = useState<"title" | "mission">(own || resume ? "mission" : "title");
   const [runId, setRunId] = useState(0);
   const [result, setResult] = useState<RunResult | null>(null);
   const [muted, setMuted] = useState(false);
@@ -177,7 +179,16 @@ export default function Game({ packId, own = false, mode = "daily", onResult, re
         </div>
       )}
 
-      {pack && status === "brief" && <Brief pack={pack} picked={picked} setPicked={setPicked} onRun={start} own={own} mode={mode} />}
+      {pack && status === "brief" && stage === "title" && (
+        <Title
+          onStart={() => {
+            sound?.start();
+            sound?.sting();
+            setStage("mission");
+          }}
+        />
+      )}
+      {pack && status === "brief" && stage === "mission" && <Mission pack={pack} onRun={start} own={own} mode={mode} />}
       {pack && (status === "intro" || status === "running" || ((status === "caught" || status === "finished") && !result)) && (
         <Hud rt={rt} key={runId} />
       )}
@@ -227,7 +238,7 @@ function useControls(rt: React.MutableRefObject<Runtime | null>, status: Status)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") go(-1);
       else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") go(1);
-      else if (e.key === "1" || e.key === "2" || e.key === "3") power(Number(e.key) - 1);
+      else if (e.key === "1" || e.key === "2" || e.key === "3" || e.key === "4") power(Number(e.key) - 1);
     };
     let sx = 0,
       sy = 0,
