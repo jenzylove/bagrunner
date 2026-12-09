@@ -6,7 +6,7 @@
 
 [Play it now](https://bagrunner.jdollar.site) · [See the data behind every run](https://bagrunner.jdollar.site/proof) · Data by [CoinGecko API](https://www.coingecko.com/en/api)
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black) ![Three.js](https://img.shields.io/badge/Three.js-React%20Three%20Fiber-white) ![Solana](https://img.shields.io/badge/Solana-mainnet-9945FF) ![CoinGecko](https://img.shields.io/badge/CoinGecko-Analyst%20API-8DC63F) ![Tests](https://img.shields.io/badge/tests-45%20passing-39ff88)
+![Next.js](https://img.shields.io/badge/Next.js-16-black) ![Three.js](https://img.shields.io/badge/Three.js-React%20Three%20Fiber-white) ![Solana](https://img.shields.io/badge/Solana-mainnet-9945FF) ![CoinGecko](https://img.shields.io/badge/CoinGecko-Analyst%20API-8DC63F) ![Tests](https://img.shields.io/badge/tests-55%20passing-39ff88)
 
 ![A run in progress: the runner at a SELL, HOLD, BUY MORE gate](docs/screenshots/gate.png)
 
@@ -14,11 +14,11 @@
 
 ## What it is
 
-BAGRUNNER is a 3D endless runner where every run is one real Solana wallet's real 24 hours, squeezed into 90 seconds.
+BAGRUNNER is a 3D endless runner where every run is one real Solana wallet's real 24 hours, squeezed into about a minute and a half.
 
-You start with that wallet's bag. At the real moments in its day, the road splits into **SELL**, **HOLD** and **BUY MORE**. Pick well and you pull away. Pick badly and the Dump, the road collapsing into lava behind you, closes in.
+You start where that wallet started: its cash and tokens, rebuilt from its own trades. At the real moments in its day, the road splits into **SELL**, **HOLD** and **BUY MORE**. Pick well and you pull away. Pick badly and the Dump, the road collapsing into lava behind you, closes in.
 
-The road is the market. Between the moments it is clean, cracked, broken or a trench, depending on how far the price really fell just before. A wrong call makes the next stretch rougher. A right call makes it smoother. Coins sit where the price rose and carry a small real value.
+The road is the market. Between the moments it is clean, cracked, broken or a trench, depending on how far the price really fell just before. A wrong call makes the next stretch rougher. A right call makes it smoother. Coins sit where the price rose. They pay for hints and add a small bonus to your score.
 
 At the finish you see your bag against theirs, then reveal the trader: a replay of both runs, and who they really were, a Legend, the Dev, a Bot, Exit Liquidity or just a Trader.
 
@@ -29,9 +29,9 @@ Nothing is bought or sold. No money is held. It is a game built on real data, so
 ## Judge fast path (five minutes, no keys, no wallet)
 
 1. Open **https://bagrunner.jdollar.site** and tap **TAP TO START**.
-2. The mission screen says who the wallet is and what they held. Tap **RUN**.
+2. The mission screen says who the wallet is and what they held. Tap **RUN**, or tap **Run your own wallet instead** and paste any Solana address (no sign in) to play that wallet's last busy day and get its Mirror Report.
 3. Swipe or press ← → to switch lanes. Swipe up (or ↑) to jump cracks and potholes; falling debris has to be dodged. Each hit costs ground on the Dump and knocks coins out of your bag. Three hits close together and the Dump has you.
-4. Coins buy hints. When a moment is close, tap a hint (or press **1**, **2**, **3**): **Clue** (15 coins) is the strongest real signal from before the moment, **Peek** (25) is the real price for the 30 minutes after it, **Answer** (40) is where the price really went by the next moment. The hinted lane lights up on the road and a card says which data it read. Pause any time with the button at the top.
+4. Coins buy hints. When a moment is close, tap a hint (or press **1**, **2**, **3**): **Clue** (15 coins) rules out one lane that is really wrong for the bag you hold, **Peek** (25) is the real price for the 30 minutes after it, **Answer** (40) is where the price really went by the next moment. The hinted lane lights up on the road (red for the lane a Clue rules out) and a card says which data it read. Pause any time with the button at the top.
 5. Pick a lane at each moment. The game slows down at each gate. Watch the road react: a wrong call breaks the next stretch, a right call smooths it. Watch the Dump's distance at the top right.
 6. At the finish: your bag against theirs. Tap **REVEAL THE TRADER** (free, no sign in) for the identity, the replay and the trade table.
 7. Open **See the data behind this run** to check every gate, every hint's cutoff and every real trade on Solscan.
@@ -44,7 +44,7 @@ Nothing is bought or sold. No money is held. It is a game built on real data, so
 | Wallets, trades, prices, holders, liquidity | **Real.** Pulled from the CoinGecko API for real Solana wallets and pools. |
 | Each wallet's result ("theirs") | **Real.** Their actual trades replayed on their starting bag. |
 | Your result | **Simulated** on the real price path: SELL sells half your tokens, BUY MORE spends half your cash, with slippage from real pool depth. |
-| Hints | **Real CoinGecko data, bought with coins.** The Clue reads only data from before the moment (it stores its cutoff and the timestamps it read). Peek and Answer show the real price after the moment, and cost more because they see it. |
+| Hints | **Real price data, bought with coins.** All three are always true and get stronger as they cost more: the Clue rules out one wrong lane, Peek shows the real price for the next 30 minutes, the Answer shows where the price really went. The four CoinGecko signals (whales, trader mix, pool liquidity, smart money) read only data from before each moment and appear in the reveal. |
 | Identity reveal | **Real signals with their numbers.** Signals, not accusations. Addresses are shortened. |
 | Scores | **Recomputed by the server** from your lane timeline. A claimed bag that does not match is rejected. The server checks the math, not who played: signed scores rank first and show the wallet that signed them. |
 | Signed scores | **Real mainnet memo transactions.** The player signs, the server pays the fee. |
@@ -64,8 +64,8 @@ flowchart LR
 ```
 
 1. **Curation.** A daily job finds trending Solana tokens with drama, then wallets with several real moments on them. It rebuilds each wallet's day from its trades and scores the day for drama and fairness.
-2. **The Run Pack.** One JSON per wallet day: the minute price path, the gates at the wallet's real moments (or market volume spikes), the right lane for each gate (from what the price did until the next decision, 5% threshold), the four signal reads with their cutoffs (the Clue picks the strongest), the wallet's real trades and its identity.
-3. **The run.** 24 real hours become 90 seconds. The road tilts with recent price momentum (past only, never the future). Between gates the road has damage levels 0 to 3 (clean, cracked, broken with lava potholes, trench with falling debris), built from the real price fall over the 15 minutes before each moment. Your calls move it one level up or down for the next stretch. Coins add a small real value, capped at 5% of the starting bag and kept apart from the trading bag. Early in the day the pack adds a real market moment when the wallet's first move is late, so the first gate comes fast.
+2. **The Run Pack.** One JSON per wallet day: the minute price path, the gates at the wallet's real moments (or market volume spikes), the right lane for each gate (from what the price did until the next decision, 5% threshold), the four signal reads with their cutoffs, the wallet's real trades and its identity.
+3. **The run.** 24 real hours become 90 seconds of game time (a little longer on screen, because play slows at each gate). The road tilts with recent price momentum (past only, never the future). Between gates the road has damage levels 0 to 3 (clean, cracked, broken with lava potholes, trench with falling debris), built from the real price fall over the 15 minutes before each moment. Your calls move it one level up or down for the next stretch. Coins add a small game bonus, capped at 5% of the starting bag and kept apart from the trading bag. Early in the day the pack adds a real market moment when the wallet's first move is late, so the first gate comes fast.
 4. **The score.** The browser only sends lane switches. The server rebuilds the road from the pack and your calls and replays every gate, hazard and coin on a fixed time grid, so the browser and the server always land on the same bag.
 5. **Your own wallet.** The Mirror Report compares your real trades with the best lanes of that day, names the habit (Paper Hands, Top Buyer, Diamond Fool, Bench Warmer or Canary Whisperer), ties each leak to the clue whose data leaned the right way, and has a share card at `/api/og/mirror/<packId>`. **Train your weak spot** (`/play?train=<leak>`) serves a real day whose gates test that habit most, and keeps your progress on your device.
 
@@ -98,7 +98,8 @@ The API key stays on the server. Runs read precomputed packs. Only the daily job
 
 | Claim | How to check it |
 |---|---|
-| Clues never use the future | `/proof/<run>` shows each clue's cutoff and the first and last timestamps it read. `app/src/pack/pack.test.ts` floods every gate with fake future data and checks no clue changes. |
+| Signals never use the future | `/proof/<run>` shows each signal's cutoff and the first and last timestamps it read. `app/src/pack/pack.test.ts` floods every gate with fake future data and checks no signal changes. |
+| Calls are judged fairly | A lane that cannot trade (SELL with no tokens) plays as HOLD, so it is scored as HOLD. The Clue only ever rules out a lane that is really wrong for your bag. Both checked in `app/src/game/rules.test.ts`. |
 | The Answer is the real outcome | `app/src/game/rules.test.ts` checks the Answer always names the lane the real price proved right, that jumps clear holes but never debris, and that the server replays jumps to the same bag. |
 | The server decides the score | POST a run to `/api/score` with a different `claimedUsd` and it is refused. See `app/src/pack/verdict.test.ts`. The server checks the math; a signature shows which wallet played. |
 | Browser and server agree | `app/src/game/run.test.ts` replays lane switches made between frames and checks the browser stepper and the server land on the same bag, road damage included. |
@@ -119,7 +120,7 @@ cd app
 cp .env.example .env        # add your CoinGecko API key
 npm install
 npm run dev                 # http://localhost:3000
-npm test                    # 45 tests
+npm test                    # 55 tests
 ```
 
 | Variable | Needed for |

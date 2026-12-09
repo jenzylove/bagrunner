@@ -250,6 +250,28 @@ export function applyLane(bag: Bag, lane: Lane, price: number, reserveUsd: numbe
 
 export const bagUsd = (b: Bag, price: number) => b.tokens * price + b.cash;
 
+/** A lane that cannot trade (sell with no tokens, buy with no cash) plays exactly like HOLD. */
+export function effectiveLane(bag: Bag, lane: Lane, price: number): Lane {
+  if (lane === -1 && bag.tokens * price < 0.01) return 0;
+  if (lane === 1 && bag.cash < 0.01) return 0;
+  return lane;
+}
+
+/** Right call: the lane leaves the bag where the best lane would, given what the bag holds now. */
+export const rightCall = (bag: Bag, lane: Lane, best: Lane, price: number) => effectiveLane(bag, lane, price) === effectiveLane(bag, best, price);
+
+/** Right or wrong for every played gate, walking the bag so each call is judged on what it could actually do. */
+export function gateRights(pack: Pick<RunPack, "bag" | "gates" | "pool" | "rules">, lanes: Lane[]): boolean[] {
+  let bag: Bag = { tokens: pack.bag.tokens, cash: pack.bag.cash };
+  return lanes.map((l, i) => {
+    const g = pack.gates[i];
+    const lane = (l ?? 0) as Lane;
+    const right = rightCall(bag, lane, g.best, g.price);
+    bag = applyLane(bag, lane, g.price, pack.pool.reserveUsd, pack.rules);
+    return right;
+  });
+}
+
 export type SimResult = { bags: Bag[]; final: Bag; finalUsd: number; correct: boolean[] };
 
 /** Deterministic run result from lane choices. The server recomputes scores with this. */
@@ -259,9 +281,9 @@ export function simulate(pack: Pick<RunPack, "bag" | "gates" | "prices" | "pool"
   const correct: boolean[] = [];
   pack.gates.forEach((g, i) => {
     const lane = (lanes[i] ?? 0) as Lane;
+    correct.push(rightCall(bag, lane, g.best, g.price));
     bag = applyLane(bag, lane, g.price, pack.pool.reserveUsd, pack.rules);
     bags.push(bag);
-    correct.push(lane === g.best);
   });
   const endPrice = priceBefore(pack.prices, pack.window.end);
   return { bags, final: bag, finalUsd: round2(bagUsd(bag, endPrice)), correct };

@@ -134,7 +134,8 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
           <span>LEADERBOARD · THIS WALLET DAY</span>
           {board && <span>{board.plays} run{board.plays === 1 ? "" : "s"}{beatPct !== null ? ` · ${beatPct}% beat them` : ""}</span>}
         </div>
-        {score?.rank && <div className="font-display mt-1 text-lg">You are #{score.rank}</div>}
+        {score?.rank && !result.caught && <div className="font-display mt-1 text-lg">You are #{score.rank}</div>}
+        {score?.rank && result.caught && <div className="mt-1 text-[13px] text-paper/60">Caught runs rank below every finished run. Finish one to climb.</div>}
         <div className="mt-2 grid gap-1">
           {(board?.entries ?? []).slice(0, 5).map((e, i) => (
             <div key={e.id} className={`flex justify-between text-xs ${e.id === score?.id ? "text-gold" : "text-paper/70"}`}>

@@ -100,9 +100,10 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
         }
       }
       const gateLanes = r.step.lanes();
+      const rights = r.step.rights();
       for (let i = before; i < r.frame.passed; i++) {
         const lane = gateLanes[i];
-        const right = lane === p.gates[i].best;
+        const right = rights[i];
         r.events.push({ i, lane, right, at: r.tau });
         r.waveAt = r.tau;
         r.timeScale = 1; // snap back to full speed on the hit
@@ -654,20 +655,23 @@ function Dump({ rt }: { rt: RtRef }) {
 
 // ---------------- gates ----------------
 
-function Arch({ lane }: { lane: Lane }) {
+function Arch({ lane, labelRef }: { lane: Lane; labelRef: (g: THREE.Group | null) => void }) {
   const col = glow(LANE_COLORS[lane], 2.4);
   return (
     <group position={[laneX(lane), 0, 0]}>
       <group scale={[1.02, 1.45, 1]}>
         <GateArchModel color={LANE_COLORS[lane]} />
       </group>
-      <mesh position={[0, 5.95, -0.05]}>
-        <planeGeometry args={[2.3, lane === 1 ? 1.5 : 0.95]} />
-        <meshBasicMaterial color="#05060c" transparent opacity={0.82} />
-      </mesh>
-      <Text font={FONT} fontSize={0.52} maxWidth={2.3} lineHeight={1} letterSpacing={0.04} textAlign="center" position={[0, 5.95, 0]} color={col} anchorX="center" anchorY="middle" outlineWidth={0.025} outlineColor="#000">
-        {lane === 1 ? "BUY\nMORE" : LANE_LABELS[lane]}
-      </Text>
+      {/* the lane name: hidden in the last metres so it never fills a narrow phone lens as you pass under */}
+      <group ref={labelRef}>
+        <mesh position={[0, 5.95, -0.05]}>
+          <planeGeometry args={[2.3, lane === 1 ? 1.5 : 0.95]} />
+          <meshBasicMaterial color="#05060c" transparent opacity={0.82} />
+        </mesh>
+        <Text font={FONT} fontSize={0.52} maxWidth={2.3} lineHeight={1} letterSpacing={0.04} textAlign="center" position={[0, 5.95, 0]} color={col} anchorX="center" anchorY="middle" outlineWidth={0.025} outlineColor="#000">
+          {lane === 1 ? "BUY\nMORE" : LANE_LABELS[lane]}
+        </Text>
+      </group>
       {/* lane floor glow */}
       {[-1.02, 1.02].map((ex) => (
         <mesh key={ex} rotation-x={-Math.PI / 2} position={[ex, 0.115, 2]}>
@@ -679,8 +683,12 @@ function Arch({ lane }: { lane: Lane }) {
   );
 }
 
+/** Lane labels hide once the gate is this close (world units): by then the lane is chosen. */
+const LABEL_HIDE = 6;
+
 function Gate({ rt, i }: { rt: RtRef; i: number }) {
   const g = useRef<THREE.Group>(null);
+  const labels = useRef<(THREE.Group | null)[]>([]);
   useFrame(() => {
     const r = rt.current;
     if (!r || !g.current) return;
@@ -691,13 +699,14 @@ function Gate({ rt, i }: { rt: RtRef; i: number }) {
     if (!g.current.visible) return;
     g.current.position.set(0, heightAt(r, d), -rel);
     const passed = rel < 0;
+    for (const l of labels.current) if (l) l.visible = rel > LABEL_HIDE;
     g.current.scale.setScalar(passed ? 1 + Math.min(1, -rel / 6) * 0.4 : 1);
   });
   return (
     <group ref={g} visible={false}>
-      <Arch lane={-1} />
-      <Arch lane={0} />
-      <Arch lane={1} />
+      <Arch lane={-1} labelRef={(x) => void (labels.current[0] = x)} />
+      <Arch lane={0} labelRef={(x) => void (labels.current[1] = x)} />
+      <Arch lane={1} labelRef={(x) => void (labels.current[2] = x)} />
       <HintFX rt={rt} i={i} />
     </group>
   );
@@ -707,7 +716,7 @@ function Gate({ rt, i }: { rt: RtRef; i: number }) {
 
 const BEACON_SEGS = 14;
 const BEACON_LOOK = [
-  { color: "#22e4ff", k: 1.2, opacity: 0.22 }, // Clue: a faint cyan path
+  { color: "#ff3b4d", k: 1.4, opacity: 0.3 }, // Clue: a red stripe over the lane it rules out
   { color: "#5b8cff", k: 1.8, opacity: 0.4 }, // Peek: a clear blue path
   { color: "#ffc83d", k: 2.6, opacity: 0.7 }, // Answer: a bright gold path
 ];
@@ -727,7 +736,8 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
     }
     // the strongest hint bought wins; a hint with no lean lights nothing
     const tier = Math.max(...used) as 0 | 1 | 2;
-    const lean = tierHint(r.pack, i, tier).lean;
+    const h = tierHint(r.pack, i, tier, r.step.lanes());
+    const lean = h.lean ?? h.out ?? null;
     if (lean === null) {
       grp.visible = false;
       return;

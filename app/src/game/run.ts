@@ -1,6 +1,6 @@
 // The run engine: game clock, gates, the Dump's distance and the result. Pure and deterministic,
 // so the server can recompute any submitted score from the lane timeline and the pack.
-import { applyLane, bagUsd, priceBefore, round2 } from "@/pack/build";
+import { applyLane, bagUsd, effectiveLane, gateRights, priceBefore, rightCall, round2 } from "@/pack/build";
 import type { Bag, Lane, RunPack } from "@/pack/types";
 
 export const RUN_SECONDS = 90; // 24 real hours
@@ -173,8 +173,8 @@ export const course = (p: Pick<RunPack, "id" | "gates" | "prices" | "window" | "
 const isHazard = (i: Item) => i.kind !== "coin";
 
 /** A simple player for tuning and tests: given gate lanes, dodges each hazard with probability `dodge`. */
-export function botTimeline(p: Pick<RunPack, "id" | "gates" | "prices" | "window" | "bag">, gateLanes: Lane[], dodge = 0.85, rnd: () => number = Math.random): Timeline {
-  const outcomes = p.gates.map((g, i) => (gateLanes[i] ?? 0) === g.best);
+export function botTimeline(p: P, gateLanes: Lane[], dodge = 0.85, rnd: () => number = Math.random): Timeline {
+  const outcomes = gateRights(p, p.gates.map((_, i) => (gateLanes[i] ?? 0) as Lane));
   const items = courseFor(p, outcomes).filter(isHazard);
   const points: { tau: number; gate?: Lane; blocked?: Set<Lane> }[] = timelineFromLanes(p, gateLanes).map(([t, l]) => ({ tau: t, gate: l as Lane }));
   const walls = new Map<number, Set<Lane>>();
@@ -205,10 +205,10 @@ export type ItemEvent = { item: Item; taken: boolean; jumped: boolean };
  * Walk the run on the fixed grid. Returns every grid frame up to the end or the catch.
  * Gap = start + gate effects + candle hits - drift - drawdown penalty, capped at max.
  */
-export function walk(p: P, tl: Timeline, untilTau = RUN_SECONDS, mode: Mode = "daily"): { frames: Frame[]; caughtAt: number | null; lanes: Lane[] } {
+export function walk(p: P, tl: Timeline, untilTau = RUN_SECONDS, mode: Mode = "daily"): { frames: Frame[]; caughtAt: number | null; lanes: Lane[]; rights: boolean[] } {
   const s = stepper(p, mode);
   const frames = s.advance(untilTau, tl);
-  return { frames, caughtAt: s.caughtAt(), lanes: s.lanes() };
+  return { frames, caughtAt: s.caughtAt(), lanes: s.lanes(), rights: s.rights() };
 }
 
 /**
@@ -244,6 +244,8 @@ export function stepper(p: P, mode: Mode = "daily") {
     last: () => last,
     bag: () => bag,
     lanes: () => gateLanes.slice(),
+    /** Right or wrong for each played gate, judged on what the bag could actually do there. */
+    rights: () => outcomes.slice(),
     /** Course items resolved since the last call (taken = hit for candles, collected for coins). */
     drain: () => events.splice(0, events.length),
     done: () => caught !== null || k > maxK,
@@ -274,11 +276,13 @@ export function stepper(p: P, mode: Mode = "daily") {
           const g = p.gates[passed];
           const lane = laneAt(tl, gateTaus[passed]);
           gateLanes.push(lane);
+          const right = rightCall(bag, lane, g.best, g.price);
+          // a lane that cannot trade plays as HOLD, so judge both sides on what they would actually do
+          bonus += right ? D.right : gateDelta(effectiveLane(bag, lane, g.price), effectiveLane(bag, g.best, g.price), D);
           bag = applyLane(bag, lane, g.price, p.pool.reserveUsd, p.rules);
-          bonus += gateDelta(lane, g.best, D);
           passed++;
           // the road ahead reacts to the call: rebuild the later stretches, keep everything already passed
-          outcomes.push(lane === g.best);
+          outcomes.push(right);
           const done = items.slice(0, next);
           items = [...done, ...courseFor(p, outcomes).filter((x) => x.tau > (done.length ? done[done.length - 1].tau : -1) && x.tau > tau)];
           next = done.length;
@@ -322,7 +326,7 @@ export type Outcome = {
 
 /** The run's result. Caught runs keep the bag value at the moment of the catch. */
 export function outcome(p: P & Pick<RunPack, "ghost">, tl: Timeline, mode: Mode = "daily"): Outcome {
-  const { frames, caughtAt, lanes } = walk(p, tl, RUN_SECONDS, mode);
+  const { frames, caughtAt, lanes, rights } = walk(p, tl, RUN_SECONDS, mode);
   const last = frames[frames.length - 1];
   return {
     caught: caughtAt !== null,
@@ -330,7 +334,7 @@ export function outcome(p: P & Pick<RunPack, "ghost">, tl: Timeline, mode: Mode 
     finalUsd: round2(last.usd),
     ghostUsd: p.ghost.final.usd,
     startUsd: p.bag.startUsd,
-    correct: lanes.map((l, i) => l === p.gates[i].best),
+    correct: rights,
     lanes,
     hits: last.hits,
     coins: last.coins,

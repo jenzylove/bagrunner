@@ -6,6 +6,7 @@ import type { Lane, RunPack } from "@/pack/types";
 import { habitTitle, LEAK_LABEL, leakOf, mirrorLeaks, verdict, type LeakKind } from "@/pack/verdict";
 import type { RunResult } from "./Game";
 import { clock, LANE_CLASS, LANE_EMOJI, LANE_NAME, pct, usd } from "./format";
+import { gateRights } from "@/pack/build";
 import { realT } from "./run";
 import { Replay } from "./Replay";
 import { runnerTitle, saveRun, TITLE_AFTER, type Title } from "./titles";
@@ -53,11 +54,12 @@ export function Finish({
   const [copied, setCopied] = useState(false);
   const [title, setTitle] = useState<{ t: Title | null; runs: number; train: number[] | null } | null>(null);
   const saved = useRef(false);
+  const rights = useMemo(() => gateRights(pack, result.lanes), [pack, result]);
   const trainCount = useMemo(() => (train ? result.lanes.filter((l, i) => leakOf(l, pack.gates[i].best) === train).length : 0), [train, result, pack]);
   useEffect(() => {
     if (saved.current) return;
     saved.current = true;
-    const h = saveRun(result.lanes.map((lane, i) => ({ lane, best: pack.gates[i].best })));
+    const h = saveRun(result.lanes.map((lane, i) => ({ lane, best: rights[i] ? lane : pack.gates[i].best })));
     if (own) {
       try {
         localStorage.setItem("bagrunner.loop.mirror", "1");
@@ -65,11 +67,11 @@ export function Finish({
     }
     // one state update with everything read from this device
     setTitle({ t: runnerTitle(h), runs: h.length, train: train ? trainProgress(train, trainCount) : null });
-  }, [pack, result, own, train, trainCount]);
+  }, [pack, result, own, train, trainCount, rights]);
   const trainList = title?.train ?? null;
   const theirs = pack.ghost.final.usd;
   const beat = !result.caught && result.finalUsd > theirs;
-  const right = result.lanes.filter((l, i) => l === pack.gates[i].best).length;
+  const right = rights.filter(Boolean).length;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const url = scoreId ? `${origin}/s/${scoreId}` : `${origin}/play?pack=${pack.id}`;
 
@@ -219,7 +221,7 @@ export function Finish({
                   <div key={i} className="grid grid-cols-[64px_1fr_1fr_1fr] items-center gap-2 border-t border-white/5 py-2 text-[13px]">
                     <span className="text-paper/60">{clock(g.t).slice(0, 5)}</span>
                     <span className={mine === undefined ? "text-paper/30" : LANE_CLASS[mine]}>
-                      {mine === undefined ? "caught" : `${LANE_EMOJI[mine]} ${LANE_NAME[mine]}`} {mine !== undefined && (mine === g.best ? "✓" : "")}
+                      {mine === undefined ? "caught" : `${LANE_EMOJI[mine]} ${LANE_NAME[mine]}`} {mine !== undefined && (rights[i] ? "✓" : "")}
                     </span>
                     <span className={LANE_CLASS[g.ghost]}>
                       {LANE_EMOJI[g.ghost]} {LANE_NAME[g.ghost]} {g.ghostUsd > 0 && <span className="text-paper/40">({usd(g.ghostUsd)})</span>}
@@ -294,10 +296,10 @@ function MirrorReport({ pack, result }: { pack: RunPack; result: RunResult }) {
               </span>{" "}
               {l.catcher ? (
                 <span className="text-paper/75">
-                  🔍 A clue showed: {l.catcher.headline}.
+                  📡 A CoinGecko signal showed: {l.catcher.headline}.
                 </span>
               ) : (
-                <span className="text-paper/50">No clue saw this one coming.</span>
+                <span className="text-paper/50">No signal saw this one coming.</span>
               )}
             </div>
           ))}

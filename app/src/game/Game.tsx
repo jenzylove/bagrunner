@@ -462,9 +462,10 @@ function gateDollars(p: RunPack, lanes: Lane[], i: number) {
 }
 
 /** The strongest hint bought for a moment: what it read, in one line, and the lane it points to. */
-function HintCard({ p, gate, tier }: { p: RunPack; gate: number; tier: Tier }) {
-  const h = tierHint(p, gate, tier);
+function HintCard({ p, gate, tier, lanes }: { p: RunPack; gate: number; tier: Tier; lanes: Lane[] }) {
+  const h = tierHint(p, gate, tier, lanes);
   const lane = h.lean;
+  const out = h.out;
   return (
     <div className="pop flex w-[min(92vw,380px)] items-center gap-3 rounded-2xl bg-ink/[0.92] px-3.5 py-2 ring-1 ring-white/15 lg:w-[520px] lg:px-5 lg:py-3">
       <span className="text-[18px]">{TIER_ICON[tier]}</span>
@@ -475,6 +476,11 @@ function HintCard({ p, gate, tier }: { p: RunPack; gate: number; tier: Tier }) {
       {lane !== null && (
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${lane === 1 ? "bg-buy text-ink" : lane === -1 ? "bg-sell text-ink" : "bg-paper text-ink"}`}>
           {lane === 1 ? "BUY MORE →" : lane === -1 ? "← SELL" : "HOLD ↑"}
+        </span>
+      )}
+      {out !== undefined && (
+        <span className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold text-sell ring-1 ring-sell/70 line-through decoration-2">
+          {out === 1 ? "BUY MORE" : out === -1 ? "SELL" : "HOLD"}
         </span>
       )}
     </div>
@@ -630,7 +636,7 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
 
       {/* bottom: the hint dock. Coins fill each ring; a full ring is a hint you can buy for the moment ahead */}
       <div className="absolute inset-x-0 bottom-11 flex flex-col items-center gap-2 px-3 sm:bottom-14">
-        {top !== null && s.hintGate >= 0 && <HintCard key={`${s.hintGate}-${top}`} p={p} gate={s.hintGate} tier={top} />}
+        {top !== null && s.hintGate >= 0 && <HintCard key={`${s.hintGate}-${top}`} p={p} gate={s.hintGate} tier={top} lanes={r.step.lanes().slice(0, s.hintGate)} />}
         {note && (
           <div key={note.n} className="rise rounded-full bg-ink/90 px-3 py-1.5 text-[12px] font-semibold ring-1 ring-white/15">
             {note.text}

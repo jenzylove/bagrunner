@@ -42,3 +42,4 @@ Dates and hashes come from `git log`. Newest last.
 ## Not done yet
 - Release readiness audit and secret scan of the full history
 - Demo video, repo public, submission on Superteam Earn, X post
+- 2026-12-10: judge fixes. Calls judged on what the bag can do (SELL with no tokens plays as HOLD), Clue rules out one truly wrong lane, mission card states real holdings, paste any wallet from the mission card, no rank on caught runs, gate labels hide up close. `npx vitest run`: 8 files, 55 tests passing.

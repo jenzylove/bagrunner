@@ -3,7 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Lane, RunPack } from "@/pack/types";
 import { verifyScore } from "@/pack/verdict";
-import { courseFor, HIT_STREAK, JUMP, outcome, tauOf, walk, type Timeline } from "./run";
+import { gateRights, simulate } from "@/pack/build";
+import { courseFor, HIT_STREAK, JUMP, outcome, tauOf, timelineFromLanes, walk, type Timeline } from "./run";
 import { tierHint, TIER_COST } from "./tiers";
 
 const dir = path.join(__dirname, "../../public/packs");
@@ -89,6 +90,43 @@ describe.runIf(packs.length > 0)("jump, hits and hints", () => {
       const last = walk(p, tl).frames.at(-1)!;
       expect(last.coins).toBeGreaterThanOrEqual(TIER_COST[2]);
       expect(last.coins).toBeLessThan(TIER_COST[2] * p.gates.length);
+    }
+  });
+});
+
+describe.runIf(packs.length > 0)("calls are judged on what the bag can do", () => {
+  it("with no tokens, SELL plays as HOLD, so HOLD is never punished at a SELL moment", () => {
+    for (const p of packs) {
+      if (p.bag.tokens * (p.gates[0]?.price ?? 0) >= 0.01) continue;
+      const g = p.gates[0];
+      const hold = gateRights(p, [0])[0];
+      const sell = gateRights(p, [-1])[0];
+      expect(sell).toBe(hold);
+      if (g.best === -1) expect(hold).toBe(true);
+    }
+  });
+
+  it("the Clue only ever rules out a lane that really is wrong for the bag", () => {
+    for (const p of packs) {
+      // walk a mixed path so later gates see bags with and without tokens
+      const lanes = p.gates.map((_, i) => ([1, 0, -1] as Lane[])[i % 3]);
+      p.gates.forEach((g, i) => {
+        const h = tierHint(p, i, 0, lanes);
+        expect(h.lean).toBeNull();
+        if (h.out === undefined) return;
+        const probe = [...lanes.slice(0, i), h.out];
+        expect(gateRights(p, probe)[i]).toBe(false);
+      });
+    }
+  });
+
+  it("the game, the stepper and the server agree on right calls", () => {
+    for (const p of packs) {
+      const lanes = p.gates.map((_, i) => ([0, -1, 1] as Lane[])[i % 3]);
+      const tl: Timeline = timelineFromLanes(p, lanes);
+      const o = outcome(p, tl);
+      expect(o.correct).toEqual(gateRights(p, o.lanes));
+      expect(simulate(p, o.lanes).correct.slice(0, o.correct.length)).toEqual(o.correct);
     }
   });
 });

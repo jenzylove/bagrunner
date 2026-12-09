@@ -3,7 +3,7 @@
 // Screen 1: the title. Screen 2: the mission. Nothing else stands between a visitor and the run.
 import { CoinGeckoBadge } from "./CoinGecko";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { RunPack } from "@/pack/types";
 import { LEAK_LABEL, type LeakKind } from "@/pack/verdict";
 import { clock, usd } from "./format";
@@ -54,7 +54,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
           </div>
         )}
         <p className="text-[22px] font-semibold leading-snug sm:text-[26px]">
-          {who} had <span className="text-gold">{usd(pack.bag.startUsd)}</span> on <span className="text-gold">{sym}</span> at {clock(pack.window.start)}.{" "}
+          {holding(who, pack.bag, sym)} at {clock(pack.window.start)}.{" "}
           {own ? "Run your own next 24 hours. Beat yourself." : "Trade their next 24 hours. Beat them."}
         </p>
         <div className="mt-3 flex items-center gap-2 text-[12px] text-paper/55">
@@ -67,7 +67,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
           </span>
         </div>
         <div className="mt-3 flex items-center gap-2 text-[12px] text-paper/60">
-          <CoinGeckoBadge label="Live from CoinGecko" />
+          <CoinGeckoBadge label="Real data from CoinGecko" />
           <span>Real price, pool and trades</span>
         </div>
 
@@ -107,6 +107,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
         >
           {ready ? "RUN" : "Loading the city…"}
         </button>
+        {!own && <OwnWallet />}
         <div className="mt-4 flex justify-between text-[12px] text-paper/55">
           <Link href="/proof" className="hover:text-paper">
             How it works
@@ -156,6 +157,81 @@ function LoopStrip() {
           {i < steps.length - 1 && <span className="text-paper/30">→</span>}
         </span>
       ))}
+    </div>
+  );
+}
+
+/** What the wallet really held at the start: cash, tokens, or both. Never claims tokens it did not hold. */
+function holding(who: string, bag: RunPack["bag"], sym: string) {
+  const cash = Math.max(0, bag.cash);
+  const tok = Math.max(0, bag.startUsd - cash);
+  const gold = (x: string) => <span className="text-gold">{x}</span>;
+  if (tok < 1)
+    return (
+      <>
+        {who} had {gold(usd(cash))} in cash, ready for {gold(sym)}
+      </>
+    );
+  if (cash < 1)
+    return (
+      <>
+        {who} held {gold(usd(tok))} of {gold(sym)}
+      </>
+    );
+  return (
+    <>
+      {who} held {gold(usd(tok))} of {gold(sym)} and {gold(usd(cash))} cash
+    </>
+  );
+}
+
+/** Paste any Solana wallet (your own, or one you follow) and run its last busy day. No sign in. */
+function OwnWallet() {
+  const [open, setOpen] = useState(false);
+  const [addr, setAddr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const go = async () => {
+    const a = addr.trim();
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)) return setMsg("That does not look like a Solana wallet address.");
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/own", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: a }) });
+      const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+      if (j.id) {
+        window.location.href = `/play?pack=${j.id}&own=1`;
+        return;
+      }
+      setMsg(j.error || "We could not build that run right now. Try again in a minute.");
+    } catch {
+      setMsg("We could not reach the server. Check your connection and try again.");
+    }
+    setBusy(false);
+  };
+  if (!open)
+    return (
+      <button onClick={() => setOpen(true)} className="mt-3 w-full rounded-full py-2.5 text-[14px] font-semibold text-paper/85 ring-1 ring-white/15 transition hover:bg-white/5">
+        Run your own wallet instead
+      </button>
+    );
+  return (
+    <div className="mt-3">
+      <div className="flex gap-2">
+        <input
+          autoFocus
+          value={addr}
+          onChange={(e) => setAddr(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && go()}
+          placeholder="Paste a Solana wallet address"
+          spellCheck={false}
+          className="min-w-0 flex-1 rounded-full bg-white/5 px-4 py-2.5 text-[14px] ring-1 ring-white/15 outline-none placeholder:text-paper/35 focus:ring-gold/60"
+        />
+        <button onClick={go} disabled={busy || !addr.trim()} className="shrink-0 rounded-full bg-paper px-4 text-[14px] font-bold text-ink disabled:opacity-40">
+          {busy ? "Building…" : "Go"}
+        </button>
+      </div>
+      <div className="mt-1.5 text-[12px] text-paper/50">{msg ?? "Your busiest token from the last 3 days becomes the run. No sign in."}</div>
     </div>
   );
 }

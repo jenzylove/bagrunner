@@ -103,7 +103,7 @@ export default function ProofView({ pack }: { pack: RunPack }) {
 
         <Section title="How the run is built">
           <div className="space-y-3 text-sm leading-relaxed text-paper/80">
-            <p>24 real hours become 90 seconds. Every number here comes from CoinGecko data, and every rule is written down below.</p>
+            <p>24 real hours become about a minute and a half of play. Every number here comes from CoinGecko data, and every rule is written down below.</p>
             <p>Gates are the moments you choose a lane. A wallet gate sits at a real trade the wallet made. A volume gate sits at a spike in market volume. This run has {pack.gates.length} gates.</p>
             <p>The right lane is labelled from what the price did until the next decision. A move of {r.laneThresholdPct}% or more makes SELL or BUY MORE the right lane. Anything smaller makes HOLD right.</p>
             <p>SELL sells {Math.round(r.sellFraction * 100)}% of the tokens you hold. BUY MORE spends {Math.round(r.buyFraction * 100)}% of the cash you hold. Slippage comes from the pool depth, which is {usd(pack.pool.reserveUsd)} of liquidity.</p>
