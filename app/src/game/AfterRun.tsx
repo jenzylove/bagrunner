@@ -151,14 +151,14 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
 
       {!account ? (
         <SignIn
-          title="Save your bag"
-          note="Sign in to keep this score on the board, sign it on Solana, and run your own wallet next."
+          title="Connect your wallet"
+          note="Put this score on Solana and on the board, then run your own wallet."
           handoff={score && handoffToken ? `/claim?s=${score.id}&t=${handoffToken}&p=${encodeURIComponent(result.packId)}` : null}
         />
       ) : (
         <div className="glass rise rounded-3xl p-5">
           <div className="cond text-[11px] text-paper/65">
-            SIGNED IN · <span className="normal-case">{account.address.slice(0, 4)}…{account.address.slice(-4)}</span>
+            WALLET CONNECTED · <span className="normal-case">{account.address.slice(0, 4)}…{account.address.slice(-4)}</span>
           </div>
           {score?.memoTx ? (
             <a href={`https://solscan.io/tx/${score.memoTx}`} target="_blank" rel="noreferrer" className="mt-2 block text-sm text-buy underline">
@@ -171,7 +171,7 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
           )}
           {!own && (
             <button onClick={runOwn} disabled={busy !== null} className="font-display mt-2 w-full rounded-2xl bg-gold py-4 text-ink disabled:opacity-60">
-              {busy === "own" ? "Reading your last 3 days from CoinGecko…" : "Now run your own wallet"}
+              {busy === "own" ? "Reading your last 3 days from CoinGecko…" : "Run your wallet"}
             </button>
           )}
           <p className="mt-2 text-[10px] text-paper/40">Signed scores rank first and show your wallet. Signing is free for you: it proves who played, and the server checks the number.</p>

@@ -35,7 +35,7 @@ Nothing is bought or sold. No money is held. It is a game built on real data, so
 5. Pick a lane at each moment. The game slows down at each gate. Watch the road react: a wrong call breaks the next stretch, a right call smooths it. Watch the Dump's distance at the top right.
 6. At the finish: your bag against theirs. Tap **REVEAL THE TRADER** (free, no sign in) for the identity, the replay and the trade table.
 7. Open **See the data behind this run** to check every gate, every hint's cutoff and every real trade on Solscan.
-8. Optional: sign in with Google, email or Phantom, sign your score on Solana, then **Now run your own wallet** for the Mirror Report and **Train your weak spot**.
+8. Optional: **Connect your wallet** (Phantom or Solflare; Google makes one if you have none), save your score on Solana, then **Run your wallet** for the Mirror Report and **Train your weak spot**.
 
 ## What is real and what is not
 
