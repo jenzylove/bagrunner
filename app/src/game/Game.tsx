@@ -509,7 +509,11 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
   // only the strongest hint bought is shown: one line, one lane
   const top = bought.length ? bought[bought.length - 1] : null;
   // a moment arrives in two short beats, each gone after a second or so: first the moment, then the nudge
-  const beat = !running || s.gi < 0 || bought.length ? null : s.gateIn <= 7.5 && s.gateIn > 5.9 ? "coming" : s.gateIn <= 5.9 && s.gateIn > 4.3 && s.wallet >= TIER_COST[0] ? "hint" : null;
+  // the beats start 7.5 s before the moment, or as soon as it becomes the next one (a moment right after the start or after another)
+  const gateTau = s.gi >= 0 ? r.gateTaus[s.gi] : 0;
+  const beatFrom = s.gi < 0 ? 0 : Math.max(gateTau - 7.5, s.gi > 0 ? r.gateTaus[s.gi - 1] + 0.8 : 0);
+  const since = s.tau - beatFrom;
+  const beat = !running || s.gi < 0 || bought.length || since < 0 || s.gateIn < 0.6 ? null : since < 1.5 ? "coming" : since < 3 && s.wallet >= TIER_COST[0] ? "hint" : null;
 
   const tap = (t: Tier) => {
     if (!running) return;
