@@ -9,6 +9,7 @@ import { clock, LANE_CLASS, LANE_EMOJI, LANE_NAME, pct, usd } from "./format";
 import { gateRights } from "@/pack/build";
 import { realT } from "./run";
 import { Replay } from "./Replay";
+import { TodayCard } from "./TodayCard";
 import { runnerTitle, saveRun, TITLE_AFTER, type Title } from "./titles";
 
 export function shareText(pack: RunPack, res: RunResult, url: string) {
@@ -142,6 +143,7 @@ export function Finish({
         </div>
 
         {bd && <BagDigest pack={pack} />}
+        {bd && <TodayCard pack={pack} />}
 
         {own && !bd && <MirrorReport pack={pack} result={result} />}
 
@@ -345,7 +347,7 @@ function BagDigest({ pack }: { pack: RunPack }) {
           </li>
         ))}
       </ul>
-      {bd.tokensFlat > 0 && <p className="mt-3 text-[12px] text-paper/45">{bd.tokensFlat} small holding{bd.tokensFlat === 1 ? "" : "s"} kept at today&apos;s price (too small to chart).</p>}
+      {bd.tokensFlat > 0 && <p className="mt-3 text-[12px] text-paper/45">{bd.tokensFlat} small holding{bd.tokensFlat === 1 ? "" : "s"} with no minute chart kept at today&apos;s price.</p>}
     </div>
   );
 }

@@ -262,7 +262,7 @@ export function buildBagDay(inp: BagDayInput, rules: Rules = DEFAULT_RULES): { p
     unexplainedUsd: round2(unexplainedUsd),
     lines,
     tokensPriced: risk.filter(([t]) => book.series.has(t)).length,
-    tokensFlat: risk.filter(([t]) => !book.series.has(t)).length,
+    tokensFlat: risk.filter(([t, a]) => !book.series.has(t) && a * book.at(t, 0) >= 1).length,
     holdMode: !!inp.holdMode,
     swapsTraced: !inp.holdMode && inWin.length > 0,
   };
