@@ -17,3 +17,6 @@ coverage/
 /runpacks-cache/
 *.log
 .DS_Store
+
+# private working notes
+/notes/

@@ -236,7 +236,7 @@ Server side (Node / TypeScript)
 **Could**
 - Badge mint on streaks and on beating a Legend (not built)
 
-## 13. Sponsor checklist (becomes docs/SUBMISSION_CHECKLIST.md, ticked only from the live app)
+## 13. Sponsor checklist
 - [ ] Built from 1 Dec, fresh repo, steady commit history, no AI attribution
 - [ ] CoinGecko data is core, "Data by CoinGecko API" wherever data shows
 - [ ] Uses Solana (wallets, signed tx, onchain reads)

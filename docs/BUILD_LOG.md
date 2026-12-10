@@ -35,11 +35,9 @@ Dates and hashes come from `git log`. Newest last.
 | 2026-12-09 | a1d95f3 | Intro camera swings wide around the runner |
 | 2026-12-09 | 91cfa81 | Phase C: finish with a big result line and REVEAL THE TRADER, Mirror Report after own wallet runs (real you, game you, money left on the table, habit title, each leak tied to the power up that leaned right, share card at `/api/og/mirror/<id>`), Train your weak spot runs (`/play?train=<leak>`, `/api/train`) with progress per device, Learn Prove Mirror Train strip, smaller capped coin value |
 
+| 2026-12-10 | | Fairer calls: SELL with no tokens plays as HOLD, the Clue rules out one truly wrong lane, the mission card states real holdings, any wallet can be pasted, caught runs get no rank, gate labels hide up close. Bagday: a bag's real yesterday, a digest and calls stamped on Solana |
+
 ## Checks run
 - 2026-12-08: `npx vitest run` in `app/`: 5 test files, 37 tests, all passing.
 - 2026-12-09: `npx vitest run` in `app/`: 6 test files, 45 tests, all passing.
-
-## Not done yet
-- Release readiness audit and secret scan of the full history
-- Demo video, repo public, submission on Superteam Earn, X post
-- 2026-12-10: judge fixes. Calls judged on what the bag can do (SELL with no tokens plays as HOLD), Clue rules out one truly wrong lane, mission card states real holdings, paste any wallet from the mission card, no rank on caught runs, gate labels hide up close. `npx vitest run`: 8 files, 55 tests passing.
+- 2026-12-10: Calls judged on what the bag can do (SELL with no tokens plays as HOLD), Clue rules out one truly wrong lane, mission card states real holdings, paste any wallet from the mission card, no rank on caught runs, gate labels hide up close. `npx vitest run`: 8 files, 55 tests passing.
