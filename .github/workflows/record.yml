@@ -2,7 +2,7 @@ name: record
 # Calls the recorder on the live site every 10 minutes. The site's own scheduler runs only once a day.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "3,13,23,33,43,53 * * * *"
   workflow_dispatch:
 jobs:
   record:
