@@ -80,6 +80,8 @@ export function Finish({
   const theirs = pack.ghost.final.usd;
   const bd = pack.bagday;
   const beat = !result.caught && result.finalUsd > theirs;
+  // a win by a few cents on a calm day is not a win: say it plainly
+  const even = !result.caught && Math.abs(result.finalUsd - theirs) < Math.max(0.5, theirs * 0.005);
   const right = rights.filter(Boolean).length;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const url = scoreId ? `${origin}/s/${scoreId}` : `${origin}/play?pack=${pack.id}`;
@@ -120,7 +122,7 @@ export function Finish({
             {result.caught ? `CAUGHT AT ${clock(realT(pack, result.caughtAt ?? 0))}` : "24 HOURS SURVIVED"}
             {train && <span className="text-paper/60"> · TRAINING: {LEAK_LABEL[train].toUpperCase()}</span>}
           </div>
-          <h1 className="font-display mt-2 text-[34px] leading-none sm:text-6xl">{result.caught ? "THE DUMP GOT YOU." : bd ? (beat ? "YOU BEAT HOLDING." : "HOLDING WON.") : beat ? "YOU BEAT THEM." : "THEY BEAT YOU."}</h1>
+          <h1 className="font-display mt-2 text-[34px] leading-none sm:text-6xl">{result.caught ? "THE DUMP GOT YOU." : bd ? (even ? "DEAD EVEN WITH HOLDING." : beat ? "YOU BEAT HOLDING." : "HOLDING WON.") : beat ? "YOU BEAT THEM." : "THEY BEAT YOU."}</h1>
           <div className="mt-4 flex items-end justify-center gap-6 sm:gap-10">
             <div>
               <div className="text-[13px] font-semibold text-paper/70">{result.caught ? "You had" : own || bd ? "Game you" : "You"}</div>
