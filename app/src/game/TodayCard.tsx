@@ -21,6 +21,9 @@ export function TodayCard({ pack }: { pack: RunPack }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [key] = useState(() => (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("key") : null));
   const [owner] = useState(() => (key ? "demo" : deviceId()));
+  // on the demo wallet, visitors also see the owner's real calls (made daily since Dec 10 2026)
+  const showDemo = !!pack.bagday?.demo && !key;
+  const [demo, setDemo] = useState<{ calls: TodayCall[]; record: { graded: number; right: number; waiting: number } } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -40,10 +43,15 @@ export function TodayCard({ pack }: { pack: RunPack }) {
         setRec(j.record);
       })
       .catch(() => {});
+    if (showDemo)
+      fetch("/api/calls?owner=demo")
+        .then((r) => r.json())
+        .then((j) => live && j.calls && setDemo({ calls: j.calls, record: j.record }))
+        .catch(() => {});
     return () => {
       live = false;
     };
-  }, [pack.id, owner]);
+  }, [pack.id, owner, showDemo]);
 
   const call = async (f: TodayFact, lane: Lane) => {
     setBusy(f.token);
@@ -121,6 +129,29 @@ export function TodayCard({ pack }: { pack: RunPack }) {
         })}
       </div>
       {msg && <p className="mt-2 text-[13px] text-sell">{msg}</p>}
+      {demo && demo.calls.length > 0 && (
+        <div className="mt-4 border-t border-white/10 pt-3">
+          <div className="flex items-baseline justify-between text-[12px] font-semibold text-paper/60">
+            <span>Real calls on this wallet, made daily by its builder</span>
+            <span>
+              {demo.record.right} right of {demo.record.graded} graded
+            </span>
+          </div>
+          {demo.calls.slice(0, 6).map((c) => (
+            <div key={c.id} className="mt-1 flex justify-between gap-2 text-[13px]">
+              <span>
+                {clock(c.t).slice(0, 5)} · {c.symbol} · {LANE_WORD[c.lane]}
+                {c.memoTx && (
+                  <a href={`https://solscan.io/tx/${c.memoTx}`} target="_blank" rel="noreferrer" className="ml-1 text-paper/45 underline">
+                    stamp
+                  </a>
+                )}
+              </span>
+              <span className={c.graded ? (c.graded.right ? "text-buy" : "text-sell") : "text-paper/45"}>{c.graded ? `${c.graded.pct >= 0 ? "+" : ""}${c.graded.pct}% · ${c.graded.right ? "RIGHT" : "WRONG"}` : "waiting"}</span>
+            </div>
+          ))}
+        </div>
+      )}
       {graded.length > 0 && (
         <div className="mt-4 border-t border-white/10 pt-3">
           <div className="text-[12px] font-semibold text-paper/60">Graded calls</div>

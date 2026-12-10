@@ -299,11 +299,33 @@ function BagDoor() {
     setBusy(null);
   };
 
+  const tryDemo = async () => {
+    setBusy("demo");
+    setMsg(null);
+    try {
+      const j = await post("/api/demo", {});
+      if (j.id) {
+        window.location.href = `/play?pack=${j.id}`;
+        return;
+      }
+      setMsg(j.error ?? "The demo wallet is not ready right now. Try again in a minute.");
+    } catch {
+      setMsg("We could not reach the server. Check your connection and try again.");
+    }
+    setBusy(null);
+  };
+
   if (step === "closed")
     return (
-      <button onClick={() => setStep("open")} className="font-display mt-3 w-full rounded-full py-3 text-[15px] text-gold ring-1 ring-gold/60 transition hover:bg-gold/10">
-        RUN YOUR BAG
-      </button>
+      <>
+        <button onClick={() => setStep("open")} className="font-display mt-3 w-full rounded-full py-3 text-[15px] text-gold ring-1 ring-gold/60 transition hover:bg-gold/10">
+          RUN YOUR BAG
+        </button>
+        <button onClick={tryDemo} disabled={busy !== null} className="mt-2 w-full text-center text-[13px] text-paper/60 underline decoration-white/20 underline-offset-4 hover:text-paper disabled:opacity-50">
+          {busy === "demo" ? "Loading a real wallet's yesterday…" : "No wallet? Try a real wallet's yesterday"}
+        </button>
+        {msg && <p className="mt-1 text-center text-[12px] text-sell">{msg}</p>}
+      </>
     );
 
   if (step === "practice")

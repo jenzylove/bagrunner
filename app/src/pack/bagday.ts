@@ -52,6 +52,7 @@ export type BagDay = {
   tokensFlat: number; // small holdings with no minute history, kept at a flat price
   holdMode: boolean; // true: the run holds today's bag through the day
   swapsTraced: boolean; // true when the swaps line comes from a clean trace
+  demo?: boolean; // the public demo wallet: its record shows the owner's real calls
 };
 
 const isCash = (t: string) => STABLES.has(t);
