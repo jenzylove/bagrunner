@@ -14,6 +14,13 @@ import { runnerTitle, saveRun, TITLE_AFTER, type Title } from "./titles";
 
 export function shareText(pack: RunPack, res: RunResult, url: string) {
   const strip = pack.gates.map((g, i) => (i < res.lanes.length ? LANE_EMOJI[res.lanes[i]] : "⬛")).join("");
+  const bd = pack.bagday;
+  if (bd) {
+    // a bag's day: anyone with the link plays the same real day; the Blink lets them call it first
+    const blink = `https://dial.to/?action=solana-action:${encodeURIComponent(`${url.split("/play")[0]}/api/actions/daily?run=${pack.id}`)}`;
+    const whose = bd.practice ? "my practice bag's" : bd.demo ? "a real wallet's" : "my bag's";
+    return `BAGRUNNER · I ran ${whose} real yesterday.\nHolding: ${usd(bd.startUsd)} → ${usd(bd.holdUsd)}\nGame me: ${res.caught ? "caught by the Dump" : usd(res.finalUsd)}\nme ${strip}\nCan you beat holding it? ${url}\nCall it first on Solana: ${blink}`;
+  }
   const theirs = pack.gates.map((g) => LANE_EMOJI[g.ghost]).join("");
   const head = res.caught ? `The Dump caught me at ${clock(realT(pack, res.caughtAt ?? 0))}.` : `I ran ${pack.wallet.short}'s real day.`;
   return `BAGRUNNER · ${pack.token.symbol}\n${head}\nMy bag ${usd(res.finalUsd)} · theirs ${usd(pack.ghost.final.usd)}\nThey were: ${pack.identity.title}\nme   ${strip}\nthem ${theirs}\n${url}`;

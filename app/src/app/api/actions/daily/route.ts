@@ -19,12 +19,34 @@ export async function OPTIONS() {
   return new Response(null, { headers: CORS });
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   await connection();
-  const idx = await getIndex();
-  const pack = idx?.daily ? await getPack(idx.daily) : null;
-  if (!pack) return Response.json({ message: "No daily wallet yet." }, { status: 503, headers: CORS });
+  // ?run=<id> shares any run (a player's bag, a practice bag); without it, today's Daily Wallet
+  const run = new URL(req.url).searchParams.get("run");
+  const idx = run ? null : await getIndex();
+  const pack = run ? await getPack(run) : idx?.daily ? await getPack(idx.daily) : null;
+  if (!pack) return Response.json({ message: run ? "That run was not found." : "No daily wallet yet." }, { status: run ? 404 : 503, headers: CORS });
   const base = `/api/actions/daily?run=${pack.id}`;
+  const bd = pack.bagday;
+  if (bd) {
+    const whose = bd.practice ? "A practice bag's" : "A real Solana bag's";
+    return Response.json(
+      {
+        type: "action",
+        icon: `${site()}/api/og/daily`,
+        title: `${whose} real yesterday`,
+        description: `This bag was worth ${"$" + Math.round(bd.startUsd).toLocaleString("en-US")} at the start of the day. Call it before you run it: did simply holding make money or lose it? Your call is signed on Solana with a timestamp. Then try to beat holding at ${site().replace("https://", "")}.`,
+        label: "Make your call",
+        links: {
+          actions: [
+            { type: "transaction", label: "Holding made money", href: `${base}&call=up` },
+            { type: "transaction", label: "Holding lost money", href: `${base}&call=down` },
+          ],
+        },
+      },
+      { headers: CORS },
+    );
+  }
   return Response.json(
     {
       type: "action",
