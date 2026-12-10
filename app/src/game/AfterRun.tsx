@@ -114,20 +114,6 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
     setBusy(null);
   };
 
-  const runOwn = async () => {
-    if (!account) return;
-    setBusy("own");
-    setMsg(null);
-    try {
-      // Bagday: the bag this wallet holds now, run through yesterday; an empty or tiny bag opens the practice bag door
-      const r = await post<{ id?: string; practice?: boolean }>("/api/bag", { address: account.address });
-      window.location.href = r.id ? `/play?pack=${r.id}` : "/play?bag=1";
-    } catch (e) {
-      setMsg(plain(e, "We could not build your run right now. Try again in a minute."));
-      setBusy(null);
-    }
-  };
-
   const beatPct = board && board.plays ? Math.round((board.beatThem / board.plays) * 100) : null;
 
   return (
@@ -158,7 +144,7 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
       {!account ? (
         <SignIn
           title="Connect your wallet"
-          note="Put this score on Solana and on the board, then run your bag."
+          note="Sign this score on Solana. Signed scores rank first and show your wallet."
           handoff={score && handoffToken ? `/claim?s=${score.id}&t=${handoffToken}&p=${encodeURIComponent(result.packId)}` : null}
         />
       ) : (
@@ -173,11 +159,6 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
           ) : (
             <button onClick={signScore} disabled={!score || busy !== null} className="font-display mt-3 w-full rounded-2xl bg-white/10 py-3 text-sm disabled:opacity-40">
               {busy === "sign" ? "Saving…" : "Save my score on Solana (free)"}
-            </button>
-          )}
-          {!own && !pack.bagday && (
-            <button onClick={runOwn} disabled={busy !== null} className="font-display mt-2 w-full rounded-2xl bg-gold py-4 text-ink disabled:opacity-60">
-              {busy === "own" ? "Reading your bag from CoinGecko…" : "Run your bag"}
             </button>
           )}
           <p className="mt-2 text-[10px] text-paper/40">Signed scores rank first and show your wallet. Signing is free for you: it proves who played, and the server checks the number.</p>
