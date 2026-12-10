@@ -87,3 +87,26 @@ export async function recordAll(): Promise<{ watched: number; ok: number; failed
   }
   return { watched: list.length, ok, failed };
 }
+
+/** One full pass: keep the tokens trending now on the watch list (practice bags pick from them), then record every watched token. */
+export async function recordPass() {
+  const { trendingPools } = await import("./coingecko");
+  const trending = await trendingPools(1).catch(() => []);
+  await watch(trending.slice(0, 10).map((p) => ({ token: p.token, pool: p.pool, symbol: p.name.split(" / ")[0], why: "trending" })));
+  return recordAll();
+}
+
+const LAST_KEY = "rec/last.json";
+const EVERY_SEC = 300;
+
+/**
+ * Record if the last pass is more than 5 minutes old. Called after responses on busy routes,
+ * so the record keeps going whenever anyone plays, even when the scheduled job is late.
+ */
+export async function recordIfDue(): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  const last = await readJSON<{ t: number }>(LAST_KEY);
+  if (last && now - last.t < EVERY_SEC) return;
+  await writeJSON(LAST_KEY, { t: now });
+  await recordPass().catch((e) => console.error("record pass failed", (e as Error).message));
+}

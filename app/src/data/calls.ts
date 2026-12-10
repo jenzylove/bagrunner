@@ -64,7 +64,7 @@ export async function factFor(t: { token: string; symbol: string; pool: string }
   const buyUsd = buys.reduce((s, a) => s + Number(a.volume_in_usd), 0);
   if (sellUsd >= 2000 && sellUsd > buyUsd * 1.5) return { ...base, line: `Large sellers took ${money(sellUsd)} out of ${t.symbol} in the last hour (${sells.length} trades over $500).`, source: "CoinGecko pool trades" };
   if (buyUsd >= 2000 && buyUsd > sellUsd * 1.5) return { ...base, line: `Large buyers put ${money(buyUsd)} into ${t.symbol} in the last hour (${buys.length} trades over $500).`, source: "CoinGecko pool trades" };
-  if (h1 !== null) return { ...base, line: `${t.symbol} is ${pctText(h1)} in the last hour${recent.length ? `, with ${money(sellUsd + buyUsd)} in large trades` : ", with no large trades"}.`, source: "CoinGecko pool data" };
+  if (h1 !== null) return { ...base, line: `${t.symbol} is ${Math.abs(h1) < 0.5 ? "flat" : pctText(h1)} in the last hour${recent.length ? `, with ${money(sellUsd + buyUsd)} in large trades` : ", with no large trades"}.`, source: "CoinGecko pool data" };
   return { ...base, line: `${t.symbol} has had no large trades in the last hour.`, source: "CoinGecko pool trades" };
 }
 

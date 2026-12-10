@@ -1,10 +1,12 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
+import { recordIfDue } from "@/data/recorder";
 import { factFor } from "@/data/calls";
 import { getPack } from "@/data/scores";
 
 /** Today card: one plain fact about right now for each of a bag's biggest holdings (never a forecast). */
 export async function GET(req: Request) {
   await connection();
+  after(recordIfDue);
   const id = new URL(req.url).searchParams.get("pack") ?? "";
   const pack = id ? await getPack(id) : null;
   if (!pack?.bagday) return Response.json({ error: "Run not found." }, { status: 404 });
