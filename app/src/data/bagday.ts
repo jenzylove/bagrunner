@@ -1,7 +1,8 @@
 // Builds a Bagday pack from live CoinGecko data: a wallet's holdings, its swaps and minute prices for the last 24 hours.
 import { addPaperLine, addSwapLine, buildBagDay, onPaperOnly, collapseSwaps, SOL_MINT, STABLES, type Holding, type Swap, type TokenPrices } from "@/pack/bagday";
 import type { RunPack } from "@/pack/types";
-import { cg, minuteCandles } from "./coingecko";
+import { priceSeries } from "@/pack/build";
+import { cg, minuteCandles, trendingPools } from "./coingecko";
 import { watch } from "./recorder";
 
 const NET = "solana";
@@ -139,4 +140,48 @@ export async function buildWalletDay(wallet: string, now = Math.floor(Date.now()
   addPaperLine(built.day, paper);
   await watch(prices.filter((p) => p.pool).map((p) => ({ token: p.token, pool: p.pool!, symbol: p.symbol, why: "bag" }))).catch(() => {});
   return built.pack;
+}
+
+export type PracticeChoice = { token: string; pool: string; symbol: string; reserveUsd: number; h24: number };
+
+/** Tokens a practice bag can start on: trending now, with a pool deep enough that the price is real. */
+export async function practiceChoices(): Promise<PracticeChoice[]> {
+  const pools = await trendingPools(2);
+  const seen = new Set<string>();
+  const out: PracticeChoice[] = [];
+  for (const p of pools) {
+    if (seen.has(p.token) || STABLES.has(p.token) || p.token === SOL_MINT || p.reserveUsd < 50_000) continue;
+    seen.add(p.token);
+    out.push({ token: p.token, pool: p.pool, symbol: p.name.split(" / ")[0], reserveUsd: Math.round(p.reserveUsd), h24: Math.round(p.h24 * 10) / 10 });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+/** A practice bag: $100 of pretend money in one real token, held through its real yesterday. Nothing is bought. */
+export async function buildPracticeDay(owner: string, c: PracticeChoice, now = Math.floor(Date.now() / 1000)): Promise<RunPack> {
+  const window = lastDay(now);
+  const candles = await minuteCandles(c.pool, c.token, window.start - 3600, window.end);
+  if (!candles.length) throw new Error("NO_PRICES");
+  const s = priceSeries(candles, window.start, window.end);
+  const p0 = s.close[0];
+  const p1 = s.close[s.close.length - 1];
+  if (!(p0 > 0)) throw new Error("NO_PRICES");
+  const holdingsNow: Holding[] = [{ token: c.token, symbol: c.symbol, amount: 100 / p0, priceUsd: p1, reserveUsd: c.reserveUsd }];
+  const { pack } = buildBagDay({
+    wallet: owner,
+    window,
+    holdingsNow,
+    swaps: [],
+    prices: [{ token: c.token, symbol: c.symbol, pool: c.pool, reserveUsd: c.reserveUsd, candles }],
+    builtAt: now,
+    holdMode: true,
+    practice: true,
+    label: "Practice bag",
+  });
+  // device ids share a prefix, so the id carries more of the owner and the token
+  const day = new Date(window.start * 1000).toISOString().slice(0, 13).replace("T", "-");
+  pack.id = `prac-${owner.replace(/^dev-/, "").slice(0, 12)}-${c.symbol.replace(/[^a-z0-9]/gi, "").slice(0, 10).toLowerCase() || "token"}-${day}`;
+  await watch([{ token: c.token, pool: c.pool, symbol: c.symbol, why: "practice" }]).catch(() => {});
+  return pack;
 }
