@@ -556,6 +556,8 @@ function Runner({ rt }: { rt: RtRef }) {
     <group ref={root}>
       <RunnerModel rt={rt} />
       <pointLight color="#ffd9a0" intensity={2.5} distance={6} position={[0, 2.2, -1.2]} />
+      {/* a headlight: the road ahead and what is on it stay readable, not only the far wet sheen */}
+      <pointLight color="#ffe9cc" intensity={26} distance={30} decay={1.4} position={[0, 7, -16]} />
     </group>
   );
 }
@@ -923,20 +925,20 @@ function Course({ rt }: { rt: RtRef }) {
       </instancedMesh>
       <instancedMesh ref={holes} args={[undefined, undefined, MAXH]} frustumCulled={false}>
         <circleGeometry args={[1, 28]} />
-        <meshStandardMaterial color="#050506" roughness={0.9} />
+        <meshStandardMaterial color="#120403" emissive="#ff3a0a" emissiveIntensity={0.35} roughness={0.9} />
       </instancedMesh>
       {/* the pothole's broken edge, glowing from the heat below */}
       <instancedMesh ref={lava} args={[undefined, undefined, MAXH]} frustumCulled={false}>
-        <ringGeometry args={[0.9, 1.04, 28]} />
-        <meshBasicMaterial color={glow("#ff6a1a", 2.2)} transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <ringGeometry args={[0.82, 1.08, 28]} />
+        <meshBasicMaterial color={glow("#ff6a1a", 2.6)} transparent opacity={0.95} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={debris} args={[undefined, undefined, MAXH]} frustumCulled={false}>
         <icosahedronGeometry args={[0.8, 0]} />
-        <meshStandardMaterial color="#3c3c40" roughness={1} metalness={0} flatShading />
+        <meshStandardMaterial color="#7a7680" emissive="#ff5a1a" emissiveIntensity={0.45} roughness={0.9} metalness={0} flatShading />
       </instancedMesh>
       <instancedMesh ref={warn} args={[undefined, undefined, MAXH]} frustumCulled={false}>
         <planeGeometry args={[2, 2]} />
-        <meshBasicMaterial map={soft()} color="#ff5a1a" transparent opacity={0.3} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial map={soft()} color="#ff5a1a" transparent opacity={0.6} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={coins} args={[coin.geometry, coin.material, MAXK]} frustumCulled={false} />
       {coin.extra[0] && <instancedMesh ref={coinMarks} args={[coin.extra[0].geometry, coin.extra[0].material, MAXK]} frustumCulled={false} />}
