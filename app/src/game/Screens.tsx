@@ -318,7 +318,9 @@ function BagDoor() {
     try {
       const j = await post("/api/demo", {});
       if (j.id) {
-        window.location.href = `/play?pack=${j.id}`;
+        // the builder's private link carries a key, so their demo calls count on the demo record
+        const key = new URLSearchParams(window.location.search).get("key");
+        window.location.href = `/play?pack=${j.id}${key ? `&key=${encodeURIComponent(key)}` : ""}`;
         return;
       }
       setMsg(j.error ?? "The demo wallet is not ready right now. Try again in a minute.");
