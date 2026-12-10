@@ -1,7 +1,7 @@
 # BAGRUNNER: Product Requirements
 
 **Hackathon:** Long Tail, CoinGecko API x Superteam (Solana)
-**Track:** Consumer Apps (one project, one track)
+**Track:** Analytics, Data & Media (one project, one track)
 **Deadline:** 15 Dec 2026, 23:59 UTC (Superteam Earn). Results 22 Dec.
 **Live:** https://bagrunner.jdollar.site
 
@@ -245,7 +245,7 @@ Server side (Node / TypeScript)
 - [ ] Live link, public repo
 - [ ] README: setup, `.env.example`, "How CoinGecko API is used", "How Solana is used", 2 to 4 screenshots or GIFs, Sources
 - [ ] Video under 3 minutes, public, own voice
-- [ ] Submitted on Superteam Earn, Consumer track only
+- [ ] Submitted on Superteam Earn, Analytics, Data & Media track only
 - [ ] X post tagging @coingecko_api and @superteam
 - [x] Analyst API key claimed
 
