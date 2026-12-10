@@ -87,8 +87,11 @@ export type RunPack = {
   bag: Bag & { startPrice: number; startUsd: number; tokenPct: number };
   rules: Rules;
   gates: Gate[];
-  ghost: { trades: Trade[]; final: Bag & { usd: number } };
+  /** path: the real bag value per minute, when the ghost is a whole bag rather than one token (Bagday). */
+  ghost: { trades: Trade[]; final: Bag & { usd: number }; path?: number[] };
   identity: Identity;
   drama: number;
   sources: string[];
+  /** Present on Bagday packs: the whole bag's real day, for the digest. */
+  bagday?: import("./bagday").BagDay;
 };

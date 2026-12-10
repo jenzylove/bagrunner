@@ -250,6 +250,15 @@ export function applyLane(bag: Bag, lane: Lane, price: number, reserveUsd: numbe
 
 export const bagUsd = (b: Bag, price: number) => b.tokens * price + b.cash;
 
+/** The real wallet's bag in dollars at time t: the recorded path for a whole bag (Bagday), else its trades replayed on this token. */
+export function ghostUsdAt(p: Pick<RunPack, "bag" | "ghost" | "prices">, t: number): number {
+  if (p.ghost.path?.length) {
+    const i = Math.floor((t - p.prices.t0) / 60) - 1;
+    return p.ghost.path[Math.min(Math.max(i, 0), p.ghost.path.length - 1)];
+  }
+  return bagUsd(replayTrades({ tokens: p.bag.tokens, cash: p.bag.cash }, p.ghost.trades.filter((x) => x.t <= t)), priceBefore(p.prices, t));
+}
+
 /** A lane that cannot trade (sell with no tokens, buy with no cash) plays exactly like HOLD. */
 export function effectiveLane(bag: Bag, lane: Lane, price: number): Lane {
   if (lane === -1 && bag.tokens * price < 0.01) return 0;

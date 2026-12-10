@@ -5,7 +5,7 @@ import { PerformanceMonitor, Preload } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import dynamic from "next/dynamic";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyLane, bagUsd, priceBefore, replayTrades } from "@/pack/build";
+import { applyLane, bagUsd, ghostUsdAt, priceBefore, replayTrades } from "@/pack/build";
 import type { Bag, Lane, RunPack } from "@/pack/types";
 import * as THREE from "three";
 import { Sound } from "./audio";
@@ -448,7 +448,7 @@ function countRecentHits(r: Runtime) {
 
 /** Their real bag at a moment: their actual trades up to then, valued at the price then. */
 function theirBagAt(p: RunPack, t: number) {
-  return bagUsd(replayTrades({ tokens: p.bag.tokens, cash: p.bag.cash }, p.ghost.trades.filter((x) => x.t <= t)), priceBefore(p.prices, t));
+  return ghostUsdAt(p, t);
 }
 
 /** What a gate choice was worth in dollars by the next decision: against holding when right, against the best lane when wrong. */

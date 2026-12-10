@@ -2,7 +2,7 @@
 
 // Split replay after the run: the real price over the whole day, and two bags racing on it, yours and theirs.
 import { useEffect, useMemo, useState } from "react";
-import { bagUsd, priceBefore, replayTrades } from "@/pack/build";
+import { ghostUsdAt, priceBefore } from "@/pack/build";
 import type { Lane, RunPack } from "@/pack/types";
 import type { RunResult } from "./Game";
 import { LANE_NAME, usd } from "./format";
@@ -25,8 +25,7 @@ export function Replay({ pack, result }: { pack: RunPack; result: RunResult }) {
       return f.usd;
     });
     // theirs: their real trades replayed up to each moment
-    const bag0 = { tokens: pack.bag.tokens, cash: pack.bag.cash };
-    const theirs = ts.map((t) => bagUsd(replayTrades(bag0, pack.ghost.trades.filter((x) => x.t <= t)), priceBefore(pack.prices, t)));
+    const theirs = ts.map((t) => ghostUsdAt(pack, t));
     const price = ts.map((t) => priceBefore(pack.prices, t));
     const caughtT = result.caughtAt !== null ? realT(pack, result.caughtAt) : null;
     return { ts, mine, theirs, price, caughtT };
