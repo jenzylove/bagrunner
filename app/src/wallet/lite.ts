@@ -15,17 +15,65 @@ export const LITE_LABEL: Record<LiteWallet, string> = { phantom: "Phantom", solf
 export const liteWalletsHere = (): LiteWallet[] => (["phantom", "solflare"] as LiteWallet[]).filter((w) => !!provider(w));
 export const isPhoneLite = () => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-/** Ask the wallet for its address. Throws a plain sentence when the person says no. */
-export async function connectLite(w: LiteWallet): Promise<string> {
-  const p = provider(w);
-  if (!p) throw new Error(`${LITE_LABEL[w]} is not in this browser.`);
+type StdWallet = { name: string; features: Record<string, unknown>; accounts?: readonly { address: string }[] };
+
+/** Wallets that announce themselves through Wallet Standard (Phantom, Solflare, Backpack all do). */
+function standardWallet(name: string): StdWallet | null {
+  if (typeof window === "undefined") return null;
+  const found: StdWallet[] = [];
+  const api = { register: (...ws: StdWallet[]) => (found.push(...ws), () => {}) };
   try {
-    const r = await p.connect();
-    return r.publicKey.toString();
-  } catch {
-    throw new Error("The wallet did not connect. Try again.");
-  }
+    window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: api }));
+  } catch {}
+  const nav = (window.navigator as unknown as { wallets?: unknown }).wallets;
+  if (Array.isArray(nav)) for (const cb of nav) if (typeof cb === "function") try { cb(api); } catch {}
+  return found.find((w) => w.name.toLowerCase() === name.toLowerCase() && "standard:connect" in w.features) ?? null;
 }
+
+/** Turn a wallet's error into one plain sentence the player can act on. */
+export function walletReason(w: LiteWallet, e: unknown): string {
+  const n = LITE_LABEL[w];
+  const code = (e as { code?: number })?.code;
+  const text = String((e as { message?: string })?.message ?? "").toLowerCase();
+  if (code === 4001 || text.includes("reject") || text.includes("denied") || text.includes("cancel")) return `You closed the ${n} window. Tap Connect again and approve.`;
+  if (code === -32002 || text.includes("pending") || text.includes("already")) return `${n} already has a request waiting. Click the ${n} icon in your browser bar to finish it.`;
+  if (text === "timeout") return `${n} did not open. Click the ${n} icon in your browser bar, unlock it, then tap Connect again.`;
+  return `${n} did not connect. Unlock ${n} from your browser bar, then tap Connect again.`;
+}
+
+const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+
+/** Connect and return the address. Tries the injected wallet first, then Wallet Standard. Throws a plain sentence. */
+export async function walletAddress(w: LiteWallet): Promise<string> {
+  const p = provider(w);
+  const std = standardWallet(LITE_LABEL[w]);
+  if (!p && !std) throw new Error(`${LITE_LABEL[w]} is not in this browser.`);
+  let first: unknown = null;
+  if (p) {
+    try {
+      const r = (await withTimeout(p.connect(), 25000)) as { publicKey?: { toString(): string } } | undefined;
+      const key = r?.publicKey ?? p.publicKey;
+      if (key) return key.toString();
+    } catch (e) {
+      first = e;
+      if ((e as { code?: number })?.code === 4001) throw new Error(walletReason(w, e));
+    }
+  }
+  if (std) {
+    try {
+      const f = std.features["standard:connect"] as { connect(): Promise<{ accounts: readonly { address: string }[] }> };
+      const r = await withTimeout(f.connect(), 25000);
+      const a = r.accounts[0]?.address ?? std.accounts?.[0]?.address;
+      if (a) return a;
+    } catch (e) {
+      first = first ?? e;
+    }
+  }
+  throw new Error(walletReason(w, first));
+}
+
+/** Ask the wallet for its address. Throws a plain sentence when it does not connect. */
+export const connectLite = walletAddress;
 
 /** On a phone, open this page inside the wallet app's browser, where the wallet can connect. */
 export function openInWalletLite(w: LiteWallet, path: string) {

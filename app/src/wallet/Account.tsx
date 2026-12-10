@@ -5,6 +5,7 @@
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { useSignTransaction, useWallets } from "@privy-io/react-auth/solana";
 import { Transaction } from "@solana/web3.js";
+import { walletAddress } from "@/wallet/lite";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 export type WalletName = "phantom" | "solflare";
@@ -106,18 +107,10 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
 
   const connectWallet = useCallback(async (w: WalletName) => {
     setError(null);
-    const p = provider(w);
-    if (!p) {
-      setError(`${WALLET_LABEL[w]} is not in this browser.`);
-      return;
-    }
     try {
-      const r = (await p.connect()) as { publicKey?: { toString(): string } } | undefined;
-      const key = r?.publicKey ?? p.publicKey;
-      if (!key) throw new Error("no key");
-      setAccount({ address: key.toString(), kind: w });
-    } catch {
-      setError(`${WALLET_LABEL[w]} did not connect.`);
+      setAccount({ address: await walletAddress(w), kind: w });
+    } catch (e) {
+      setError((e as Error).message);
     }
   }, []);
 

@@ -138,7 +138,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
             <div className="text-paper/75">Clue 15 · Peek 25 · Answer 40</div>
           </div>
           <div>
-            <div className="font-semibold text-dump">Holes</div>
+            <div className="font-semibold text-dump">Holes and slabs</div>
             <div className="text-paper/75">Swipe up to jump them</div>
           </div>
         </div>

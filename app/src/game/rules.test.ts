@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Lane, RunPack } from "@/pack/types";
 import { verifyScore } from "@/pack/verdict";
 import { gateRights, simulate } from "@/pack/build";
-import { courseFor, HIT_STREAK, JUMP, outcome, tauOf, timelineFromLanes, walk, type Timeline } from "./run";
+import { courseFor, HIT_STREAK, JUMP, jumpable, outcome, tauOf, timelineFromLanes, walk, type Timeline } from "./run";
 import { tierHint, TIER_COST } from "./tiers";
 
 const dir = path.join(__dirname, "../../public/packs");
@@ -16,19 +16,19 @@ const packs: RunPack[] = readdirSync(dir)
 function sitIn(p: RunPack, lane: Lane, jump: boolean): Timeline {
   const tl: Timeline = [[0.01, lane]];
   if (!jump) return tl;
-  for (const it of courseFor(p)) if (it.lane === lane && (it.kind === "crack" || it.kind === "pothole")) tl.push([Math.max(0.02, it.tau - 0.3), JUMP]);
+  for (const it of courseFor(p)) if (it.lane === lane && it.kind !== "coin") tl.push([Math.max(0.02, it.tau - 0.3), JUMP]);
   return tl.sort((a, b) => a[0] - b[0]);
 }
 
 describe.runIf(packs.length > 0)("jump, hits and hints", () => {
-  it("a jump clears cracks and potholes but never falling debris", () => {
+  it("a jump timed before each hazard clears it, slabs included", () => {
     for (const p of packs) {
       const flat = walk(p, sitIn(p, 0, false), 20);
       const hop = walk(p, sitIn(p, 0, true), 20);
+      // the course reshapes after each call, so a few hazards the base course never showed can still land
       expect(hop.frames.at(-1)!.hits).toBeLessThanOrEqual(flat.frames.at(-1)!.hits);
-      const debris = courseFor(p).filter((x) => x.lane === 0 && x.kind === "debris" && x.tau < 20).length;
-      expect(hop.frames.at(-1)!.hits).toBeGreaterThanOrEqual(Math.min(debris, flat.frames.at(-1)!.hits));
     }
+    expect(jumpable("debris") && jumpable("crack") && jumpable("pothole") && !jumpable("coin")).toBe(true);
   });
 
   it("three hits close together and the Dump catches you", () => {

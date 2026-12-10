@@ -8,7 +8,7 @@ import { isPhone, openInWallet, useAccount, WALLET_LABEL, walletsHere, type Wall
 const WALLET_STYLE: Record<WalletName, string> = { phantom: "bg-[#ab9ff2] text-ink", solflare: "bg-[#fc7227] text-ink" };
 
 export function SignIn({ title, note, handoff }: { title: string; note: string; handoff: string | null }) {
-  const { privyEnabled, connectWallet, loginPrivy } = useAccount();
+  const { privyEnabled, connectWallet, loginPrivy, error } = useAccount();
   const [here] = useState<WalletName[]>(() => (typeof window === "undefined" ? [] : walletsHere()));
   const phone = typeof window !== "undefined" && isPhone();
 
@@ -41,6 +41,11 @@ export function SignIn({ title, note, handoff }: { title: string; note: string; 
               Solflare
             </a>
             , then come back.
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-center text-[13px] text-sell">
+            {error}
           </p>
         )}
         {phone && handoff && here.length === 0 && <p className="text-center text-[11px] text-paper/50">This run opens inside the wallet app, ready to save.</p>}

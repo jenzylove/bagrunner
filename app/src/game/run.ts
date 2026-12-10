@@ -38,7 +38,7 @@ type P = Pick<RunPack, "id" | "bag" | "gates" | "prices" | "pool" | "rules" | "w
 
 /** A jump in the timeline: [game second, JUMP]. Lane switches are [game second, lane]. */
 export const JUMP = 9;
-/** Game seconds the runner is in the air after a jump: cracks and potholes under it are cleared. */
+/** Game seconds the runner is in the air after a jump: any hazard under it is cleared. */
 export const JUMP_AIR = 0.62;
 export type Mark = Lane | typeof JUMP;
 
@@ -63,8 +63,8 @@ export function airborne(tl: Timeline, tau: number): boolean {
   return false;
 }
 
-/** Hazards a jump clears. Falling debris has to be dodged by changing lanes. */
-export const jumpable = (kind: HazardKind | "coin") => kind === "crack" || kind === "pothole";
+/** Hazards a jump clears: cracks, lava holes and the concrete slabs (the runner clears them on screen, so the rule does too). */
+export const jumpable = (kind: HazardKind | "coin") => kind !== "coin";
 
 /** A timeline that sits in each gate's chosen lane from half a second before it. For tests and tools. */
 export function timelineFromLanes(p: Pick<RunPack, "gates" | "window">, lanes: Lane[]): Timeline {
