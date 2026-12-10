@@ -10,6 +10,14 @@ import { clock, usd } from "./format";
 import { connectLite, deviceId, isPhoneLite, LITE_LABEL, liteWalletsHere, openInWalletLite, type LiteWallet } from "@/wallet/lite";
 
 export function Title({ onStart }: { onStart: () => void }) {
+  // the honest number, recomputed live from every curated real wallet day
+  const [truth, setTruth] = useState<{ wallets: number; moves: number; right: number; beatHold: number } | null>(null);
+  useEffect(() => {
+    fetch("/api/truth")
+      .then((r) => r.json())
+      .then((j) => typeof j.moves === "number" && setTruth(j))
+      .catch(() => {});
+  }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === " " || e.key === "Enter") {
@@ -26,6 +34,11 @@ export function Title({ onStart }: { onStart: () => void }) {
         BAG<span className="text-gold">RUNNER</span>
       </span>
       <span className="mt-4 text-sm text-paper/70 sm:text-base">Run a real Solana wallet&apos;s real day.</span>
+      {truth && truth.moves > 0 && (
+        <span className="rise mt-3 max-w-[22rem] px-6 text-center text-[13px] leading-snug text-paper/55 sm:max-w-none sm:text-sm">
+          Real traders called it right {truth.right} times out of {truth.moves}. Only {truth.beatHold} of {truth.wallets} beat simply holding.
+        </span>
+      )}
       <span className="font-display mt-14 animate-pulse text-lg tracking-wide text-paper sm:text-xl">TAP TO START</span>
     </button>
   );
