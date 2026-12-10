@@ -1,6 +1,6 @@
 "use client";
 
-import { CoinGeckoBadge } from "./CoinGecko";
+import { CoinGeckoCredit } from "./CoinGecko";
 import { PerformanceMonitor, Preload } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import dynamic from "next/dynamic";
@@ -259,18 +259,21 @@ export default function Game({
         <Finish pack={pack} result={result} onAgain={start} scoreId={scoreId} startRevealed={!!resume} own={own} train={train} cta={<AfterRun key={runId} pack={pack} result={result} own={own} onScore={setScoreId} restored={resume && resume.scoreId === scoreId ? resume : null} />} />
       )}
 
-      <button
-        className="pointer-events-auto absolute bottom-2 left-3 z-30 rounded-full bg-ink/80 px-2.5 py-1 text-[11px] text-paper/60 hover:text-paper"
-        onClick={() => {
-          setMuted((m) => !m);
-          sound?.setMuted(!muted);
-        }}
-        aria-label={muted ? "Sound on" : "Sound off"}
-      >
-        {muted ? "🔇 sound off" : "🔊 sound on"}
-      </button>
+      {/* one flat bar along the bottom: sound and the data credit, sitting on the scene */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-center justify-between bg-gradient-to-t from-ink/85 via-ink/40 to-transparent px-4 pt-6 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
+        <button
+          className="pointer-events-auto text-[11px] text-paper/55 hover:text-paper"
+          onClick={() => {
+            setMuted((m) => !m);
+            sound?.setMuted(!muted);
+          }}
+          aria-label={muted ? "Sound on" : "Sound off"}
+        >
+          {muted ? "🔇 Sound off" : "🔊 Sound on"}
+        </button>
+        <CoinGeckoCredit />
+      </div>
       {showFps && <FpsMeter dpr={dpr} lite={lite} />}
-      <CoinGeckoBadge className="absolute right-3 bottom-2 z-30 bg-ink/80" />
     </main>
   );
 }

@@ -15,3 +15,14 @@ export function CoinGeckoBadge({ label = "Data by CoinGecko", className = "" }: 
     </a>
   );
 }
+
+/** The same credit, flat: part of the bottom bar rather than a badge on top of it. */
+export function CoinGeckoCredit({ className = "" }: { className?: string }) {
+  return (
+    <a href={CG_URL} target="_blank" rel="noreferrer" className={`pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] text-paper/55 transition hover:text-paper ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/coingecko-mark.png" alt="CoinGecko" width={14} height={14} className="h-3.5 w-3.5 rounded-full" />
+      Data by CoinGecko
+    </a>
+  );
+}

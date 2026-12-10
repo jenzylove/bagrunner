@@ -76,3 +76,24 @@ body {
 @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
 .fade-out { animation: flash 0.7s ease-out forwards; }
 .flash { animation: flash 0.5s ease-out both; }
+
+/* title: the name arrives alone, letter by letter, then the rest fades in */
+@keyframes letter-in {
+  from { transform: translateY(0.45em) scale(0.96); opacity: 0; filter: blur(6px); }
+  to { transform: none; opacity: 1; filter: none; }
+}
+.letter-in { display: inline-block; animation: letter-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* once the letters land, a warm glow passes over RUNNER */
+@keyframes gold-glow {
+  0% { filter: drop-shadow(0 0 0 rgba(255, 200, 61, 0)); }
+  45% { filter: drop-shadow(0 0 22px rgba(255, 200, 61, 0.85)); }
+  100% { filter: drop-shadow(0 0 8px rgba(255, 200, 61, 0.25)); }
+}
+.gold-glow { animation: gold-glow 1.4s ease-out 0.75s both; }
+@keyframes soft-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.soft-in { animation: soft-in 0.7s ease-out both; }
+@keyframes breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.breathe { animation: breathe 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .letter-in, .gold-glow, .soft-in, .breathe { animation: none; opacity: 1; filter: none; transform: none; }
+}
