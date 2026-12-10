@@ -10,6 +10,7 @@ import { gateRights } from "@/pack/build";
 import { realT } from "./run";
 import { Replay } from "./Replay";
 import { TodayCard } from "./TodayCard";
+import { CrowdCard } from "./Crowd";
 import { runnerTitle, saveRun, TITLE_AFTER, type Title } from "./titles";
 
 export function shareText(pack: RunPack, res: RunResult, url: string) {
@@ -155,6 +156,8 @@ export function Finish({
         {bd && <TodayCard pack={pack} />}
 
         {own && !bd && <MirrorReport pack={pack} result={result} />}
+
+        {result.lanes.length > 0 && <CrowdCard pack={pack} lanes={result.lanes} scoreId={scoreId} isPublic={!own && !bd && !/^(own|bag|prac|demo)-/.test(pack.id)} />}
 
         {train && trainList && (
           <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10">
