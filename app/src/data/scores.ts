@@ -105,7 +105,7 @@ export async function submitScore(input: { packId: string; timeline: unknown; cl
   else stats.finished++;
   await writeJSON("stats.json", stats);
   // the crowd, the player's profile and the week's report learn from every verified run
-  const key = validKey(input.device) ? input.device : player;
+  const key = typeof input.device === "string" && input.device.startsWith("dev-") && validKey(input.device) ? input.device : player;
   await recordRun({ pack, scoreId: entry.id, lanes: entry.lanes, finalUsd: entry.finalUsd, caught: entry.caught, key, at: entry.at }).catch((e) => console.error("recordRun", e));
   const rank = board.entries.findIndex((e) => e.id === entry.id) + 1;
   return { ok: true as const, entry: publicEntry(entry), claimToken: entry.claimToken, rank: rank || null, board: { plays: board.plays, beatThem: board.beatThem } };
