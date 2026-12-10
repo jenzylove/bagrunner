@@ -57,7 +57,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
         )}
         {bd ? (
           <>
-            <div className="text-[12px] font-semibold uppercase tracking-wider text-gold">{bd.practice ? "Practice bag · pretend money" : "Your bag · yesterday"}</div>
+            <div className="text-[12px] font-semibold uppercase tracking-wider text-gold">{bd.practice ? "Practice bag · pretend money" : bd.demo ? "A real wallet · yesterday" : "Your bag · yesterday"}</div>
             <p className="mt-1 text-[22px] font-semibold leading-snug sm:text-[26px]">
               {bd.practice ? (
                 <>
@@ -65,7 +65,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
                 </>
               ) : (
                 <>
-                  The bag you hold now was worth <span className="text-gold">{usd(bd.startUsd)}</span> at {clock(pack.window.start)} yesterday.
+                  {bd.demo ? "This real wallet's bag" : "The bag you hold now"} was worth <span className="text-gold">{usd(bd.startUsd)}</span> at {clock(pack.window.start)} yesterday.
                 </>
               )}{" "}
               Beat simply holding it.
@@ -322,7 +322,7 @@ function BagDoor() {
           RUN YOUR BAG
         </button>
         <button onClick={tryDemo} disabled={busy !== null} className="mt-2 w-full text-center text-[13px] text-paper/60 underline decoration-white/20 underline-offset-4 hover:text-paper disabled:opacity-50">
-          {busy === "demo" ? "Loading a real wallet's yesterday…" : "No wallet? Try a real wallet's yesterday"}
+          {busy === "demo" ? "Loading a real wallet’s yesterday…" : "No wallet? Try a real wallet’s yesterday"}
         </button>
         {msg && <p className="mt-1 text-center text-[12px] text-sell">{msg}</p>}
       </>
@@ -354,7 +354,7 @@ function BagDoor() {
   return (
     <div className="mt-4 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
       <div className="text-[15px] font-semibold">Run your bag</div>
-      <p className="mt-1 text-[13px] text-paper/65">The bag you hold now, run through yesterday on real prices. Then make today&apos;s call.</p>
+      <p className="mt-1 text-[13px] text-paper/65">The bag you hold now, run through yesterday on real prices. Then make today’s call.</p>
       <div className="mt-3 grid gap-2">
         {wallets.length > 0
           ? wallets.map((w) => (

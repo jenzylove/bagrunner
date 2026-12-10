@@ -331,7 +331,7 @@ function BagDigest({ pack }: { pack: RunPack }) {
   const change = bd.startUsd > 0 ? (bd.holdUsd / bd.startUsd - 1) * 100 : 0;
   return (
     <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-2 ring-gold/70">
-      <div className="text-[12px] font-semibold uppercase tracking-wider text-paper/60">{bd.practice ? "Your practice bag yesterday" : "Your bag yesterday"}</div>
+      <div className="text-[12px] font-semibold uppercase tracking-wider text-paper/60">{bd.practice ? "Your practice bag yesterday" : bd.demo ? "This wallet yesterday" : "Your bag yesterday"}</div>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
         <span className="wide text-[clamp(1.4rem,6vw,2.4rem)] leading-none">
           {usd(bd.startUsd)} <span className="text-paper/40">→</span> <span className={bd.holdUsd >= bd.startUsd ? "text-buy" : "text-sell"}>{usd(bd.holdUsd)}</span>
@@ -347,7 +347,7 @@ function BagDigest({ pack }: { pack: RunPack }) {
           </li>
         ))}
       </ul>
-      {bd.tokensFlat > 0 && <p className="mt-3 text-[12px] text-paper/45">{bd.tokensFlat} small holding{bd.tokensFlat === 1 ? "" : "s"} with no minute chart kept at today&apos;s price.</p>}
+      {bd.tokensFlat > 0 && <p className="mt-3 text-[12px] text-paper/45">{bd.tokensFlat} small holding{bd.tokensFlat === 1 ? "" : "s"} with no minute chart kept at today’s price.</p>}
     </div>
   );
 }
