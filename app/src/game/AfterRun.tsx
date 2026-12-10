@@ -117,8 +117,9 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
     setBusy("own");
     setMsg(null);
     try {
-      const { id } = await post<{ id: string }>("/api/own", { address: account.address });
-      window.location.href = `/play?pack=${id}&own=1`;
+      // Bagday: the bag this wallet holds now, run through yesterday; an empty or tiny bag opens the practice bag door
+      const r = await post<{ id?: string; practice?: boolean }>("/api/bag", { address: account.address });
+      window.location.href = r.id ? `/play?pack=${r.id}` : "/play?bag=1";
     } catch (e) {
       setMsg(plain(e, "We could not build your run right now. Try again in a minute."));
       setBusy(null);
@@ -129,6 +130,8 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
 
   return (
     <div className="flex flex-col gap-3">
+      {/* a bag's day has one player: no leaderboard */}
+      {!pack.bagday && (
       <div className="glass rise rounded-3xl p-4 sm:p-5">
         <div className="flex items-baseline justify-between cond text-[11px] text-paper/65">
           <span>LEADERBOARD · THIS WALLET DAY</span>
@@ -148,11 +151,12 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
           {!board && <div className="text-xs text-paper/40">Loading…</div>}
         </div>
       </div>
+      )}
 
       {!account ? (
         <SignIn
           title="Connect your wallet"
-          note="Put this score on Solana and on the board, then run your own wallet."
+          note="Put this score on Solana and on the board, then run your bag."
           handoff={score && handoffToken ? `/claim?s=${score.id}&t=${handoffToken}&p=${encodeURIComponent(result.packId)}` : null}
         />
       ) : (
@@ -169,9 +173,9 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
               {busy === "sign" ? "Saving…" : "Save my score on Solana (free)"}
             </button>
           )}
-          {!own && (
+          {!own && !pack.bagday && (
             <button onClick={runOwn} disabled={busy !== null} className="font-display mt-2 w-full rounded-2xl bg-gold py-4 text-ink disabled:opacity-60">
-              {busy === "own" ? "Reading your last 3 days from CoinGecko…" : "Run your wallet"}
+              {busy === "own" ? "Reading your bag from CoinGecko…" : "Run your bag"}
             </button>
           )}
           <p className="mt-2 text-[10px] text-paper/40">Signed scores rank first and show your wallet. Signing is free for you: it proves who played, and the server checks the number.</p>

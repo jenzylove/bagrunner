@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import type { RunPack } from "@/pack/types";
 import { LEAK_LABEL, type LeakKind } from "@/pack/verdict";
 import { clock, usd } from "./format";
+import { connectLite, deviceId, isPhoneLite, LITE_LABEL, liteWalletsHere, openInWalletLite, type LiteWallet } from "@/wallet/lite";
 
 export function Title({ onStart }: { onStart: () => void }) {
   useEffect(() => {
@@ -42,6 +43,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
     return () => window.removeEventListener("keydown", k);
   }, [onRun, ready]);
   const sym = pack.token.symbol.toUpperCase();
+  const bd = pack.bagday;
   const who = own ? "You" : "This trader";
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-ink/40 p-4 sm:p-8">
@@ -53,11 +55,39 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
             Training: {LEAK_LABEL[train].toLowerCase()}. This real day tests {TRAIN_LINE[train]}.
           </div>
         )}
-        <p className="text-[22px] font-semibold leading-snug sm:text-[26px]">
-          {holding(who, pack.bag, sym)} at {clock(pack.window.start)}.{" "}
-          {own ? "Run your own next 24 hours. Beat yourself." : "Trade their next 24 hours. Beat them."}
-        </p>
-        <div className="mt-3 flex items-center gap-2 text-[12px] text-paper/55">
+        {bd ? (
+          <>
+            <div className="text-[12px] font-semibold uppercase tracking-wider text-gold">{bd.practice ? "Practice bag · pretend money" : "Your bag · yesterday"}</div>
+            <p className="mt-1 text-[22px] font-semibold leading-snug sm:text-[26px]">
+              {bd.practice ? (
+                <>
+                  <span className="text-gold">$100</span> of <span className="text-gold">{bd.contributions[0]?.symbol ?? "it"}</span>, held through its real yesterday from {clock(pack.window.start)}.
+                </>
+              ) : (
+                <>
+                  The bag you hold now was worth <span className="text-gold">{usd(bd.startUsd)}</span> at {clock(pack.window.start)} yesterday.
+                </>
+              )}{" "}
+              Beat simply holding it.
+            </p>
+            {!bd.practice && bd.contributions.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
+                {bd.contributions.slice(0, 5).map((c) => (
+                  <span key={c.token} className="rounded-full bg-white/5 px-2.5 py-1 text-paper/80 ring-1 ring-white/10">
+                    {c.symbol}
+                  </span>
+                ))}
+                {bd.contributions.length > 5 && <span className="px-1 py-1 text-paper/50">+{bd.contributions.length - 5} more</span>}
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="text-[22px] font-semibold leading-snug sm:text-[26px]">
+            {holding(who, pack.bag, sym)} at {clock(pack.window.start)}.{" "}
+            {own ? "Run your own next 24 hours. Beat yourself." : "Trade their next 24 hours. Beat them."}
+          </p>
+        )}
+        {!bd && <div className="mt-3 flex items-center gap-2 text-[12px] text-paper/55">
           {pack.token.image && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={pack.token.image} alt="" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.visibility = "hidden")} className="h-5 w-5 rounded-full" />
@@ -65,7 +95,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
           <span>
             Wallet {pack.wallet.short} · {pack.pool.dex}
           </span>
-        </div>
+        </div>}
         <div className="mt-3 flex items-center gap-2 text-[12px] text-paper/60">
           <CoinGeckoBadge label="Real data from CoinGecko" />
           <span>Real price, pool and trades</span>
@@ -77,7 +107,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
               <span className="text-sell">⬅ SELL</span> <span className="text-paper/40">·</span> <span className="text-paper">⬆ HOLD</span> <span className="text-paper/40">·</span>{" "}
               <span className="text-buy">➡ BUY MORE</span>
             </div>
-            <div className="mt-0.5 text-paper/80">At each real moment, pick a lane.</div>
+            <div className="mt-0.5 text-paper/80">{bd ? "At each of the day's big moments: cash out half, sit tight, or put half your cash back in." : "At each real moment, pick a lane."}</div>
           </li>
         </ul>
         {/* the rules in four short cells, so the whole card fits one phone screen */}
@@ -107,12 +137,12 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
         >
           {ready ? "RUN" : "Loading the city…"}
         </button>
-        {!own && <OwnWallet />}
+        {!own && !bd && <BagDoor />}
         <div className="mt-4 flex justify-between text-[12px] text-paper/55">
           <Link href="/proof" className="hover:text-paper">
             How it works
           </Link>
-          {!own && mode !== "trenches" && (
+          {!own && !bd && mode !== "trenches" && (
             <a href="/play?mode=trenches" className="hover:text-dump">
               Too easy? Run the Trenches →
             </a>
@@ -185,53 +215,155 @@ function holding(who: string, bag: RunPack["bag"], sym: string) {
   );
 }
 
-/** Paste any Solana wallet (your own, or one you follow) and run its last busy day. No sign in. */
-function OwnWallet() {
-  const [open, setOpen] = useState(false);
+type Choice = { token: string; symbol: string; h24: number };
+
+const post = async (url: string, body: unknown) => {
+  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return (await res.json().catch(() => ({}))) as { id?: string; error?: string; practice?: boolean; reason?: string };
+};
+
+/**
+ * The door to Bagday: connect a wallet (or paste an address) and the bag you hold now runs through yesterday.
+ * An empty or tiny wallet gets a practice bag: $100 of pretend money in a token trending now.
+ */
+function BagDoor() {
+  // back from a wallet app's browser (?bag=1): the door starts open
+  const [step, setStep] = useState<"closed" | "open" | "practice">(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("bag") === "1" ? "open" : "closed"));
   const [addr, setAddr] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [owner, setOwner] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const go = async () => {
-    const a = addr.trim();
-    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)) return setMsg("That does not look like a Solana wallet address.");
-    setBusy(true);
-    setMsg(null);
+  const [choices, setChoices] = useState<Choice[] | null>(null);
+  const [wallets] = useState<LiteWallet[]>(() => liteWalletsHere());
+  const phone = typeof window !== "undefined" && isPhoneLite();
+
+  const openPractice = async (who: string | null, why: string | null) => {
+    setOwner(who);
+    setStep("practice");
+    setMsg(why);
     try {
-      const res = await fetch("/api/own", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: a }) });
-      const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
-      if (j.id) {
-        window.location.href = `/play?pack=${j.id}&own=1`;
-        return;
-      }
-      setMsg(j.error || "We could not build that run right now. Try again in a minute.");
+      const j = (await fetch("/api/practice/choices").then((r) => r.json())) as { choices?: Choice[]; error?: string };
+      if (j.choices?.length) setChoices(j.choices);
+      else setMsg(j.error ?? "We could not load trending tokens right now. Try again in a minute.");
     } catch {
       setMsg("We could not reach the server. Check your connection and try again.");
     }
-    setBusy(false);
   };
-  if (!open)
+
+  const runBag = async (address: string) => {
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) return setMsg("That does not look like a Solana wallet address.");
+    setBusy("bag");
+    setMsg(null);
+    try {
+      const j = await post("/api/bag", { address });
+      if (j.id) {
+        try {
+          localStorage.setItem("bagrunner.mybag", JSON.stringify({ address }));
+        } catch {}
+        window.location.href = `/play?pack=${j.id}`;
+        return;
+      }
+      if (j.practice) {
+        setBusy(null);
+        return openPractice(address, j.reason ?? null);
+      }
+      setMsg(j.error ?? "We could not build your bag right now. Try again in a minute.");
+    } catch {
+      setMsg("We could not reach the server. Check your connection and try again.");
+    }
+    setBusy(null);
+  };
+
+  const connect = async (w: LiteWallet) => {
+    setMsg(null);
+    try {
+      await runBag(await connectLite(w));
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+
+  const startPractice = async (c: Choice) => {
+    setBusy(c.token);
+    setMsg(null);
+    try {
+      const j = await post("/api/practice", { owner: owner ?? deviceId(), token: c.token });
+      if (j.id) {
+        window.location.href = `/play?pack=${j.id}`;
+        return;
+      }
+      setMsg(j.error ?? "We could not build that practice bag right now. Try another token.");
+    } catch {
+      setMsg("We could not reach the server. Check your connection and try again.");
+    }
+    setBusy(null);
+  };
+
+  if (step === "closed")
     return (
-      <button onClick={() => setOpen(true)} className="mt-3 w-full rounded-full py-2.5 text-[14px] font-semibold text-paper/85 ring-1 ring-white/15 transition hover:bg-white/5">
-        Run your own wallet instead
+      <button onClick={() => setStep("open")} className="font-display mt-3 w-full rounded-full py-3 text-[15px] text-gold ring-1 ring-gold/60 transition hover:bg-gold/10">
+        RUN YOUR BAG
       </button>
     );
+
+  if (step === "practice")
+    return (
+      <div className="mt-4 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+        <div className="text-[15px] font-semibold">Start a practice bag</div>
+        <p className="mt-1 text-[13px] text-paper/65">{msg ?? "$100 of pretend money in a token trending now, run through its real yesterday. Nothing is bought."}</p>
+        {!choices && !msg?.startsWith("We could not") && <div className="mt-3 text-[13px] text-paper/50">Loading what is trending…</div>}
+        {choices && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {choices.map((c) => (
+              <button key={c.token} onClick={() => startPractice(c)} disabled={busy !== null} className="flex items-baseline justify-between rounded-xl bg-white/5 px-3 py-2.5 text-left ring-1 ring-white/10 transition hover:ring-gold/60 disabled:opacity-50">
+                <span className="truncate text-[14px] font-semibold">{busy === c.token ? "Building…" : c.symbol}</span>
+                <span className={`ml-2 shrink-0 text-[12px] ${c.h24 >= 0 ? "text-buy" : "text-sell"}`}>
+                  {c.h24 >= 0 ? "+" : ""}
+                  {Math.abs(c.h24) >= 100 ? Math.round(c.h24) : c.h24}%
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+        {choices && msg && <p className="mt-2 text-[12px] text-paper/50">Trending on Solana now, from CoinGecko. 24h change shown.</p>}
+      </div>
+    );
+
   return (
-    <div className="mt-3">
-      <div className="flex gap-2">
-        <input
-          autoFocus
-          value={addr}
-          onChange={(e) => setAddr(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && go()}
-          placeholder="Paste a Solana wallet address"
-          spellCheck={false}
-          className="min-w-0 flex-1 rounded-full bg-white/5 px-4 py-2.5 text-[14px] ring-1 ring-white/15 outline-none placeholder:text-paper/35 focus:ring-gold/60"
-        />
-        <button onClick={go} disabled={busy || !addr.trim()} className="shrink-0 rounded-full bg-paper px-4 text-[14px] font-bold text-ink disabled:opacity-40">
-          {busy ? "Building…" : "Go"}
+    <div className="mt-4 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+      <div className="text-[15px] font-semibold">Run your bag</div>
+      <p className="mt-1 text-[13px] text-paper/65">The bag you hold now, run through yesterday on real prices. Then make today&apos;s call.</p>
+      <div className="mt-3 grid gap-2">
+        {wallets.length > 0
+          ? wallets.map((w) => (
+              <button key={w} onClick={() => connect(w)} disabled={busy !== null} className={`font-display rounded-full py-3 text-[14px] text-ink disabled:opacity-50 ${w === "phantom" ? "bg-[#ab9ff2]" : "bg-[#fc7227]"}`}>
+                {busy === "bag" ? "Reading your bag…" : `Connect ${LITE_LABEL[w]}`}
+              </button>
+            ))
+          : phone &&
+            (["phantom", "solflare"] as LiteWallet[]).map((w) => (
+              <button key={w} onClick={() => openInWalletLite(w, "/?bag=1")} className={`font-display rounded-full py-3 text-[14px] text-ink ${w === "phantom" ? "bg-[#ab9ff2]" : "bg-[#fc7227]"}`}>
+                Connect {LITE_LABEL[w]}
+              </button>
+            ))}
+        <div className="flex gap-2">
+          <input
+            value={addr}
+            onChange={(e) => setAddr(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && runBag(addr.trim())}
+            placeholder={wallets.length || phone ? "or paste a wallet address" : "Paste a Solana wallet address"}
+            spellCheck={false}
+            className="min-w-0 flex-1 rounded-full bg-white/5 px-4 py-2.5 text-[14px] ring-1 ring-white/15 outline-none placeholder:text-paper/35 focus:ring-gold/60"
+          />
+          <button onClick={() => runBag(addr.trim())} disabled={busy !== null || !addr.trim()} className="shrink-0 rounded-full bg-paper px-4 text-[14px] font-bold text-ink disabled:opacity-40">
+            {busy === "bag" && !wallets.length ? "Reading…" : "Go"}
+          </button>
+        </div>
+        {msg && <p className="text-[12px] text-sell">{msg}</p>}
+        <button onClick={() => openPractice(null, null)} className="mt-1 text-[13px] text-paper/60 underline decoration-white/20 underline-offset-4 hover:text-paper">
+          No wallet yet? Practice with $100 of pretend money
         </button>
       </div>
-      <div className="mt-1.5 text-[12px] text-paper/50">{msg ?? "Your busiest token from the last 3 days becomes the run. No sign in."}</div>
     </div>
   );
 }
