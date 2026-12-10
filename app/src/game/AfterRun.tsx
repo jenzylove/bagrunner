@@ -8,6 +8,7 @@ import type { RunResult } from "./Game";
 import { clearPending, savePending, type Pending } from "./pending";
 import { usd } from "./format";
 import { SignIn } from "./SignIn";
+import { deviceId } from "@/wallet/lite";
 
 type Entry = { id: string; name: string; finalUsd: number; caught: boolean; memoTx?: string; perfect?: boolean };
 type Board = { plays: number; beatThem: number; entries: Entry[] };
@@ -63,6 +64,7 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
       claimedUsd: result.finalUsd,
       mode: result.mode,
       player: account?.address ?? null,
+      device: deviceId(),
     })
       .then((r) => {
         claimToken.current = r.claimToken;

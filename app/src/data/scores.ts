@@ -4,6 +4,7 @@ import type { Mode } from "@/game/run";
 import { verifyScore } from "@/pack/verdict";
 import type { Lane, RunPack } from "@/pack/types";
 import { readJSON, writeJSON } from "./store";
+import { recordRun, validKey } from "./crowd";
 
 export type Index = { daily: string | null; pool: string[]; trenches?: string[]; builtAt: number; history?: { day: string; id: string }[] };
 
@@ -65,7 +66,7 @@ export async function getScore(id: string): Promise<ScoreEntry | null> {
   return readJSON<ScoreEntry>(`scores/${id}.json`);
 }
 
-export async function submitScore(input: { packId: string; timeline: unknown; claimedUsd: unknown; player?: string | null; mode?: unknown }) {
+export async function submitScore(input: { packId: string; timeline: unknown; claimedUsd: unknown; player?: string | null; mode?: unknown; device?: unknown }) {
   const mode: Mode = input.mode === "trenches" ? "trenches" : "daily";
   const pack = await getPack(input.packId);
   if (!pack) return { ok: false as const, status: 404, reason: "Unknown run." };
@@ -103,6 +104,9 @@ export async function submitScore(input: { packId: string; timeline: unknown; cl
   if (entry.caught) stats.caught++;
   else stats.finished++;
   await writeJSON("stats.json", stats);
+  // the crowd, the player's profile and the week's report learn from every verified run
+  const key = validKey(input.device) ? input.device : player;
+  await recordRun({ pack, scoreId: entry.id, lanes: entry.lanes, finalUsd: entry.finalUsd, caught: entry.caught, key, at: entry.at }).catch((e) => console.error("recordRun", e));
   const rank = board.entries.findIndex((e) => e.id === entry.id) + 1;
   return { ok: true as const, entry: publicEntry(entry), claimToken: entry.claimToken, rank: rank || null, board: { plays: board.plays, beatThem: board.beatThem } };
 }

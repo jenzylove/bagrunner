@@ -1,0 +1,53 @@
+// Every verified run feeds three records: the crowd on that wallet day, the player's profile and the week's tally. Server only.
+import { bagUsd, priceBefore } from "@/pack/build";
+import { addToCrowd, addToPlayer, addToWeek, callsOf, isoWeek, type Crowd, type Player, type RunRecord, type Week } from "@/pack/moments";
+import type { Lane, RunPack } from "@/pack/types";
+import { readJSON, writeJSON } from "./store";
+
+const KEY_RE = /^(dev-[a-z0-9]{6,24}|[1-9A-HJ-NP-Za-km-z]{32,44})$/;
+export const validKey = (k: unknown): k is string => typeof k === "string" && KEY_RE.test(k);
+
+/** Packs built from someone's own bag or wallet never join the crowd or the weekly report. */
+export const isPublicPack = (id: string) => !/^(own|bag|prac|demo)-/.test(id);
+
+export const holdUsdOf = (p: RunPack) => bagUsd({ tokens: p.bag.tokens, cash: p.bag.cash }, priceBefore(p.prices, p.window.end));
+
+export async function getCrowd(packId: string): Promise<Crowd | null> {
+  if (!/^[A-Za-z0-9-]{3,80}$/.test(packId)) return null;
+  return readJSON<Crowd>(`crowd/${packId}.json`);
+}
+
+export async function getPlayer(key: string): Promise<Player | null> {
+  if (!validKey(key)) return null;
+  return readJSON<Player>(`players/${key}.json`);
+}
+
+export async function getWeek(week: string): Promise<Week | null> {
+  if (!/^\d{4}-W\d{2}$/.test(week)) return null;
+  return readJSON<Week>(`weeks/${week}.json`);
+}
+
+export async function recordRun(input: { pack: RunPack; scoreId: string; lanes: Lane[]; finalUsd: number; caught: boolean; key: string | null; at: number }) {
+  const { pack, lanes } = input;
+  const run: RunRecord = {
+    scoreId: input.scoreId,
+    packId: pack.id,
+    at: input.at,
+    symbol: pack.token.symbol,
+    wallet: pack.wallet.short,
+    identity: pack.identity.kind,
+    caught: input.caught,
+    beatThem: !input.caught && input.finalUsd > pack.ghost.final.usd,
+    beatHold: !input.caught && input.finalUsd > holdUsdOf(pack),
+    calls: callsOf(pack, lanes),
+  };
+  const jobs: Promise<void>[] = [];
+  if (input.key) jobs.push(getPlayer(input.key).then((p) => writeJSON(`players/${input.key}.json`, addToPlayer(p, input.key!, run))));
+  if (isPublicPack(pack.id)) {
+    jobs.push(getCrowd(pack.id).then((c) => writeJSON(`crowd/${pack.id}.json`, addToCrowd(c, pack, lanes))));
+    const week = isoWeek(input.at);
+    jobs.push(getWeek(week).then((w) => writeJSON(`weeks/${week}.json`, addToWeek(w, week, input.key ?? `anon-${input.scoreId}`, run))));
+  }
+  await Promise.all(jobs);
+  return run;
+}
