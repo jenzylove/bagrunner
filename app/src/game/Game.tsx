@@ -611,7 +611,7 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
       {ev && money && (
         <div className="absolute top-[40%] left-1/2 w-max -translate-x-1/2 text-center">
           <div className={`pop font-display float text-[26px] sm:text-[40px] ${ev.right ? "text-buy" : "text-sell"}`}>
-            {ev.right ? "RIGHT CALL" : "WRONG CALL"} · {ev.right ? (Math.abs(money.vsHold) < 1 ? "safe" : `${money.vsHold >= 0 ? "+" : "-"}${usd(Math.abs(money.vsHold))}`) : `-${usd(Math.abs(money.vsBest))}`}
+            {ev.right ? "RIGHT CALL" : "WRONG CALL"} · {ev.right ? (Math.abs(money.vsHold) < 1 ? "safe" : `${money.vsHold >= 0 ? "+" : "-"}${usd(Math.abs(money.vsHold))}`) : `missed ${usd(Math.abs(money.vsBest))}`}
           </div>
           {!ev.right && <div className="pop float mt-1 text-[13px] font-bold text-dump sm:text-[15px]">THE DUMP IS CLOSING IN</div>}
         </div>

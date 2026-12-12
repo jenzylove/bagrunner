@@ -123,10 +123,9 @@ The API key stays on the server. Runs read precomputed packs. The daily job and 
 
 ## Screenshots
 
-| | |
-|---|---|
-| ![The mission screen](docs/screenshots/brief.png) | ![The finish with the replay](docs/screenshots/replay.png) |
-| ![A share card](docs/screenshots/card.png) | ![The proof page](docs/screenshots/proof.png) |
+| The front door | The weekly Trench Report | Every moment of a run |
+|---|---|---|
+| ![Title screen with this week's finding](docs/screenshots/title.png) | ![The Trench Report](docs/screenshots/report.png) | ![The finish, moment by moment](docs/screenshots/finish.png) |
 
 ## Run it locally
 
