@@ -2,7 +2,7 @@
 
 import { CoinGeckoCredit } from "./CoinGecko";
 import { PerformanceMonitor, Preload } from "@react-three/drei";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import dynamic from "next/dynamic";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyLane, bagUsd, ghostUsdAt, priceBefore, replayTrades } from "@/pack/build";
@@ -20,6 +20,7 @@ import { preloadModels } from "./Models";
 import type { LeakKind } from "@/pack/verdict";
 import type { Pending } from "./pending";
 import World from "./World";
+import { LoadingShell } from "./LoadingShell";
 
 if (typeof window !== "undefined") preloadModels();
 
@@ -72,6 +73,9 @@ export default function Game({
   // the run can start only once the city is loaded and its shaders compiled, or the first seconds stutter
   const [worldReady, setWorldReady] = useState(false);
   const markReady = useCallback(() => setWorldReady(true), []);
+  // the title waits until the city also draws smoothly, so the first thing a player sees never stutters
+  const [settled, setSettled] = useState(false);
+  const markSettled = useCallback(() => setSettled(true), []);
   const [dpr, setDpr] = useState(() => (typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 1 : 1.5));
   const [lite, setLite] = useState(false);
   const statusRef = useRef<Status>("brief");
@@ -221,6 +225,7 @@ export default function Game({
               {/* compile every shader during loading (hidden gates and effects too), so nothing stalls once the run starts */}
               <Preload all />
               <WarmUp active={status === "brief"} onReady={markReady} />
+              {!settled && <Settle ready={worldReady} onSettled={markSettled} />}
             </PerformanceMonitor>
           </Suspense>
         </Canvas>
@@ -232,7 +237,8 @@ export default function Game({
         </div>
       )}
 
-      {pack && status === "brief" && stage === "title" && (
+      {pack && status === "brief" && stage === "title" && !settled && <LoadingShell over />}
+      {pack && status === "brief" && stage === "title" && settled && (
         <Title
           onStart={() => {
             sound?.start();
@@ -714,6 +720,31 @@ function FpsMeter({ dpr, lite }: { dpr: number; lite: boolean }) {
 }
 
 /** While the dossier is up, the city behind it only needs a slow drift: render on request at a low rate. */
+
+/**
+ * Calls onSettled once the city is compiled and has drawn 30 frames in a row without a hitch, or after
+ * 8 seconds at most, so a slow device still gets in.
+ */
+function Settle({ ready, onSettled }: { ready: boolean; onSettled: () => void }) {
+  const smooth = useRef(0);
+  const done = useRef(false);
+  useEffect(() => {
+    const id = setTimeout(() => {
+      done.current = true;
+      onSettled();
+    }, 8000);
+    return () => clearTimeout(id);
+  }, [onSettled]);
+  useFrame((_, delta) => {
+    if (done.current || !ready) return;
+    smooth.current = delta < 0.1 ? smooth.current + 1 : 0;
+    if (smooth.current >= 30) {
+      done.current = true;
+      onSettled();
+    }
+  });
+  return null;
+}
 
 /**
  * Compile every material again once the reflection lighting is in place, with hidden things (gates, damage,
