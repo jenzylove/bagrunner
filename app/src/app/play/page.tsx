@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import type { LeakKind } from "@/pack/verdict";
-import PlayClient from "./PlayClient";
+import PlayClient, { LoadingShell } from "./PlayClient";
 
 const TRAINABLE = ["sold_early", "bought_top", "held_drop", "missed_rise"];
 
@@ -17,7 +17,7 @@ async function Play({ searchParams }: { searchParams: PageProps<"/play">["search
 
 export default function PlayPage(props: PageProps<"/play">) {
   return (
-    <Suspense fallback={<main className="fixed inset-0 bg-ink" />}>
+    <Suspense fallback={<LoadingShell />}>
       <Play searchParams={props.searchParams} />
     </Suspense>
   );

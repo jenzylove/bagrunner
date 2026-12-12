@@ -182,7 +182,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
 
         <div className="mt-10 border-t border-white/10 pt-4 text-[12px] leading-relaxed text-paper/55">
           <div className="font-semibold text-paper/70">How this is made</div>
-          Each moment is named from CoinGecko data stamped before it: big trades, the trader mix, pool liquidity and wallets already in profit, or the 15 minute price move when no signal is strong. What happened next is the real price until the next decision. The wallet days come from the day's most volatile trending Solana pools, so they show active traders in hot tokens, not the average holder. Doing nothing means keeping the starting bag, which is usually cash. Player numbers come only from runs the server replayed and verified. Own wallet runs stay out. Nothing here is advice.
+          Each moment is named from CoinGecko data stamped before it: big trades, the trader mix, pool liquidity and wallets already in profit, or the 15 minute price move when no signal is strong. What happened next is the real price until the next decision. The wallet days come from the day’s most volatile trending Solana pools, so they show active traders in hot tokens, not the average holder. Doing nothing means keeping the starting bag, which is usually cash. Player numbers come only from runs the server replayed and verified. Own wallet runs stay out. Nothing here is advice.
           <div className="mt-3 flex items-center gap-2">
             <CoinGeckoBadge label="Data by CoinGecko" />
             <Link href="/proof" className="underline underline-offset-4">

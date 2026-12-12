@@ -8,7 +8,7 @@
 
 [Play it now](https://bagrunner.jdollar.site) · [This week's Trench Report](https://bagrunner.jdollar.site/report) · [The data behind every run](https://bagrunner.jdollar.site/proof) · Data by [CoinGecko API](https://www.coingecko.com/en/api)
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black) ![Three.js](https://img.shields.io/badge/Three.js-React%20Three%20Fiber-white) ![Solana](https://img.shields.io/badge/Solana-mainnet-9945FF) ![CoinGecko](https://img.shields.io/badge/CoinGecko-Analyst%20API-8DC63F) ![Tests](https://img.shields.io/badge/tests-77%20passing-39ff88)
+![Next.js](https://img.shields.io/badge/Next.js-16-black) ![Three.js](https://img.shields.io/badge/Three.js-React%20Three%20Fiber-white) ![Solana](https://img.shields.io/badge/Solana-mainnet-9945FF) ![CoinGecko](https://img.shields.io/badge/CoinGecko-Analyst%20API-8DC63F) ![Tests](https://img.shields.io/badge/tests-73%20passing-39ff88)
 
 [![Live](https://img.shields.io/badge/live-bagrunner.jdollar.site-ffc83d)](https://bagrunner.jdollar.site) [![Built for Long Tail](https://img.shields.io/badge/built%20for-Long%20Tail%20%C2%B7%20Superteam%20x%20CoinGecko-14F195)](https://superteam.fun/earn) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![X](https://img.shields.io/badge/X-%40dollar782-black)](https://x.com/dollar782)
 
@@ -39,7 +39,7 @@ BAGRUNNER is a game that teaches you to read the Solana trenches on real data. B
 
 **4. The weekly Trench Report** (`/report`). Two halves, sample sizes always shown:
 - **The market**, from CoinGecko: the week's real wallet days, how often their trading left them worse off than doing nothing, who those wallets were, and what the price did next after each kind of moment, against the rate for all moments. The wallet days come from the day's most volatile trending Solana pools, so they describe active traders in hot tokens, not the average holder.
-- **The players**, from every verified run: where players get fooled, what they read best, and how often they beat a real wallet.
+- **The players**, from every verified run: where players get fooled, what they read best, and how often they beat a real wallet. Calls made after buying a hint are left out, so the numbers show reading, not paid answers.
 
 The loop: play a real day → your profile updates → see your pattern → the next run tests it → your calls feed the week's report → share either one. Each week there is a new report and new wallets.
 
@@ -104,7 +104,7 @@ flowchart LR
 | `onchain/networks/solana/trending_pools` | Finds the day's dramatic tokens for the Daily Wallet; live billboards in the city |
 | `onchain/networks/solana/pools/{pool}/trades` | Finds wallets with several real moments on a token |
 | `onchain/networks/solana/wallets/{wallet}/trades` | The wallet's real day: every gate, the starting bag, the "theirs" result, own wallet runs |
-| `onchain/wallets/{wallet}/pnl` | Identity reveal: Legend and Bot signals |
+| `onchain/wallets/{wallet}/pnl` | Identity reveal: Legend (over $25,000 realised profit) and Bot signals (trade count, speed, or trades on a fixed timer) |
 | `onchain/networks/solana/pools/{pool}/ohlcv/minute` | The price path: road, gates, outcomes, road damage, coins |
 | `onchain/networks/solana/tokens/{token}/trades/range` | Whale Watch, Crowd Check, Liquidity Sonar and Smart Money, read only from before each gate |
 | `onchain/networks/solana/tokens/{token}/holders_chart` | Whale Watch holder trend up to the gate |
@@ -119,7 +119,7 @@ The API key stays on the server. Runs read precomputed packs. The daily job and 
 - **Real wallets, real days.** Every run is a real Solana wallet's trades, with Solscan links on the proof page.
 - **Sign in after the first run.** Google or email through Privy (a Solana wallet is made silently) or Phantom. Wallet code only loads after your first run.
 - **Signed scores on mainnet.** Your score becomes a Memo program transaction you sign. The server pays the fee and only co signs after checking the transaction is exactly the score memo it prepared. First one: [3Qomqa...tvaxz](https://solscan.io/tx/3QomqabzCPPDaCvcoUfVxFaNB2j4PynfwJgtKuxVeL8nh4NZjKiSto68E8bMpjbbbaAYzjXMDRyAwzyJkXBtvaxz).
-- **Daily Wallet Blink.** A Solana Action at `/api/actions/daily` (with `/actions.json`): call whether today's wallet ended up or down, signed on chain with a timestamp, then play it. Try it in any Blink client, for example [dial.to](https://dial.to/?action=solana-action:https://bagrunner.jdollar.site/api/actions/daily).
+- **Daily Wallet Blink.** A Solana Action at `/api/actions/daily` (with `/actions.json`): call whether today's wallet ended up or down, signed on chain, and see right away if you were right, then play their day to beat them. Try it in any Blink client, for example [dial.to](https://dial.to/?action=solana-action:https://bagrunner.jdollar.site/api/actions/daily).
 
 ## Claims you can check
 
@@ -149,7 +149,7 @@ cd app
 cp .env.example .env        # add your CoinGecko API key
 npm install
 npm run dev                 # http://localhost:3000
-npm test                    # 77 tests
+npm test                    # 73 tests
 ```
 
 | Variable | Needed for |

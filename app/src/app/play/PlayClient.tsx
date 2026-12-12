@@ -9,7 +9,21 @@ let resumeCache: Pending | null | undefined;
 const readResume = () => (resumeCache === undefined ? (resumeCache = returningFromSignIn() ? loadPending() : null) : resumeCache);
 const noop = () => () => {};
 
-const Game = dynamic(() => import("@/game/Game"), { ssr: false });
+const Game = dynamic(() => import("@/game/Game"), { ssr: false, loading: () => <LoadingShell /> });
+
+/** What shows while the 3D city loads: the name and the promise, never a black screen. */
+export function LoadingShell() {
+  return (
+    <main className="fixed inset-0 flex flex-col items-center justify-center bg-ink text-paper">
+      <span className="font-display whitespace-nowrap text-[11vw] leading-none opacity-30 sm:text-[110px]" aria-label="BAGRUNNER">
+        BAG<span className="text-gold">RUNNER</span>
+      </span>
+      <span className="mt-8 px-6 text-center text-[15px] text-paper/50">Run a real Solana wallet&apos;s real day.</span>
+      <span className="mt-10 animate-pulse text-[12px] uppercase tracking-[0.3em] text-paper/35">Loading the city</span>
+    </main>
+  );
+}
+
 
 export default function PlayClient({
   pack,
@@ -47,7 +61,7 @@ export default function PlayClient({
   }, [pick, pack, mode, train]);
   // coming back from Google or email sign in: resume the finished run instead of a fresh dossier
   const resume = useSyncExternalStore(noop, readResume, () => undefined);
-  if (!ready || resume === undefined) return <main className="fixed inset-0 bg-ink" />;
+  if (!ready || resume === undefined) return <LoadingShell />;
   if (resume) return <Game packId={resume.packId} own={resume.own} mode={resume.mode} resume={resume} />;
   return <Game packId={id} own={own} mode={mode} train={train} />;
 }
