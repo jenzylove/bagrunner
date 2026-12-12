@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/media/brand/mark.svg" width="84" alt="BAGRUNNER mark" />
+
 # BAGRUNNER
 
 **Can you beat the Solana trenches? Run a real wallet's real day, then see the data: who you were up against, how you call each kind of moment, and where everyone gets fooled.**
@@ -8,9 +10,22 @@
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black) ![Three.js](https://img.shields.io/badge/Three.js-React%20Three%20Fiber-white) ![Solana](https://img.shields.io/badge/Solana-mainnet-9945FF) ![CoinGecko](https://img.shields.io/badge/CoinGecko-Analyst%20API-8DC63F) ![Tests](https://img.shields.io/badge/tests-77%20passing-39ff88)
 
-![A run in progress: the runner at a SELL, HOLD, BUY MORE gate](docs/screenshots/gate.png)
+[![Live](https://img.shields.io/badge/live-bagrunner.jdollar.site-ffc83d)](https://bagrunner.jdollar.site) [![Built for Long Tail](https://img.shields.io/badge/built%20for-Long%20Tail%20%C2%B7%20Superteam%20x%20CoinGecko-14F195)](https://superteam.fun/earn) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![X](https://img.shields.io/badge/X-%40dollar782-black)](https://x.com/dollar782)
+
+![A run in progress: the runner on a rainy night road, with the Clue, Peek and Answer hints](docs/screenshots/gate.png)
 
 </div>
+
+## Start here
+
+| | |
+|---|---|
+| Play | [bagrunner.jdollar.site](https://bagrunner.jdollar.site): tap to start, then RUN. No wallet, no sign up |
+| This week's finding | [The Trench Report](https://bagrunner.jdollar.site/report) |
+| Your pattern | [Your Trench Profile](https://bagrunner.jdollar.site/me), fills in after one run |
+| Check the data | [/proof](https://bagrunner.jdollar.site/proof): every gate, every hint's cutoff, every real trade on Solscan |
+| Five minute walk through | [Judge fast path](#judge-fast-path-five-minutes-no-keys-no-wallet) |
+| Run it yourself | [Run it locally](#run-it-locally) |
 
 ## What it is
 
@@ -32,8 +47,8 @@ Nothing is bought or sold. No money is held. Not financial advice.
 
 ## Judge fast path (five minutes, no keys, no wallet)
 
-1. Open **https://bagrunner.jdollar.site**. The title shows this week's finding. Tap **TAP TO START**, then **RUN** to play today's wallet.
-2. Swipe or press ← → to switch lanes, swipe up (or ↑) to jump cracks and potholes. Coins buy hints: **Clue** (15), **Peek** (25), **Answer** (40), keys **1** to **3**.
+1. Open **https://bagrunner.jdollar.site**. The title shows this week's finding. Tap **TAP TO START**, then **NEXT** and **RUN** to play today's wallet.
+2. Swipe or press ← → to switch lanes, swipe up (or ↑) to jump holes and slabs. Coins buy hints: **Clue** (15), **Peek** (25), **Answer** (40), keys **1** to **3**.
 3. At the finish: your bag against theirs, then **Every moment of this run**: what the data showed before each moment, your call, the crowd's call and the price after. Tap **REVEAL THE TRADER** for who they were and the replay.
 4. Tap **YOUR TRENCH PROFILE** to see your pattern and the next run that tests it.
 5. Tap **THIS WEEK'S REPORT** for the market half and the players half.
