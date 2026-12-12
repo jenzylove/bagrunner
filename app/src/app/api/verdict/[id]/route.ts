@@ -7,5 +7,5 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/verdict/[id]">)
   const { id } = await ctx.params;
   const pack = await getPack(id);
   if (!pack) return Response.json({ error: "Run not found." }, { status: 404 });
-  return Response.json(verdict(pack));
+  return Response.json(verdict(pack, pack.id.startsWith("own-") ? "you" : "wallet"));
 }

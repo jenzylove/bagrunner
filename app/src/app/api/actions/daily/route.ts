@@ -21,38 +21,18 @@ export async function OPTIONS() {
 
 export async function GET(req: Request) {
   await connection();
-  // ?run=<id> shares any run (a player's bag, a practice bag); without it, today's Daily Wallet
+  // ?run=<id> shares any run; without it, today's Daily Wallet
   const run = new URL(req.url).searchParams.get("run");
   const idx = run ? null : await getIndex();
   const pack = run ? await getPack(run) : idx?.daily ? await getPack(idx.daily) : null;
   if (!pack) return Response.json({ message: run ? "That run was not found." : "No daily wallet yet." }, { status: run ? 404 : 503, headers: CORS });
   const base = `/api/actions/daily?run=${pack.id}`;
-  const bd = pack.bagday;
-  if (bd) {
-    const whose = bd.practice ? "A practice bag's" : "A real Solana bag's";
-    return Response.json(
-      {
-        type: "action",
-        icon: `${site()}/api/og/daily`,
-        title: `${whose} real yesterday`,
-        description: `This bag was worth ${"$" + Math.round(bd.startUsd).toLocaleString("en-US")} at the start of the day. Call it before you run it: did simply holding make money or lose it? Your call is signed on Solana with a timestamp. Then try to beat holding at ${site().replace("https://", "")}.`,
-        label: "Make your call",
-        links: {
-          actions: [
-            { type: "transaction", label: "Holding made money", href: `${base}&call=up` },
-            { type: "transaction", label: "Holding lost money", href: `${base}&call=down` },
-          ],
-        },
-      },
-      { headers: CORS },
-    );
-  }
   return Response.json(
     {
       type: "action",
       icon: `${site()}/api/og/daily`,
       title: `Today's wallet: ${pack.wallet.short} on ${pack.token.symbol.toUpperCase()}`,
-      description: `A real Solana wallet's real day. It started with ${"$" + Math.round(pack.bag.startUsd).toLocaleString("en-US")}. Call it before you run it: did it end the day up or down? Your call is signed on Solana with a timestamp. Then play their day at ${site().replace("https://", "")}.`,
+      description: `A real Solana wallet's real day. It started with ${"$" + Math.round(pack.bag.startUsd).toLocaleString("en-US")}. Call it before you play: did it end the day up or down? Your call is signed on Solana, and the answer shows the moment you sign. Then play their day at ${site().replace("https://", "")}.`,
       label: "Make your call",
       links: {
         actions: [
@@ -79,6 +59,12 @@ export async function POST(req: Request) {
   }
   const pack = await getPack(run);
   if (!pack || (call !== "up" && call !== "down")) return Response.json({ message: "That call is not valid." }, { status: 400, headers: CORS });
+  // the day is over, so the call is graded on the spot from the same real data the run uses
+  const start = pack.bag.startUsd;
+  const end = pack.ghost.final.usd;
+  const truth = end >= start ? "up" : "down";
+  const money = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+  const verdict = `${call === truth ? "Right." : "Wrong."} They ended ${truth.toUpperCase()}: ${money(start)} to ${money(end)}.`;
   const conn = new Connection(process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com", "confirmed");
   let blockhash: string;
   try {
@@ -99,7 +85,7 @@ export async function POST(req: Request) {
     {
       type: "transaction",
       transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"),
-      message: `Called: ${call.toUpperCase()}. Now run their day and see: ${site()}/play?pack=${pack.id}`,
+      message: `${verdict} Now play their day and try to beat them: ${site()}/play?pack=${pack.id}`,
     },
     { headers: CORS },
   );

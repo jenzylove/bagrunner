@@ -1,5 +1,4 @@
-import { after, connection } from "next/server";
-import { recordIfDue } from "@/data/recorder";
+import { connection } from "next/server";
 import { trendingPools } from "@/data/coingecko";
 
 // Live trending Solana tokens for the city billboards. Cached per server instance for ten minutes.
@@ -7,7 +6,6 @@ let cache: { at: number; items: { symbol: string; h24: number }[] } | null = nul
 
 export async function GET() {
   await connection();
-  after(recordIfDue);
   if (!cache || Date.now() - cache.at > 600_000) {
     try {
       const pools = await trendingPools(1);

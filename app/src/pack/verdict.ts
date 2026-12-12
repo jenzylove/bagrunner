@@ -36,7 +36,10 @@ export type Verdict = {
 const usd = (x: number) => `$${Math.round(Math.abs(x)).toLocaleString("en-US")}`;
 
 /** What the wallet's own day says about its habits, from its real moves against what the price did next. */
-export function verdict(pack: RunPack): Verdict {
+/** `who` is "you" when the player is the wallet (an own run), "wallet" when it is someone else's real day. */
+export function verdict(pack: RunPack, who: "you" | "wallet" = "you"): Verdict {
+  const W = who === "you" ? "You" : "This wallet";
+  const Its = who === "you" ? "Your" : "Its";
   const best = simulate(pack, pack.gates.map((g) => g.best));
   const theirUsd = pack.ghost.final.usd;
   const cost = round2(Math.max(0, best.finalUsd - theirUsd));
@@ -52,18 +55,18 @@ export function verdict(pack: RunPack): Verdict {
   for (const l of leaks) counts.set(l.kind, (counts.get(l.kind) ?? 0) + 1);
   const top = [...counts].sort((a, b) => b[1] - a[1])[0];
   const habitText: Record<Leak["kind"], string> = {
-    sold_early: "Your leak: selling winners too early.",
-    bought_top: "Your leak: buying into moves that were about to reverse.",
-    held_drop: "Your leak: holding through drops instead of stepping aside.",
-    missed_rise: "Your leak: sitting out the runs.",
+    sold_early: `${Its} leak: selling winners too early.`,
+    bought_top: `${Its} leak: buying into moves that were about to reverse.`,
+    held_drop: `${Its} leak: holding through drops instead of stepping aside.`,
+    missed_rise: `${Its} leak: sitting out the runs.`,
   };
   const parts = [...counts].map(([k, n]) => {
     const name = { sold_early: "sold early", bought_top: "bought before a drop", held_drop: "held through a drop", missed_rise: "sat out a run" }[k];
     return `${name} ${n} time${n > 1 ? "s" : ""}`;
   });
   const headline = leaks.length
-    ? `You ${parts.join(", ")}. Against the best lanes that day, that cost ${usd(cost)}.`
-    : `You were on the right side of every big move. The best lanes would have added only ${usd(cost)}.`;
+    ? `${W} ${parts.join(", ")}. Against the best lanes that day, that cost ${usd(cost)}.`
+    : `${W} ${who === "you" ? "were" : "was"} on the right side of every big move. The best lanes would have added only ${usd(cost)}.`;
   return { theirUsd, bestUsd: best.finalUsd, cost, leaks, headline, habit: top ? habitText[top[0]] : "No leak found on this day." };
 }
 

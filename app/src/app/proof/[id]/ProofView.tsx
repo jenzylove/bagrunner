@@ -70,7 +70,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function ProofView({ pack }: { pack: RunPack }) {
-  const v = verdict(pack);
+  const v = verdict(pack, pack.id.startsWith("own-") ? "you" : "wallet");
   const r = pack.rules;
   const th = "px-2 py-2 text-left text-xs font-normal text-paper/50";
   const td = "px-2 py-2 align-top text-sm";

@@ -78,7 +78,7 @@ export default function MeClient({ shared }: { shared: string | null }) {
             <div className="mt-6 grid grid-cols-3 gap-2">
               <Cell big={`${p.accuracy}%`} label="of calls right" sub={p.crowdAccuracy !== null ? `players: ${p.crowdAccuracy}%` : `${p.right} of ${p.calls}`} good={p.crowdAccuracy === null ? null : p.accuracy >= p.crowdAccuracy} />
               <Cell big={`${p.beatThem}/${p.runs}`} label="real wallets beaten" sub={`${p.caught} caught by the Dump`} good={null} />
-              <Cell big={`${p.beatHold}/${p.runs}`} label="beat just holding" sub="same bag, no moves" good={null} />
+              <Cell big={`${p.beatHold}/${p.runs}`} label="beat doing nothing" sub="same bag, no moves" good={null} />
             </div>
 
             {/* the pattern */}

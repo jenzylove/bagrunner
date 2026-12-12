@@ -119,7 +119,7 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
   return (
     <div className="flex flex-col gap-3">
       {/* a bag's day has one player: no leaderboard */}
-      {!pack.bagday && (
+      {(
       <div className="glass rise rounded-3xl p-4 sm:p-5">
         <div className="flex items-baseline justify-between cond text-[11px] text-paper/65">
           <span>LEADERBOARD · THIS WALLET DAY</span>

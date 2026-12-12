@@ -32,7 +32,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/profile/[key]
           {[
             [`${p.accuracy}%`, p.crowdAccuracy !== null ? `calls right · players ${p.crowdAccuracy}%` : "calls right"],
             [`${p.beatThem}/${p.runs}`, "real wallets beaten"],
-            [`${p.beatHold}/${p.runs}`, "beat just holding"],
+            [`${p.beatHold}/${p.runs}`, "beat doing nothing"],
           ].map(([a, b]) => (
             <div key={b} style={{ display: "flex", flexDirection: "column", marginRight: 70 }}>
               <div style={{ fontSize: 72, fontWeight: 800 }}>{a}</div>

@@ -29,16 +29,16 @@
 
 ## What it is
 
-BAGRUNNER is a data story about the Solana trenches that you play. Built for the **Analytics, Data & Media** track.
+BAGRUNNER is a game that teaches you to read the Solana trenches on real data. Built for the **Consumer Apps** track: no wallet, no sign up, no crypto knowledge needed to play.
 
-**1. Play.** Every run is one real Solana wallet's real 24 hours, squeezed into about a minute and a half of a 3D endless runner. You start with that wallet's cash and tokens. At the real moments of its day the road splits into **SELL**, **HOLD** and **BUY MORE**. Pick well and you pull away. Pick badly and the Dump, the road collapsing behind you, closes in. At the finish you see your bag against theirs and reveal who they were: a Legend, the Dev, a Bot, Exit Liquidity or a plain Trader.
+**1. Play.** Every run is one real Solana wallet's real 24 hours, squeezed into about a minute and a half of a 3D endless runner. You start with the smallest bag that could pay for every trade that wallet really made that day (usually cash). At the real moments of its day the road splits into **SELL**, **HOLD** and **BUY MORE**. Pick well and you pull away. Pick badly and the Dump, the road collapsing behind you, closes in. At the finish you see your bag against theirs and reveal who they were: a Legend, the Dev, a Bot, Exit Liquidity or a plain Trader.
 
 **2. See every moment.** Each moment is named from CoinGecko data stamped before it: whales selling, a bot pump, liquidity being pulled, proven winners buying, or a fresh drop. The finish lists each one with your call, what it cost, how every other player called it, and what the price really did next.
 
 **3. Your Trench Profile** (`/me`). Every run adds to it, no wallet needed. Where you stand (your calls right against everyone's), your pattern by kind of moment ("when whales are selling, you buy more 67% of the time and are right 1 of 4 times; it cost you 15% of your bags"), and a next real day picked to test that weak spot. It has its own share card.
 
 **4. The weekly Trench Report** (`/report`). Two halves, sample sizes always shown:
-- **The market**, from CoinGecko: the week's real wallet days, how often simply holding beat the real trader, who those wallets were, and which signals told the truth (what the price did after each kind of moment).
+- **The market**, from CoinGecko: the week's real wallet days, how often their trading left them worse off than doing nothing, who those wallets were, and what the price did next after each kind of moment, against the rate for all moments. The wallet days come from the day's most volatile trending Solana pools, so they describe active traders in hot tokens, not the average holder.
 - **The players**, from every verified run: where players get fooled, what they read best, and how often they beat a real wallet.
 
 The loop: play a real day → your profile updates → see your pattern → the next run tests it → your calls feed the week's report → share either one. Each week there is a new report and new wallets.
@@ -190,4 +190,4 @@ Build packs yourself: `npx tsx --env-file=.env scripts/curate.ts 5 --seed`. The 
 
 Next.js 16, React Three Fiber, Three.js, drei, postprocessing, Vercel Blob, Privy, Solana web3.js. The gate arches, SELL bridge and coin were made in Blender. The runner is the Mixamo X Bot (see Credits). Type: Archivo Expanded and Anybody. Sound is generated in the browser.
 
-Built for Long Tail by Superteam Earn and CoinGecko API (Analytics, Data & Media track), December 2026.
+Built for Long Tail by Superteam Earn and CoinGecko API (Consumer Apps track), December 2026.

@@ -93,5 +93,4 @@ export type RunPack = {
   drama: number;
   sources: string[];
   /** Present on Bagday packs: the whole bag's real day, for the digest. */
-  bagday?: import("./bagday").BagDay;
 };

@@ -9,7 +9,7 @@ export type SignalRead = { kind: MomentKind; moments: number; fell: number; rose
 export type MarketHalf = {
   wallets: number;
   identities: Partial<Record<IdentityKind, number>>;
-  holdWon: number; // wallet days where simply holding the starting bag beat the real trades
+  holdWon: number; // wallet days where doing nothing (keeping the starting bag, often all cash) beat the real trades
   traderMoves: number;
   traderRight: number;
   signals: SignalRead[];
@@ -62,8 +62,8 @@ export function headlineOf(m: MarketHalf | null, pl: PlayersHalf | null): string
   const lines: { score: number; text: string }[] = [];
   if (pl?.trap && pl.trap.accuracy < 50)
     lines.push({ score: 100 - pl.trap.accuracy, text: `Players got "${TRAP_NAME[pl.trap.kind]}" right only ${pl.trap.accuracy}% of the time.` });
-  if (m && m.wallets >= 3 && m.holdWon / m.wallets >= 0.5) lines.push({ score: Math.round((m.holdWon / m.wallets) * 100), text: `Simply holding beat ${m.holdWon} of ${m.wallets} real traders this week.` });
-  if (m && m.traderMoves >= 10) lines.push({ score: 100 - Math.round((m.traderRight / m.traderMoves) * 100), text: `Real traders called ${m.traderRight} of ${m.traderMoves} moves right this week.` });
+  if (m && m.wallets >= 3 && m.holdWon / m.wallets >= 0.5) lines.push({ score: Math.round((m.holdWon / m.wallets) * 100), text: `Trading left ${m.holdWon} of ${m.wallets} real wallets worse off than doing nothing this week.` });
+  if (m && m.traderMoves >= 10) lines.push({ score: 100 - Math.round((m.traderRight / m.traderMoves) * 100), text: `Real wallets called ${m.traderRight} of ${m.traderMoves} moves right this week.` });
   return lines.sort((a, b) => b.score - a.score)[0]?.text ?? null;
 }
 

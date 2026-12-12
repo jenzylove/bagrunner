@@ -52,19 +52,3 @@ export async function submitMemo(score: ScoreEntry, player: string, signedB64: s
   return id;
 }
 
-/**
- * Stamp a line of text on Solana, signed by the server's fee payer alone. Used for Today calls:
- * a public, timestamped record that the call was made before its outcome was known.
- */
-export async function stampMemo(text: string): Promise<string> {
-  const payer = feePayer();
-  if (!payer) throw new Error("Stamps are not switched on yet.");
-  const conn = rpc();
-  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("finalized");
-  const tx = new Transaction({ feePayer: payer.publicKey, recentBlockhash: blockhash });
-  tx.add(new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: payer.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(text, "utf8") }));
-  tx.sign(payer);
-  const id = await conn.sendRawTransaction(tx.serialize());
-  await conn.confirmTransaction({ signature: id, blockhash, lastValidBlockHeight }, "confirmed");
-  return id;
-}

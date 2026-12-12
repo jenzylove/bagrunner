@@ -35,7 +35,7 @@ Dates and hashes come from `git log`. Newest last.
 | 2026-12-09 | a1d95f3 | Intro camera swings wide around the runner |
 | 2026-12-09 | 91cfa81 | Phase C: finish with a big result line and REVEAL THE TRADER, Mirror Report after own wallet runs (real you, game you, money left on the table, habit title, each leak tied to the power up that leaned right, share card at `/api/og/mirror/<id>`), Train your weak spot runs (`/play?train=<leak>`, `/api/train`) with progress per device, Learn Prove Mirror Train strip, smaller capped coin value |
 
-| 2026-12-10 | | Fairer calls: SELL with no tokens plays as HOLD, the Clue rules out one truly wrong lane, the mission card states real holdings, any wallet can be pasted, caught runs get no rank, gate labels hide up close. Bagday: a bag's real yesterday, a digest and calls stamped on Solana |
+| 2026-12-10 | | Fairer calls: SELL with no tokens plays as HOLD, the Clue rules out one truly wrong lane, the mission card states real holdings, any wallet can be pasted, caught runs get no rank, gate labels hide up close. |
 | 2026-12-10 | c22dfc4 | Every verified run records each moment: what the data showed before it, the call, and what it was worth |
 | 2026-12-10 | 454c066 | The finish shows every moment against the crowd and links the profile and the report |
 | 2026-12-10 | 3df363d | Trench Profile (`/me`) with share card |

@@ -11,7 +11,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/og/mirror/[id]">
   const { id } = await ctx.params;
   const pack = await getPack(id);
   if (!pack) return new Response("Not found", { status: 404 });
-  const v = verdict(pack);
+  const v = verdict(pack, pack.id.startsWith("own-") ? "you" : "wallet");
   const habit = habitTitle(mirrorLeaks(pack));
   const font = (f: string) => fetch(new URL(`/fonts/${f}`, req.url)).then((r) => r.arrayBuffer());
   // the CoinGecko mark, inlined: the image renderer will not load from our own address

@@ -52,7 +52,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
           <>
             <div className="mt-3 grid grid-cols-3 gap-2">
               <Cell big={String(m.wallets)} label="real wallet days" sub={`${m.moments} moments`} />
-              <Cell big={`${m.holdWon}/${m.wallets}`} label="where just holding won" sub="their trades vs no trades" />
+              <Cell big={`${m.holdWon}/${m.wallets}`} label="where doing nothing won" sub="their trades vs no trades" />
               <Cell big={m.traderMoves ? `${pc(m.traderRight, m.traderMoves)}%` : "–"} label="of traders' moves right" sub={`${m.traderRight} of ${m.traderMoves} moves`} />
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5 text-[13px]">
@@ -67,7 +67,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
             </div>
             {m.worst && (
               <p className="mt-4 rounded-2xl bg-sell/10 px-4 py-3 text-[14px] leading-snug ring-1 ring-sell/30">
-                Worst day: wallet {m.worst.wallet} on {m.worst.symbol.toUpperCase()} ({m.worst.identity}) ended {m.worst.lostPct}% of its bag behind simply holding.{" "}
+                Worst day: wallet {m.worst.wallet} on {m.worst.symbol.toUpperCase()} ({m.worst.identity}) ended {m.worst.lostPct}% of its bag behind doing nothing.{" "}
                 <Link href={`/play?pack=${m.worst.packId}`} className="font-semibold text-gold underline underline-offset-4">
                   Run that day
                 </Link>
@@ -164,7 +164,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
 
         <div className="mt-10 border-t border-white/10 pt-4 text-[12px] leading-relaxed text-paper/55">
           <div className="font-semibold text-paper/70">How this is made</div>
-          Each moment is named from CoinGecko data stamped before it: big trades, the trader mix, pool liquidity and wallets already in profit, or the 15 minute price move when no signal is strong. What happened next is the real price until the next decision. Player numbers come only from runs the server replayed and verified. Own wallet runs stay out. Nothing here is advice.
+          Each moment is named from CoinGecko data stamped before it: big trades, the trader mix, pool liquidity and wallets already in profit, or the 15 minute price move when no signal is strong. What happened next is the real price until the next decision. The wallet days come from the day's most volatile trending Solana pools, so they show active traders in hot tokens, not the average holder. Doing nothing means keeping the starting bag, which is usually cash. Player numbers come only from runs the server replayed and verified. Own wallet runs stay out. Nothing here is advice.
           <div className="mt-3 flex items-center gap-2">
             <CoinGeckoBadge label="Data by CoinGecko" />
             <Link href="/proof" className="underline underline-offset-4">

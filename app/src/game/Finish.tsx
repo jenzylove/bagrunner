@@ -9,19 +9,11 @@ import { clock, LANE_CLASS, LANE_EMOJI, LANE_NAME, pct, usd } from "./format";
 import { gateRights } from "@/pack/build";
 import { realT } from "./run";
 import { Replay } from "./Replay";
-import { TodayCard } from "./TodayCard";
 import { CrowdCard } from "./Crowd";
 import { runnerTitle, saveRun, TITLE_AFTER, type Title } from "./titles";
 
 export function shareText(pack: RunPack, res: RunResult, url: string) {
   const strip = pack.gates.map((g, i) => (i < res.lanes.length ? LANE_EMOJI[res.lanes[i]] : "⬛")).join("");
-  const bd = pack.bagday;
-  if (bd) {
-    // a bag's day: anyone with the link plays the same real day; the Blink lets them call it first
-    const blink = `https://dial.to/?action=solana-action:${encodeURIComponent(`${url.split("/play")[0]}/api/actions/daily?run=${pack.id}`)}`;
-    const whose = bd.practice ? "my practice bag's" : bd.demo ? "a real wallet's" : "my bag's";
-    return `BAGRUNNER · I ran ${whose} real yesterday.\nHolding: ${usd(bd.startUsd)} → ${usd(bd.holdUsd)}\nGame me: ${res.caught ? "caught by the Dump" : usd(res.finalUsd)}\nme ${strip}\nCan you beat holding it? ${url}\nCall it first on Solana: ${blink}`;
-  }
   const theirs = pack.gates.map((g) => LANE_EMOJI[g.ghost]).join("");
   const head = res.caught ? `The Dump caught me at ${clock(realT(pack, res.caughtAt ?? 0))}.` : `I ran ${pack.wallet.short}'s real day.`;
   return `BAGRUNNER · ${pack.token.symbol}\n${head}\nMy bag ${usd(res.finalUsd)} · theirs ${usd(pack.ghost.final.usd)}\nThey were: ${pack.identity.title}\nme   ${strip}\nthem ${theirs}\n${url}`;
@@ -79,7 +71,6 @@ export function Finish({
   }, [pack, result, own, train, trainCount, rights]);
   const trainList = title?.train ?? null;
   const theirs = pack.ghost.final.usd;
-  const bd = pack.bagday;
   const beat = !result.caught && result.finalUsd > theirs;
   // a win by a few cents on a calm day is not a win: say it plainly
   const even = !result.caught && Math.abs(result.finalUsd - theirs) < Math.max(0.5, theirs * 0.005);
@@ -123,23 +114,23 @@ export function Finish({
             {result.caught ? `CAUGHT AT ${clock(realT(pack, result.caughtAt ?? 0))}` : "24 HOURS SURVIVED"}
             {train && <span className="text-paper/60"> · TRAINING: {LEAK_LABEL[train].toUpperCase()}</span>}
           </div>
-          <h1 className="font-display mt-2 text-[34px] leading-none sm:text-6xl">{result.caught ? "THE DUMP GOT YOU." : bd ? (even ? "DEAD EVEN WITH HOLDING." : beat ? "YOU BEAT HOLDING." : "HOLDING WON.") : beat ? "YOU BEAT THEM." : "THEY BEAT YOU."}</h1>
+          <h1 className="font-display mt-2 text-[34px] leading-none sm:text-6xl">{result.caught ? "THE DUMP GOT YOU." : even ? "DEAD EVEN WITH THEM." : beat ? "YOU BEAT THEM." : "THEY BEAT YOU."}</h1>
           <div className="mt-4 flex items-end justify-center gap-6 sm:gap-10">
             <div>
-              <div className="text-[13px] font-semibold text-paper/70">{result.caught ? "You had" : own || bd ? "Game you" : "You"}</div>
+              <div className="text-[13px] font-semibold text-paper/70">{result.caught ? "You had" : own ? "Game you" : "You"}</div>
               <div className={`wide text-[clamp(1.25rem,6.4vw,3.2rem)] leading-none ${result.caught ? "text-paper/45 line-through decoration-dump/70 decoration-2" : result.finalUsd >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(result.finalUsd)}</div>
             </div>
             <div className="pb-2 text-[13px] text-paper/50">vs</div>
             <div>
-              <div className="text-[13px] font-semibold text-paper/70">{bd ? "Just holding" : own ? "Real you" : "Them, for real"}</div>
+              <div className="text-[13px] font-semibold text-paper/70">{own ? "Real you" : "Them, for real"}</div>
               <div className={`wide text-[clamp(1.25rem,6.4vw,3.2rem)] leading-none ${theirs >= pack.bag.startUsd ? "text-buy" : "text-sell"}`}>{usd(theirs)}</div>
             </div>
           </div>
           {result.caught && (
             <div className="mt-3 text-[15px] text-paper/80">
               {result.finalUsd > theirs
-                ? `You were ahead of ${bd ? "holding" : "them"} by ${usd(result.finalUsd - theirs)}, but the Dump caught you, so this run is a loss. Stay ahead of the Dump to the end to win.`
-                : `You were behind ${bd ? "holding" : "them"} and the Dump caught you. Stay ahead of it to the end to win.`}
+                ? `You were ahead of them by ${usd(result.finalUsd - theirs)}, but the Dump caught you, so this run is a loss. Stay ahead of the Dump to the end to win.`
+                : `You were behind them and the Dump caught you. Stay ahead of it to the end to win.`}
             </div>
           )}
           <div className="mt-2 text-[13px] text-paper/60">
@@ -152,12 +143,10 @@ export function Finish({
           </div>
         </div>
 
-        {bd && <BagDigest pack={pack} />}
-        {bd && <TodayCard pack={pack} />}
 
-        {own && !bd && <MirrorReport pack={pack} result={result} />}
+        {own && <MirrorReport pack={pack} result={result} />}
 
-        {result.lanes.length > 0 && <CrowdCard pack={pack} lanes={result.lanes} scoreId={scoreId} isPublic={!own && !bd && !/^(own|bag|prac|demo)-/.test(pack.id)} />}
+        {result.lanes.length > 0 && <CrowdCard pack={pack} lanes={result.lanes} scoreId={scoreId} isPublic={!own && !/^own-/.test(pack.id)} />}
 
         {train && trainList && (
           <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10">
@@ -197,7 +186,7 @@ export function Finish({
         {!revealed ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button onClick={() => setRevealed(true)} className="font-display rounded-full bg-gold py-4 text-lg text-ink shadow-[0_0_40px_rgba(255,200,61,0.35)]">
-              {own || bd ? "SEE THE FULL DAY" : "REVEAL THE TRADER"}
+              {own ? "SEE THE FULL DAY" : "REVEAL THE TRADER"}
             </button>
             <button onClick={onAgain} className="font-display rounded-full bg-white/10 py-4 text-lg">
               PLAY AGAIN
@@ -205,7 +194,7 @@ export function Finish({
           </div>
         ) : (
           <>
-            {!own && !bd && (
+            {!own && (
               <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-2 ring-gold/70">
                 <div className="text-[12px] font-semibold text-paper/65">
                   Wallet <span className="normal-case">{pack.wallet.short}</span> · a signal from public data, not an accusation
@@ -229,7 +218,7 @@ export function Finish({
               <div className="mb-2 grid grid-cols-[64px_1fr_1fr_1fr] gap-2 text-[12px] font-semibold text-paper/55">
                 <span>Time</span>
                 <span>You</span>
-                <span>{bd ? "Just holding" : own ? "Real you" : "Them"}</span>
+                <span>{own ? "Real you" : "Them"}</span>
                 <span className="text-right">Price after</span>
               </div>
               {pack.gates.map((g, i) => {
@@ -290,7 +279,7 @@ export function Finish({
 
 /** Mirror Report: shown first after an own wallet run. Real you against game you, and where the money leaked. */
 function MirrorReport({ pack, result }: { pack: RunPack; result: RunResult }) {
-  const v = useMemo(() => verdict(pack), [pack]);
+  const v = useMemo(() => verdict(pack, pack.id.startsWith("own-") ? "you" : "wallet"), [pack]);
   const leaks = useMemo(() => mirrorLeaks(pack), [pack]);
   const habit = habitTitle(leaks);
   const top = leaks.length ? [...leaks.reduce((m, l) => m.set(l.kind, (m.get(l.kind) ?? 0) + 1), new Map<LeakKind, number>())].sort((a, b) => b[1] - a[1])[0][0] : null;
@@ -333,33 +322,6 @@ function MirrorReport({ pack, result }: { pack: RunPack; result: RunResult }) {
         </a>
       </div>
       <p className="mt-3 text-[11px] text-paper/45">Best lanes follow BAGRUNNER&apos;s rules (half the bag per move, real price path). Past trades only, not advice.</p>
-    </div>
-  );
-}
-
-/** Bagday: what yesterday did to the bag, in a few plain lines, each with its source. */
-function BagDigest({ pack }: { pack: RunPack }) {
-  const bd = pack.bagday!;
-  const change = bd.startUsd > 0 ? (bd.holdUsd / bd.startUsd - 1) * 100 : 0;
-  return (
-    <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-2 ring-gold/70">
-      <div className="text-[12px] font-semibold uppercase tracking-wider text-paper/60">{bd.practice ? "Your practice bag yesterday" : bd.demo ? "This wallet yesterday" : "Your bag yesterday"}</div>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
-        <span className="wide text-[clamp(1.4rem,6vw,2.4rem)] leading-none">
-          {usd(bd.startUsd)} <span className="text-paper/40">→</span> <span className={bd.holdUsd >= bd.startUsd ? "text-buy" : "text-sell"}>{usd(bd.holdUsd)}</span>
-        </span>
-        <span className={`text-[15px] font-semibold ${change >= 0 ? "text-buy" : "text-sell"}`}>{pct(change)}</span>
-      </div>
-      <div className="mt-3 text-[13px] font-semibold text-paper/70">What moved it</div>
-      <ul className="mt-1.5 grid gap-2.5">
-        {bd.lines.map((l, i) => (
-          <li key={i} className="text-[15px] leading-snug">
-            {l.text}
-            <span className="mt-0.5 block text-[11px] text-paper/45">{l.source}</span>
-          </li>
-        ))}
-      </ul>
-      {bd.tokensFlat > 0 && <p className="mt-3 text-[12px] text-paper/45">{bd.tokensFlat} small holding{bd.tokensFlat === 1 ? "" : "s"} with no minute chart kept at today’s price.</p>}
     </div>
   );
 }

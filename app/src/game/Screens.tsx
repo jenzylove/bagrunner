@@ -67,7 +67,7 @@ export function Title({ onStart }: { onStart: () => void }) {
           truth &&
           truth.moves > 0 && (
             <span className="soft-in mt-7 max-w-[22rem] px-6 text-center text-[13px] leading-snug text-paper/60 sm:max-w-none sm:text-sm" style={at(1900)}>
-              Real traders called it right {truth.right} times out of {truth.moves}. Only {truth.beatHold} of {truth.wallets} beat simply holding.
+              Real wallets called it right {truth.right} times out of {truth.moves}. Only {truth.beatHold} of {truth.wallets} beat doing nothing.
             </span>
           )
         )}
@@ -119,7 +119,6 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
     return () => window.removeEventListener("keydown", k);
   });
   const sym = pack.token.symbol.toUpperCase();
-  const bd = pack.bagday;
   const who = own ? "You" : "This trader";
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-ink/40 p-4 sm:p-8">
@@ -132,39 +131,11 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
             Training: {LEAK_LABEL[train].toLowerCase()}. This real day tests {TRAIN_LINE[train]}.
           </div>
         )}
-        {bd ? (
-          <>
-            <div className="text-[12px] font-semibold uppercase tracking-wider text-gold">{bd.practice ? "Practice bag · pretend money" : bd.demo ? "A real wallet · yesterday" : "Your bag · yesterday"}</div>
-            <p className="mt-1 text-[22px] font-semibold leading-snug sm:text-[26px]">
-              {bd.practice ? (
-                <>
-                  <span className="text-gold">$100</span> of <span className="text-gold">{bd.contributions[0]?.symbol ?? "it"}</span>, held through its real yesterday from {clock(pack.window.start)}.
-                </>
-              ) : (
-                <>
-                  {bd.demo ? "This real wallet's bag" : "The bag you hold now"} was worth <span className="text-gold">{usd(bd.startUsd)}</span> at {clock(pack.window.start)} yesterday.
-                </>
-              )}{" "}
-              Beat simply holding it.
-            </p>
-            {!bd.practice && bd.contributions.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
-                {bd.contributions.slice(0, 5).map((c) => (
-                  <span key={c.token} className="rounded-full bg-white/5 px-2.5 py-1 text-paper/80 ring-1 ring-white/10">
-                    {c.symbol}
-                  </span>
-                ))}
-                {bd.contributions.length > 5 && <span className="px-1 py-1 text-paper/50">+{bd.contributions.length - 5} more</span>}
-              </div>
-            )}
-          </>
-        ) : (
           <p className="text-[22px] font-semibold leading-snug sm:text-[26px]">
             {holding(who, pack.bag, sym)} at {clock(pack.window.start)}.{" "}
             {own ? "Run your own next 24 hours. Beat yourself." : "Trade their next 24 hours. Beat them."}
           </p>
-        )}
-        {!bd && <div className="mt-3 flex items-center gap-2 text-[12px] text-paper/55">
+        {<div className="mt-3 flex items-center gap-2 text-[12px] text-paper/55">
           {pack.token.image && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={pack.token.image} alt="" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.visibility = "hidden")} className="h-5 w-5 rounded-full" />
@@ -195,7 +166,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
                   How it works
                 </Link>
               )}
-              {!own && !bd && mode !== "trenches" && (
+              {!own && mode !== "trenches" && (
                 <a href="/play?mode=trenches" className="hover:text-dump">
                   Too easy? Run the Trenches →
                 </a>
@@ -211,7 +182,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
               <span className="text-sell">⬅ SELL</span> <span className="text-paper/40">·</span> <span className="text-paper">HOLD in the middle</span> <span className="text-paper/40">·</span>{" "}
               <span className="text-buy">➡ BUY MORE</span>
             </div>
-            <div className="mt-0.5 text-paper/80">{bd ? "At each of the day's big moments: cash out half, sit tight, or put half your cash back in." : "At each real moment, pick a lane."}</div>
+            <div className="mt-0.5 text-paper/80">At each real moment, pick a lane.</div>
           </li>
         </ul>
         {/* the rules in four short cells, so the whole card fits one phone screen */}
