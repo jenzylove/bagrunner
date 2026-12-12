@@ -208,7 +208,7 @@ export function Mission({ pack, onRun, own = false, mode = "daily", train = null
         <ul className="mt-2 text-[15px] leading-snug">
           <li>
             <div className="text-[14px] font-bold">
-              <span className="text-sell">⬅ SELL</span> <span className="text-paper/40">·</span> <span className="text-paper">⬆ HOLD</span> <span className="text-paper/40">·</span>{" "}
+              <span className="text-sell">⬅ SELL</span> <span className="text-paper/40">·</span> <span className="text-paper">HOLD in the middle</span> <span className="text-paper/40">·</span>{" "}
               <span className="text-buy">➡ BUY MORE</span>
             </div>
             <div className="mt-0.5 text-paper/80">{bd ? "At each of the day's big moments: cash out half, sit tight, or put half your cash back in." : "At each real moment, pick a lane."}</div>

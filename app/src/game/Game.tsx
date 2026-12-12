@@ -478,7 +478,7 @@ function HintCard({ p, gate, tier, lanes }: { p: RunPack; gate: number; tier: Ti
       </div>
       {lane !== null && (
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${lane === 1 ? "bg-buy text-ink" : lane === -1 ? "bg-sell text-ink" : "bg-paper text-ink"}`}>
-          {lane === 1 ? "BUY MORE →" : lane === -1 ? "← SELL" : "HOLD ↑"}
+          {lane === 1 ? "BUY MORE →" : lane === -1 ? "← SELL" : "HOLD"}
         </span>
       )}
       {out !== undefined && (
