@@ -21,6 +21,19 @@ describe("market half", () => {
     expect(marketHalf([])).toBeNull();
   });
 
+  it("every signal can be read against all moments", () => {
+    const m = marketHalf(packs)!;
+    expect(m.base.moments).toBe(m.moments);
+    expect(m.base.fell + m.base.flat + m.base.rose).toBe(m.base.moments);
+    expect(m.signals.reduce((s, x) => s + x.fell, 0)).toBe(m.base.fell);
+    expect(m.horizonMin).toBeGreaterThan(0);
+  });
+
+  it("the headline never calls doing nothing 'holding' or bots 'traders'", () => {
+    const h = headlineOf(marketHalf(packs), null) ?? "";
+    expect(h).not.toMatch(/simply holding|real traders/i);
+  });
+
   it("the headline only states what has data behind it", () => {
     expect(headlineOf(null, null)).toBeNull();
     const m = marketHalf(packs)!;

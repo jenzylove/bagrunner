@@ -4,7 +4,16 @@ import { MOMENT_KINDS, momentOf, type MomentKind } from "./moments";
 import type { PlayersHalf } from "./profile";
 import type { IdentityKind, RunPack } from "./types";
 
-export type SignalRead = { kind: MomentKind; moments: number; fell: number; rose: number; flat: number; avgMovePct: number };
+export type SignalRead = { kind: MomentKind; moments: number; fell: number; rose: number; flat: number; medianMovePct: number };
+/** Fewer moments than this and a signal is shown faded, as too few to read. */
+export const MIN_SIGNAL_MOMENTS = 8;
+
+const median = (xs: number[]) => {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
 
 export type MarketHalf = {
   wallets: number;
@@ -13,6 +22,8 @@ export type MarketHalf = {
   traderMoves: number;
   traderRight: number;
   signals: SignalRead[];
+  base: { moments: number; fell: number; rose: number; flat: number }; // every moment of the week, to read each signal against
+  horizonMin: number; // median minutes from a moment to the next decision, the window "next" covers
   worst: { packId: string; symbol: string; wallet: string; identity: string; lostUsd: number; lostPct: number } | null;
   moments: number;
 };
@@ -20,7 +31,9 @@ export type MarketHalf = {
 export function marketHalf(packs: RunPack[]): MarketHalf | null {
   if (!packs.length) return null;
   const identities: Partial<Record<IdentityKind, number>> = {};
-  const sig = new Map<MomentKind, { n: number; fell: number; rose: number; flat: number; move: number }>();
+  const sig = new Map<MomentKind, { n: number; fell: number; rose: number; flat: number; moves: number[] }>();
+  const base = { moments: 0, fell: 0, rose: 0, flat: 0 };
+  const horizons: number[] = [];
   let holdWon = 0;
   let traderMoves = 0;
   let traderRight = 0;
@@ -36,25 +49,28 @@ export function marketHalf(packs: RunPack[]): MarketHalf | null {
       worst = { packId: p.id, symbol: p.token.symbol, wallet: p.wallet.short, identity: p.identity.title, lostUsd: Math.round(lost), lostPct: Math.round((lost / (p.bag.startUsd || 1)) * 100) };
     for (const g of p.gates) {
       moments++;
+      const nextT = p.gates[g.i + 1]?.t ?? p.window.end;
+      horizons.push((nextT - g.t) / 60);
       if (g.kind === "wallet" && g.ghost !== 0) {
         traderMoves++;
         if (g.ghost === g.best) traderRight++;
       }
       const k = momentOf(p, g);
-      const s = sig.get(k) ?? { n: 0, fell: 0, rose: 0, flat: 0, move: 0 };
+      const s = sig.get(k) ?? { n: 0, fell: 0, rose: 0, flat: 0, moves: [] };
       s.n++;
-      if (g.best === -1) s.fell++;
-      else if (g.best === 1) s.rose++;
-      else s.flat++;
-      s.move += g.next.changePct;
+      base.moments++;
+      if (g.best === -1) (s.fell++, base.fell++);
+      else if (g.best === 1) (s.rose++, base.rose++);
+      else (s.flat++, base.flat++);
+      s.moves.push(g.next.changePct);
       sig.set(k, s);
     }
   }
   const signals: SignalRead[] = MOMENT_KINDS.filter((k) => sig.has(k)).map((k) => {
     const s = sig.get(k)!;
-    return { kind: k, moments: s.n, fell: s.fell, rose: s.rose, flat: s.flat, avgMovePct: Math.round((s.move / s.n) * 10) / 10 };
+    return { kind: k, moments: s.n, fell: s.fell, rose: s.rose, flat: s.flat, medianMovePct: Math.round(median(s.moves) * 10) / 10 };
   });
-  return { wallets: packs.length, identities, holdWon, traderMoves, traderRight, signals: signals.sort((a, b) => b.moments - a.moments), worst, moments };
+  return { wallets: packs.length, identities, holdWon, traderMoves, traderRight, signals: signals.sort((a, b) => b.moments - a.moments), base, horizonMin: Math.round(median(horizons)), worst, moments };
 }
 
 /** The one line the week leads with: the strongest finding with enough data behind it. */

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MIN_SIGNAL_MOMENTS } from "@/pack/report";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -19,7 +20,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/report">): 
   const sp = await searchParams;
   const week = typeof sp.week === "string" && WEEK_RE.test(sp.week) ? sp.week : "";
   const title = "BAGRUNNER · Trench Report";
-  const description = "Who wins the Solana trenches this week: what real wallets did, which signals told the truth, and where players get fooled.";
+  const description = "Who wins the Solana trenches this week: what real wallets did, what came next after each kind of moment, and where players get fooled.";
   const img = `/api/og/report${week ? `?week=${week}` : ""}`;
   return { title, description, openGraph: { title, description, images: [{ url: img, width: 1200, height: 630 }] }, twitter: { card: "summary_large_image", title, description, images: [img] } };
 }
@@ -74,11 +75,27 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
               </p>
             )}
 
-            <div className="mt-6 text-[15px] font-semibold">Which signals told the truth</div>
-            <p className="text-[13px] text-paper/60">What the price did after each kind of moment, until the next decision. Moves under 5% count as flat.</p>
+            <div className="mt-6 text-[15px] font-semibold">What came next, by kind of moment</div>
+            <p className="text-[13px] text-paper/60">
+              What the price did from each moment to the next decision (about {Math.round(m.horizonMin / 6) / 10} hours, the median). Moves under 5% count as flat. Read each row against all moments: a signal only tells you something when it beats that line. Rows with fewer than {MIN_SIGNAL_MOMENTS} moments are faded: too few to read.
+            </p>
             <div className="mt-2">
+              <div className="border-t border-white/5 py-2.5">
+                <div className="flex items-baseline justify-between gap-3 text-[14px]">
+                  <span className="font-semibold text-gold">All moments this week</span>
+                  <span className="shrink-0 text-paper/55">{m.base.moments} moments</span>
+                </div>
+                <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-white/10">
+                  <div className="bg-sell" style={{ width: `${pc(m.base.fell, m.base.moments)}%` }} />
+                  <div className="bg-paper/40" style={{ width: `${pc(m.base.flat, m.base.moments)}%` }} />
+                  <div className="bg-buy" style={{ width: `${pc(m.base.rose, m.base.moments)}%` }} />
+                </div>
+                <div className="mt-1 text-[12px] text-paper/60">
+                  fell next {pc(m.base.fell, m.base.moments)}% · flat {pc(m.base.flat, m.base.moments)}% · rose {pc(m.base.rose, m.base.moments)}%
+                </div>
+              </div>
               {m.signals.map((s) => (
-                <div key={s.kind} className="border-t border-white/5 py-2.5">
+                <div key={s.kind} className={`border-t border-white/5 py-2.5 ${s.moments < MIN_SIGNAL_MOMENTS ? "opacity-40" : ""}`}>
                   <div className="flex items-baseline justify-between gap-3 text-[14px]">
                     <span className="font-semibold">When {MOMENT_LABEL[s.kind]}</span>
                     <span className="shrink-0 text-paper/55">{s.moments} moment{s.moments === 1 ? "" : "s"}</span>
@@ -90,6 +107,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
                   </div>
                   <div className="mt-1 text-[12px] text-paper/60">
                     fell next {pc(s.fell, s.moments)}% · flat {pc(s.flat, s.moments)}% · rose {pc(s.rose, s.moments)}%
+                    {s.moments < MIN_SIGNAL_MOMENTS ? " · too few to read" : ` · ${lift(s.fell, s.moments, m.base.fell, m.base.moments)}`}
                   </div>
                 </div>
               ))}
@@ -202,4 +220,11 @@ export default function ReportPage(props: PageProps<"/report">) {
       <Report searchParams={props.searchParams} />
     </Suspense>
   );
+}
+
+/** A signal's fall rate against the week's rate for all moments, in plain words. */
+function lift(fell: number, n: number, baseFell: number, baseN: number) {
+  const d = Math.round((fell / n) * 100) - Math.round((baseFell / baseN) * 100);
+  if (Math.abs(d) < 5) return "same as all moments";
+  return d > 0 ? `fell ${d} points more often than all moments` : `fell ${-d} points less often than all moments`;
 }
