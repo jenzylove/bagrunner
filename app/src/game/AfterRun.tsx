@@ -65,6 +65,7 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
       mode: result.mode,
       player: account?.address ?? null,
       device: deviceId(),
+      hints: result.hints,
     })
       .then((r) => {
         claimToken.current = r.claimToken;

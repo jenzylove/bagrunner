@@ -27,7 +27,7 @@ export async function getWeek(week: string): Promise<Week | null> {
   return readJSON<Week>(`weeks/${week}.json`);
 }
 
-export async function recordRun(input: { pack: RunPack; scoreId: string; lanes: Lane[]; finalUsd: number; caught: boolean; key: string | null; at: number }) {
+export async function recordRun(input: { pack: RunPack; scoreId: string; lanes: Lane[]; hints?: number[]; finalUsd: number; caught: boolean; key: string | null; at: number }) {
   const { pack, lanes } = input;
   const run: RunRecord = {
     scoreId: input.scoreId,
@@ -39,7 +39,7 @@ export async function recordRun(input: { pack: RunPack; scoreId: string; lanes: 
     caught: input.caught,
     beatThem: !input.caught && input.finalUsd > pack.ghost.final.usd,
     beatHold: !input.caught && input.finalUsd > holdUsdOf(pack),
-    calls: callsOf(pack, lanes),
+    calls: callsOf(pack, lanes, input.hints),
   };
   const jobs: Promise<void>[] = [];
   if (input.key) jobs.push(getPlayer(input.key).then((p) => writeJSON(`players/${input.key}.json`, addToPlayer(p, input.key!, run))));

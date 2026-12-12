@@ -81,6 +81,16 @@ describe("tallies", () => {
     expect(total).toBe(2);
   });
 
+  it("a call made after a bought hint never counts as reading the market", () => {
+    const lanes = p.gates.map(() => 0 as Lane);
+    const calls = callsOf(p, lanes, lanes.map((_, i) => (i === 0 ? 2 : -1)));
+    expect(calls[0].hinted).toBe(true);
+    if (calls.length > 1) expect(calls[1].hinted).toBe(false);
+    const w = addToWeek(null, "2026-W50", "dev-abc123", { ...run("s3", lanes), calls });
+    const total = Object.values(w.byMoment).reduce((s, t) => s + (t?.calls ?? 0), 0);
+    expect(total).toBe(calls.length - 1);
+  });
+
   it("iso weeks round trip", () => {
     expect(isoWeek(Date.UTC(2026, 11, 10) / 1000)).toBe("2026-W50");
     expect(isoWeek(Date.UTC(2027, 0, 1) / 1000)).toBe("2026-W53");

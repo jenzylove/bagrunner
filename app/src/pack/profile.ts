@@ -56,6 +56,7 @@ export function profileOf(p: Player, week: Week | null): Profile {
   let right = 0;
   for (const r of p.runs)
     for (const c of r.calls) {
+      if (c.hinted) continue; // only blind calls show how you read a moment
       calls++;
       if (c.right) right++;
       const t = by.get(c.moment) ?? { calls: 0, right: 0, lanes: [0, 0, 0], impactPct: 0 };

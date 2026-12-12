@@ -97,13 +97,15 @@ export type Call = {
   right: boolean;
   /** Share of the starting bag this call won or lost against the right call at this moment, on the real price path. */
   impactPct: number;
+  /** True when a hint was bought before this call. Every hint reads past the moment, so hinted calls never count as reading skill. */
+  hinted?: boolean;
 };
 
 /**
  * Every call a run made, with its moment, whether it was right, and what it was worth:
  * the bag after this call against the bag after the right call, both valued at the price when the next decision came.
  */
-export function callsOf(pack: RunPack, lanes: Lane[]): Call[] {
+export function callsOf(pack: RunPack, lanes: Lane[], hints: number[] = []): Call[] {
   const rights = gateRights(pack, lanes);
   const start = pack.bag.startUsd || 1;
   let bag: Bag = { tokens: pack.bag.tokens, cash: pack.bag.cash };
@@ -116,7 +118,7 @@ export function callsOf(pack: RunPack, lanes: Lane[]): Call[] {
       impactPct = Math.max(0, ((bagUsd(ideal, g.next.price) - bagUsd(after, g.next.price)) / start) * 100);
     }
     bag = after;
-    return { gate: i, moment: momentOf(pack, g), lane, best: g.best, right: rights[i], impactPct: Math.round(impactPct * 10) / 10 };
+    return { gate: i, moment: momentOf(pack, g), lane, best: g.best, right: rights[i], impactPct: Math.round(impactPct * 10) / 10, hinted: (hints[i] ?? -1) >= 0 };
   });
 }
 
@@ -184,6 +186,7 @@ export function addToWeek(w: Week | null, week: string, playerKey: string, run: 
   if (!out.players.includes(playerKey)) out.players.push(playerKey);
   if (!out.packs.includes(run.packId)) out.packs.push(run.packId);
   for (const c of run.calls) {
+    if (c.hinted) continue; // a bought hint is not a read of the market
     const t = (out.byMoment[c.moment] ??= { calls: 0, right: 0, lanes: [0, 0, 0], impactPct: 0 });
     t.calls++;
     if (c.right) t.right++;

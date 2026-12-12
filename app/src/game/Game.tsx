@@ -37,6 +37,8 @@ export type RunResult = {
   finalUsd: number;
   coins: number;
   powerupsUsed: number;
+  /** Per moment, the strongest hint bought before the call (0 Clue, 1 Peek, 2 Answer) or -1 for a blind call. */
+  hints: number[];
 };
 
 export default function Game({
@@ -153,6 +155,7 @@ export default function Game({
         finalUsd: Math.round(r.frame.usd * 100) / 100,
         coins: r.coinsCollected,
         powerupsUsed: r.powerupsUsed,
+        hints: r.step.lanes().map((_, i) => Math.max(-1, ...(r.revealed.get(i) ?? []))),
       };
       setTimeout(() => {
         sound?.pauseMusic(true);

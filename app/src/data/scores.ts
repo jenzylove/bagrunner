@@ -66,7 +66,7 @@ export async function getScore(id: string): Promise<ScoreEntry | null> {
   return readJSON<ScoreEntry>(`scores/${id}.json`);
 }
 
-export async function submitScore(input: { packId: string; timeline: unknown; claimedUsd: unknown; player?: string | null; mode?: unknown; device?: unknown }) {
+export async function submitScore(input: { packId: string; timeline: unknown; claimedUsd: unknown; player?: string | null; mode?: unknown; device?: unknown; hints?: unknown }) {
   const mode: Mode = input.mode === "trenches" ? "trenches" : "daily";
   const pack = await getPack(input.packId);
   if (!pack) return { ok: false as const, status: 404, reason: "Unknown run." };
@@ -106,7 +106,8 @@ export async function submitScore(input: { packId: string; timeline: unknown; cl
   await writeJSON("stats.json", stats);
   // the crowd, the player's profile and the week's report learn from every verified run
   const key = typeof input.device === "string" && input.device.startsWith("dev-") && validKey(input.device) ? input.device : player;
-  await recordRun({ pack, scoreId: entry.id, lanes: entry.lanes, finalUsd: entry.finalUsd, caught: entry.caught, key, at: entry.at }).catch((e) => console.error("recordRun", e));
+  const hints = Array.isArray(input.hints) ? input.hints.slice(0, entry.lanes.length).map((h) => (Number.isInteger(h) && h >= -1 && h <= 2 ? (h as number) : -1)) : [];
+  await recordRun({ pack, scoreId: entry.id, lanes: entry.lanes, hints, finalUsd: entry.finalUsd, caught: entry.caught, key, at: entry.at }).catch((e) => console.error("recordRun", e));
   const rank = board.entries.findIndex((e) => e.id === entry.id) + 1;
   return { ok: true as const, entry: publicEntry(entry), claimToken: entry.claimToken, rank: rank || null, board: { plays: board.plays, beatThem: board.beatThem } };
 }
