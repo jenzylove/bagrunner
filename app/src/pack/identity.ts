@@ -6,11 +6,30 @@ export type IdentityInputs = {
   developer: string | null; // token developer address from CoinGecko token info
   pnl: { realizedUsd: number; unrealizedUsd: number; tokens: number } | null;
   recentTradeTimes: number[]; // the wallet's latest trades on any token
+  dayTradeTimes?: number[]; // the wallet's trades on this token during the run's day
   startUsd: number;
   finalUsd: number;
   buyPrices: number[]; // prices the wallet bought at during the day
   dayHigh: number;
 };
+
+/**
+ * A wallet on a timer: most of its trades land in the same one minute slot of a fixed cycle
+ * (every 5, 10, 15, 30 or 60 minutes). People do not trade like that; schedulers and DCA bots do.
+ * Returns the cycle in minutes, or null.
+ */
+export function timerCycle(times: number[]): number | null {
+  if (times.length < 8) return null;
+  for (const period of [3600, 1800, 900, 600, 300]) { // longest first: a 30 minute cadence also fits a 5 minute cycle
+    const phases = times.map((t) => ((t % period) + period) % period).sort((a, b) => a - b);
+    for (let i = 0; i < phases.length; i++) {
+      // how many phases fall in the 60 s slot starting at this one (wrapping around the cycle)
+      const inSlot = phases.filter((x) => (x - phases[i] + period) % period <= 60).length;
+      if (inSlot / phases.length >= 0.8) return period / 60;
+    }
+  }
+  return null;
+}
 
 const usd = (x: number) => `${x < 0 ? "-" : ""}$${Math.abs(x).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 
@@ -30,6 +49,15 @@ export function identify(p: IdentityInputs): Identity {
   const ts = [...p.recentTradeTimes].sort((a, b) => a - b);
   const spanH = ts.length > 1 ? (ts[ts.length - 1] - ts[0]) / 3600 : Infinity;
   const perHour = ts.length > 1 && spanH > 0 ? ts.length / spanH : 0;
+  const cycle = timerCycle(p.dayTradeTimes ?? []);
+  if (cycle) {
+    return {
+      kind: "bot",
+      title: "A Bot",
+      rule: `Traded on a timer: most trades landed in the same minute of every ${cycle} minute cycle.`,
+      receipts: [{ label: "Trades that day", value: String(p.dayTradeTimes!.length) }, { label: "Cycle", value: `every ${cycle} minutes` }, dayLine],
+    };
+  }
   if ((p.pnl && p.pnl.tokens >= 2000) || (ts.length >= 100 && perHour >= 50)) {
     return {
       kind: "bot",
@@ -43,11 +71,11 @@ export function identify(p: IdentityInputs): Identity {
     };
   }
 
-  if ((p.pnl && p.pnl.realizedUsd >= 25000) || ret >= 30) {
+  if (p.pnl && p.pnl.realizedUsd >= 25000) {
     return {
       kind: "legend",
       title: "Legend",
-      rule: p.pnl && p.pnl.realizedUsd >= 25000 ? "Over $25,000 in realised profit on Solana." : "Grew the bag 30% or more in this one day.",
+      rule: "Over $25,000 in realised profit on Solana.",
       receipts: [{ label: "Realised profit, all time (Solana)", value: p.pnl ? usd(p.pnl.realizedUsd) : "Unknown" }, dayLine],
     };
   }

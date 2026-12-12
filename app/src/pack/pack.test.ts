@@ -207,7 +207,8 @@ describe("identity", () => {
   it("finds the dev, the bot, the legend and exit liquidity by their rules", () => {
     expect(identify({ ...base, developer: "W" }).kind).toBe("dev");
     expect(identify({ ...base, pnl: { ...base.pnl, tokens: 5000 } }).kind).toBe("bot");
-    expect(identify({ ...base, finalUsd: 1400 }).kind).toBe("legend");
+    expect(identify({ ...base, pnl: { ...base.pnl, realizedUsd: 30000 } }).kind).toBe("legend");
+    expect(identify({ ...base, finalUsd: 1400 }).kind).toBe("trader"); // a big day on the smallest bag is not a Legend
     expect(identify({ ...base, finalUsd: 900, buyPrices: [1.9] }).kind).toBe("exit");
     expect(identify(base).kind).toBe("trader");
   });

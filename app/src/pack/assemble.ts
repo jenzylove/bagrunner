@@ -52,6 +52,7 @@ export function assemble(raw: RawDay, rules: Rules = DEFAULT_RULES): RunPack {
     developer: raw.token.developer,
     pnl: raw.pnl,
     recentTradeTimes: raw.recentTradeTimes,
+    dayTradeTimes: dayTrades.map((x) => x.t),
     startUsd,
     finalUsd: ghostUsd,
     buyPrices: dayTrades.filter((x) => x.side === "buy").map((x) => x.price),
