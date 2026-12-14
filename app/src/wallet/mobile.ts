@@ -40,9 +40,12 @@ function reason(e: unknown, action: "connect" | "sign"): string {
   if (code === "ERROR_WALLET_NOT_FOUND") return "No Solana wallet app answered. Install Phantom or Solflare, then try again.";
   if (code === "ERROR_SECURE_CONTEXT_REQUIRED" || code === "ERROR_BROWSER_NOT_SUPPORTED") return "This browser cannot reach your wallet. Open the game in Chrome and try again.";
   if (code === "ERROR_ASSOCIATION_CANCELLED" || code === "ERROR_SESSION_CLOSED" || code === "-1" || code === "-3")
-    return action === "connect" ? "You closed the wallet. Tap Connect again and approve." : "You closed the wallet. Tap Save again and approve.";
-  return action === "connect" ? "The wallet did not connect. Try again." : "The wallet did not sign. Try again.";
+    return action === "connect" ? "You closed the wallet. Tap Connect again and approve." : PHANTOM_TIP;
+  return action === "connect" ? "The wallet did not connect. Try again." : PHANTOM_TIP;
 }
+
+/** Phantom refuses to sign for a website reached through the Android wallet list; inside Phantom's own browser it signs. */
+const PHANTOM_TIP = "The wallet did not sign. On Phantom, tap Switch wallet, then Connect Phantom to open the game inside Phantom.";
 
 type Auth = { accounts: readonly { address: string }[]; auth_token: string };
 

@@ -43,7 +43,7 @@ const plain = (e: unknown, fallback: string) => {
 export const BoardSlot = createContext<{ el: HTMLElement | null } | null>(null);
 
 export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPack; result: RunResult; own: boolean; onScore?: (id: string) => void; restored?: Pending | null }) {
-  const { account, signTx, error: accErr } = useAccount();
+  const { account, signTx, logout, error: accErr } = useAccount();
   const [score, setScore] = useState<{ id: string; rank: number | null; player: string | null; memoTx?: string } | null>(restored ? { id: restored.scoreId, rank: restored.rank, player: null } : null);
   const [board, setBoard] = useState<Board | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -157,8 +157,15 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
         />
       ) : (
         <div className="glass rise rounded-3xl p-5">
-          <div className="cond text-[11px] text-paper/65">
-            WALLET CONNECTED · <span className="normal-case">{account.address.slice(0, 4)}…{account.address.slice(-4)}</span>
+          <div className="flex items-center justify-between gap-3">
+            <div className="cond text-[11px] text-paper/65">
+              WALLET CONNECTED · <span className="normal-case">{account.address.slice(0, 4)}…{account.address.slice(-4)}</span>
+            </div>
+            {!score?.memoTx && (
+              <button onClick={() => void logout()} className="text-[12px] text-paper/60 underline decoration-white/20 underline-offset-4">
+                Switch wallet
+              </button>
+            )}
           </div>
           {score?.memoTx ? (
             <a href={`https://solscan.io/tx/${score.memoTx}`} target="_blank" rel="noreferrer" className="mt-2 block text-sm text-buy underline">
