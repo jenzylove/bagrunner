@@ -7,6 +7,6 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ error: "Not allowed." }, { status: 401 });
   const lines: string[] = [];
-  const r = await curate({ maxPacks: 4, deadlineMs: 230_000, log: (s) => lines.push(s) });
+  const r = await curate({ maxPacks: 10, deadlineMs: 230_000, log: (s) => lines.push(s) });
   return Response.json({ ...r, log: lines.slice(-40) });
 }

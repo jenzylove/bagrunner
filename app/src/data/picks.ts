@@ -2,6 +2,7 @@
 import { momentOf, type MomentKind } from "@/pack/moments";
 import type { RunPack } from "@/pack/types";
 import { isPublicPack } from "./crowd";
+import { getLedger } from "./ledger";
 import { getIndex, getPack } from "./scores";
 
 export async function publicPacks(): Promise<RunPack[]> {
@@ -11,10 +12,16 @@ export async function publicPacks(): Promise<RunPack[]> {
 }
 
 export async function pickFor(moment: MomentKind | null, played: string[]): Promise<{ id: string; tests: number } | null> {
-  const packs = await publicPacks();
-  const fresh = packs.filter((p) => !played.includes(p.id));
-  const pool = fresh.length ? fresh : packs;
-  if (!pool.length) return null;
-  const scored = pool.map((p) => ({ id: p.id, tests: moment ? p.gates.filter((g) => momentOf(p, g) === moment).length : 0 })).sort((a, b) => b.tests - a.tests);
-  return scored[0];
+  // every wallet day on record, older backfilled days included, read from the ledger rather than 50 KB packs
+  const days = (await getLedger({ fill: 20 })).filter((d) => isPublicPack(d.id));
+  if (!days.length) {
+    const packs = await publicPacks();
+    const pool = packs.filter((p) => !played.includes(p.id));
+    const from = pool.length ? pool : packs;
+    if (!from.length) return null;
+    return from.map((p) => ({ id: p.id, tests: moment ? p.gates.filter((g) => momentOf(p, g) === moment).length : 0 })).sort((a, b) => b.tests - a.tests)[0];
+  }
+  const fresh = days.filter((d) => !played.includes(d.id));
+  const pool = fresh.length ? fresh : days;
+  return pool.map((d) => ({ id: d.id, tests: moment ? d.moments.filter((g) => g.kind === moment).length : 0 })).sort((a, b) => b.tests - a.tests)[0];
 }

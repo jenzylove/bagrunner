@@ -196,6 +196,29 @@ export function addToWeek(w: Week | null, week: string, playerKey: string, run: 
   return out;
 }
 
+/** Sum tallies (days or weeks) into one, for a rolling window. Players are counted once. */
+export function mergeWeeks(label: string, ws: (Week | null)[]): Week | null {
+  const xs = ws.filter((w): w is Week => !!w && w.runs > 0);
+  if (!xs.length) return null;
+  const out = emptyWeek(label);
+  for (const w of xs) {
+    out.runs += w.runs;
+    out.caught += w.caught;
+    out.beatThem += w.beatThem;
+    out.beatHold += w.beatHold;
+    for (const p of w.players) if (!out.players.includes(p)) out.players.push(p);
+    for (const p of w.packs) if (!out.packs.includes(p)) out.packs.push(p);
+    for (const [k, t] of Object.entries(w.byMoment) as [MomentKind, MomentTally][]) {
+      const o = (out.byMoment[k] ??= { calls: 0, right: 0, lanes: [0, 0, 0], impactPct: 0 });
+      o.calls += t.calls;
+      o.right += t.right;
+      o.lanes = [o.lanes[0] + t.lanes[0], o.lanes[1] + t.lanes[1], o.lanes[2] + t.lanes[2]];
+      o.impactPct = Math.round((o.impactPct + t.impactPct) * 10) / 10;
+    }
+  }
+  return out;
+}
+
 /** ISO week name for a unix time, e.g. 2026-W50 (weeks start Monday, UTC). */
 export function isoWeek(unix: number): string {
   const d = new Date(Date.UTC(1970, 0, 1) + Math.floor(unix / 86400) * 86400000);

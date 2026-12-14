@@ -1,6 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": false },
-  "crons": [{ "path": "/api/cron/curate", "schedule": "0 6 * * *" }],
-  "functions": { "src/app/api/**/*": { "maxDuration": 300 } }
+  "git": {
+    "deploymentEnabled": false
+  },
+  "crons": [
+    {
+      "path": "/api/cron/curate",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/backfill",
+      "schedule": "30 6 * * *"
+    }
+  ],
+  "functions": {
+    "src/app/api/**/*": {
+      "maxDuration": 300
+    }
+  }
 }

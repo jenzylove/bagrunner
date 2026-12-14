@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { MIN_SIGNAL_MOMENTS } from "@/pack/report";
+import { edgeSentence, type Edge } from "@/pack/edge";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -32,18 +33,20 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
   if (!r) return null;
   const m = r.market;
   const pl = r.players;
-  const weekNo = r.week.split("-W")[1];
+  const weekNo = r.rolling ? "" : String(Number(r.week.split("-W")[1]));
+  const span = r.rolling ? "in the last 7 days" : r.current ? "this week" : "that week";
+  const realEdges = r.allTime.edges.filter((e) => e.real);
   return (
     <main className="min-h-screen bg-ink px-4 pb-24 pt-6 text-paper sm:px-8">
       <div className="mx-auto max-w-2xl">
         <Header />
         <div className="mt-6 flex flex-wrap items-baseline justify-between gap-2">
           <div className="text-[12px] font-bold uppercase tracking-wider text-gold">
-            Trench Report · week {Number(weekNo)} · {day(r.start)} to {day(r.end - 1)}
+            Trench Report · {r.rolling ? "last 7 days" : `week ${weekNo}`} · {day(r.start)} to {day(r.end - 1)}
           </div>
-          {r.current && <div className="text-[12px] text-paper/55">Live: updates with every run</div>}
+          {r.current && <div className="text-[12px] text-paper/55">Live: updates with every run and every new wallet day</div>}
         </div>
-        <h1 className="font-display mt-3 text-[36px] leading-[0.98] sm:text-6xl">{r.headline ?? "Not enough data for a finding yet this week."}</h1>
+        <h1 className="font-display mt-3 text-[36px] leading-[0.98] sm:text-6xl">{r.headline ?? `Not enough data for a finding ${span} yet.`}</h1>
 
         {m && (
           <>
@@ -60,7 +63,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
 
             {m.worst && (
               <section className="rise mt-8 rounded-[28px] bg-gradient-to-b from-sell/[0.16] to-transparent p-6 ring-1 ring-sell/40 sm:p-8">
-                <div className="text-[12px] font-bold uppercase tracking-[0.18em] text-sell">Worst day of the week</div>
+                <div className="text-[12px] font-bold uppercase tracking-[0.18em] text-sell">Worst day {r.rolling ? "of the last 7" : "of the week"}</div>
                 <h2 className="font-display mt-3 text-[28px] uppercase leading-[0.95] sm:text-[42px]">
                   {m.worst.symbol.toUpperCase()}: {m.worst.lostPct}% behind doing nothing.
                 </h2>
@@ -78,7 +81,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
             </div>
           </>
         )}
-        {!m && <p className="mt-4 text-[15px] text-paper/70">No real wallet days were curated for this week.</p>}
+        {!m && <p className="mt-4 text-[15px] text-paper/70">No real wallet days were curated {span}.</p>}
 
         {pl?.trap && (
           <section className="mt-8 rounded-[24px] bg-white/[0.04] p-5 ring-1 ring-white/10">
@@ -86,6 +89,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
             <p className="mt-2 text-[18px] font-semibold leading-snug">
               When {MOMENT_LABEL[pl.trap.kind]}, players are right only {pl.trap.accuracy}% of the time. Most of them <span className={LANE_CLASS[pl.trap.usual]}>{LANE_NAME[pl.trap.usual]}</span>.
             </p>
+            <p className="mt-1 text-[12px] text-paper/50">{pl.trap.calls} calls in {r.playersSpan}.</p>
           </section>
         )}
 
@@ -93,8 +97,27 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
           <Link href="/" className="font-display rounded-full bg-white/10 py-3.5 text-center">
             RUN TODAY&apos;S WALLET
           </Link>
-          <ShareButton text={`BAGRUNNER Trench Report, week ${Number(weekNo)}: ${r.headline ?? "who wins the Solana trenches"}`} path={`/report?week=${r.week}`} label="SHARE THIS REPORT" />
+          <ShareButton text={`BAGRUNNER Trench Report${r.rolling ? "" : `, week ${weekNo}`}: ${r.headline ?? "who wins the Solana trenches"}`} path={r.rolling ? "/report" : `/report?week=${r.week}`} label="SHARE THIS REPORT" />
         </div>
+
+        {r.allTime.edges.length > 0 && r.allTime.base && (
+          <section className="mt-10">
+            <div className="text-[12px] font-bold uppercase tracking-[0.18em] text-gold">What actually predicts the next move</div>
+            <h2 className="mt-2 text-[22px] font-semibold leading-snug sm:text-[26px]">
+              {realEdges.length
+                ? `${realEdges.length} of ${r.allTime.edges.length} kinds of moment beat the odds, across ${r.allTime.moments.toLocaleString("en-US")} real moments.`
+                : `None of ${r.allTime.edges.length} kinds of moment beats the odds yet, across ${r.allTime.moments.toLocaleString("en-US")} real moments.`}
+            </h2>
+            <p className="mt-2 text-[13px] text-paper/60">
+              Every wallet day on record{r.allTime.since ? ` since ${day(r.allTime.since)}` : ""} ({r.allTime.wallets}). Each kind of moment against the base rate: any moment fell next {pc(r.allTime.base.fell, r.allTime.base.moments)}% of the time and rose {pc(r.allTime.base.rose, r.allTime.base.moments)}%. An edge needs {MIN_SIGNAL_MOMENTS} moments or more and a lead of two standard errors.
+            </p>
+            <div className="mt-3">
+              {r.allTime.edges.map((e) => (
+                <EdgeRow key={e.kind} e={e} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {m && (
           <Fold title="What came next, by kind of moment">
@@ -102,7 +125,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
               What the price did from each moment to the next decision (about {Math.round(m.horizonMin / 6) / 10} hours, the median). Moves under 5% count as flat. A signal only tells you something when it beats the first line. Rows with fewer than {MIN_SIGNAL_MOMENTS} moments are faded: too few to read.
             </p>
             <div className="mt-2">
-              <Spread label="All moments this week" gold n={m.base.moments} fell={m.base.fell} flat={m.base.flat} rose={m.base.rose} />
+              <Spread label={`All moments ${span}`} gold n={m.base.moments} fell={m.base.fell} flat={m.base.flat} rose={m.base.rose} />
               {m.signals.map((x) => (
                 <Spread key={x.kind} label={`When ${MOMENT_LABEL[x.kind]}`} n={x.moments} fell={x.fell} flat={x.flat} rose={x.rose} faded={x.moments < MIN_SIGNAL_MOMENTS} note={x.moments < MIN_SIGNAL_MOMENTS ? "too few to read" : lift(x.fell, x.moments, m.base.fell, m.base.moments)} />
               ))}
@@ -147,11 +170,11 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
 
         <div className="mt-8 flex justify-between text-[13px] text-paper/60">
           <Link href={`/report?week=${r.prev}`} className="hover:text-paper">
-            ← Week {Number(r.prev.split("-W")[1])}
+            ← {r.rolling ? "This calendar week" : `Week ${Number(r.prev.split("-W")[1])}`}
           </Link>
           {r.next && (
-            <Link href={`/report?week=${r.next}`} className="hover:text-paper">
-              Week {Number(r.next.split("-W")[1])} →
+            <Link href={r.next === "7d" ? "/report" : `/report?week=${r.next}`} className="hover:text-paper">
+              {r.next === "7d" ? "Last 7 days" : `Week ${Number(r.next.split("-W")[1])}`} →
             </Link>
           )}
         </div>
@@ -162,6 +185,21 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
         </div>
       </div>
     </main>
+  );
+}
+
+function EdgeRow({ e }: { e: Edge }) {
+  const tone = e.real ? (e.lean === -1 ? "text-sell" : "text-buy") : "text-paper/55";
+  return (
+    <div className={`border-t border-white/5 py-3 ${e.n < MIN_SIGNAL_MOMENTS ? "opacity-45" : ""}`}>
+      <div className="flex items-baseline justify-between gap-3 text-[14px]">
+        <span className="font-semibold">{MOMENT_TITLE[e.kind]}</span>
+        <span className={`shrink-0 text-[12px] font-bold uppercase tracking-wider ${tone}`}>
+          {e.real ? `edge: ${e.lean === -1 ? "fell" : "rose"} +${e.points} pts` : e.n < MIN_SIGNAL_MOMENTS ? "too few" : "no clear edge"}
+        </span>
+      </div>
+      <p className="mt-1 text-[13px] leading-snug text-paper/65">{edgeSentence(e)}</p>
+    </div>
   );
 }
 

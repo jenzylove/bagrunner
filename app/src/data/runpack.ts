@@ -18,7 +18,7 @@ import {
 } from "./coingecko";
 
 const DAY = 86400;
-const MAJORS = new Set([
+export const MAJORS = new Set([
   "So11111111111111111111111111111111111111112",
   "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
   "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",

@@ -1,4 +1,5 @@
 // The curation agent: finds dramatic wallet days, builds packs, publishes the Daily Wallet. No hand touch.
+import { addToLedger } from "./ledger";
 import { botTimeline, outcome } from "@/game/run";
 import type { Lane, RunPack } from "@/pack/types";
 import { callCount } from "./coingecko";
@@ -48,6 +49,7 @@ export async function curate(opts: { maxPacks?: number; deadlineMs?: number; log
     history: daily ? [{ day, id: daily.id }, ...(prev.history ?? []).filter((h) => h.day !== day)].slice(0, 60) : prev.history,
   };
   await writeJSON("packs/index.json", index);
+  await addToLedger(packs);
   log(`daily ${index.daily}; ${packs.length} packs; ${callCount} CoinGecko calls`);
   return { index, built: packs.map((p) => p.id), calls: callCount };
 }

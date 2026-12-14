@@ -26,7 +26,7 @@ export async function GET(req: Request) {
           </div>
           <div style={{ fontSize: 26, color: "rgba(243,239,255,0.6)" }}>{`TRENCH REPORT · ${day(r.start)} to ${day(r.end - 1)}`}</div>
         </div>
-        <div style={{ fontSize: 58, fontWeight: 800, marginTop: 44, lineHeight: 1.1 }}>{r.headline ?? "Who wins the Solana trenches this week"}</div>
+        <div style={{ fontSize: 58, fontWeight: 800, marginTop: 44, lineHeight: 1.1 }}>{r.headline ?? "Who wins the Solana trenches"}</div>
         <div style={{ display: "flex", marginTop: "auto", marginBottom: 30 }}>
           {cells.map(([a, b]) => (
             <div key={b} style={{ display: "flex", flexDirection: "column", marginRight: 70 }}>

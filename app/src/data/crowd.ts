@@ -1,4 +1,4 @@
-// Every verified run feeds three records: the crowd on that wallet day, the player's profile and the week's tally. Server only.
+// Every verified run feeds four records: the crowd on that wallet day, the player's profile, the week's tally and the day's. Server only.
 import { bagUsd, priceBefore } from "@/pack/build";
 import { addToCrowd, addToPlayer, addToWeek, callsOf, isoWeek, type Crowd, type Player, type RunRecord, type Week } from "@/pack/moments";
 import type { Lane, RunPack } from "@/pack/types";
@@ -27,6 +27,12 @@ export async function getWeek(week: string): Promise<Week | null> {
   return readJSON<Week>(`weeks/${week}.json`);
 }
 
+/** A single UTC day's tally of runs, the same shape as a week's, so the report can sum any 7 days. */
+export async function getDay(day: string): Promise<Week | null> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  return readJSON<Week>(`days/${day}.json`);
+}
+
 export async function recordRun(input: { pack: RunPack; scoreId: string; lanes: Lane[]; hints?: number[]; finalUsd: number; caught: boolean; key: string | null; at: number }) {
   const { pack, lanes } = input;
   const run: RunRecord = {
@@ -47,6 +53,8 @@ export async function recordRun(input: { pack: RunPack; scoreId: string; lanes: 
     jobs.push(getCrowd(pack.id).then((c) => writeJSON(`crowd/${pack.id}.json`, addToCrowd(c, pack, lanes))));
     const week = isoWeek(input.at);
     jobs.push(getWeek(week).then((w) => writeJSON(`weeks/${week}.json`, addToWeek(w, week, input.key ?? `anon-${input.scoreId}`, run))));
+    const day = new Date(input.at * 1000).toISOString().slice(0, 10);
+    jobs.push(getDay(day).then((w) => writeJSON(`days/${day}.json`, addToWeek(w, day, input.key ?? `anon-${input.scoreId}`, run))));
   }
   await Promise.all(jobs);
   return run;

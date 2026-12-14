@@ -6,7 +6,7 @@ import type { Lane, RunPack } from "@/pack/types";
 import { readJSON, writeJSON } from "./store";
 import { recordRun, validKey } from "./crowd";
 
-export type Index = { daily: string | null; pool: string[]; trenches?: string[]; builtAt: number; history?: { day: string; id: string }[] };
+export type Index = { daily: string | null; pool: string[]; trenches?: string[]; builtAt: number; history?: { day: string; id: string }[]; /** older wallet days from the backfill: in the report, not in the daily pool */ archive?: string[] };
 
 export type ScoreEntry = {
   id: string;
