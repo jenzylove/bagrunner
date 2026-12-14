@@ -41,8 +41,18 @@ Dates and hashes come from `git log`. Newest last.
 | 2026-12-10 | 3df363d | Trench Profile (`/me`) with share card |
 | 2026-12-10 | c2ca9d7 | Weekly Trench Report (`/report`) with share card |
 | 2026-12-10 | b2c88c4 | Front door leads with the week's finding |
+| 2026-12-11 | 5e1d105 | A "run your own bag" mode was tried (bag door, daily calls, a recorder). It was removed on Dec 12 to keep the game on one loop. |
+| 2026-12-12 | 7bde7bf | Consumer pass: the extra mode removed, "doing nothing" instead of "holding" (the start bag is usually cash), the Blink grades a call on the spot, the proof page names the wallet |
+| 2026-12-12 | 51f7b68 | Report reads every kind of moment against all moments, fades groups too small to read, uses the median, states the time window |
+| 2026-12-12 | 141b27a | Calls made after buying a hint are kept out of player accuracy |
+| 2026-12-12 | 3792bfc | Identity: a wallet trading on a fixed timer reads as a bot; Legend needs real all time profit |
+| 2026-12-12 | e770644 | Title and mission rewritten: the name first, then the question; story first, how to play once, then RUN |
+| 2026-12-13 | 405a7fe | The title waits until the city draws smoothly, with a loading screen instead of a black or stuttering start |
+| 2026-12-14 | e98d2eb | Every run ends with its lesson: the costliest call in one line and TRAIN IT ON A REAL DAY (`/api/next`). The weak spot shows from the first miss as a first read. Profile, report and proof lead with one finding and fold the detail away |
+| 2026-12-14 | | Past weeks' findings say "last week"; the report shows last week until the new week has a finding; README, PRD and screenshots match the live site |
 
 ## Checks run
 - 2026-12-08: `npx vitest run` in `app/`: 5 test files, 37 tests, all passing.
 - 2026-12-09: `npx vitest run` in `app/`: 6 test files, 45 tests, all passing.
 - 2026-12-10: Calls judged on what the bag can do (SELL with no tokens plays as HOLD), Clue rules out one truly wrong lane, mission card states real holdings, paste any wallet from the mission card, no rank on caught runs, gate labels hide up close. `npx vitest run`: 8 files, 55 tests passing.
+- 2026-12-14: `npx vitest run` in `app/`: 12 files, 74 tests passing. `tsc` clean, eslint 0 errors.

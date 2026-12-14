@@ -101,10 +101,10 @@ export function habitTitle(leaks: { kind: LeakKind }[]): { name: string; why: st
   const [top, count] = [...n].sort((a, b) => b[1] - a[1])[0];
   const names: Record<LeakKind, string> = { sold_early: "Paper Hands", bought_top: "Top Buyer", held_drop: "Diamond Fool", missed_rise: "Bench Warmer" };
   const why: Record<LeakKind, string> = {
-    sold_early: `You sold before a run ${count} time${count > 1 ? "s" : ""}.`,
+    sold_early: `You sold right before the price ran ${count} time${count > 1 ? "s" : ""}.`,
     bought_top: `You bought right before a drop ${count} time${count > 1 ? "s" : ""}.`,
     held_drop: `You stayed in through ${count} drop${count > 1 ? "s" : ""}.`,
-    missed_rise: `You sat out ${count} run${count > 1 ? "s" : ""}.`,
+    missed_rise: `You sat still while the price ran ${count} time${count > 1 ? "s" : ""}.`,
   };
   return { name: names[top], why: why[top] };
 }

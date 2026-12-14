@@ -6,7 +6,7 @@ BAGRUNNER never holds money, never asks for a private key and never moves funds.
 
 | Part | How it is protected |
 |---|---|
-| API keys and secrets | The CoinGecko key, the Blob token, the cron secret, the demo key and the fee payer key live only in the host's environment settings. `.env*` files and keypairs are ignored by git, and the full history was scanned for keys before the repo went public. |
+| API keys and secrets | The CoinGecko key, the Blob token, the cron secret and the fee payer key live only in the host's environment settings. `.env*` files and keypairs are ignored by git, and the full history was scanned for keys before the repo went public. |
 | Scores | The browser sends only its lane and jump timeline. The server replays that timeline on the same pack with the same rules (`app/src/game/run.ts`) and stores the bag it computes, not the number the browser claims. A claim that does not match is rejected. |
 | Hints | Each hint is built only from CoinGecko data stamped before its moment, so a run cannot see the future. `/proof` lists every cutoff. |
 | Rate limits | Score submits and wallet builds are limited per IP (`app/src/data/limits.ts`). |
