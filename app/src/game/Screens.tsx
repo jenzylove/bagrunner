@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { RunPack } from "@/pack/types";
 import { LEAK_LABEL, type LeakKind } from "@/pack/verdict";
 import { clock, usd } from "./format";
+import { Name } from "./LoadingShell";
 import type { Mode } from "./run";
 
 export function Title({ onStart }: { onStart: () => void }) {
@@ -25,31 +26,18 @@ export function Title({ onStart }: { onStart: () => void }) {
       {/* a soft dark pool behind the words, so the city never fights the text */}
       <div className="pointer-events-none absolute inset-0 z-20 bg-[radial-gradient(ellipse_70%_45%_at_50%_45%,rgba(7,5,15,0.72),rgba(7,5,15,0.2)_70%,transparent)]" />
       <button onClick={onStart} className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-gradient-to-b from-ink/20 via-transparent to-ink/70 outline-none" aria-label="Tap to start">
-        <span className="font-display whitespace-nowrap text-[11vw] leading-none drop-shadow-[0_4px_30px_rgba(0,0,0,0.8)] sm:text-[110px]" aria-label="BAGRUNNER">
-          {"BAG".split("").map((c, i) => (
-            <span key={i} className="letter-in" style={at(i * 70)}>
-              {c}
-            </span>
-          ))}
-          <span className="gold-glow inline-block text-gold">
-            {"RUNNER".split("").map((c, i) => (
-              <span key={i} className="letter-in" style={at(210 + i * 70)}>
-                {c}
-              </span>
-            ))}
-          </span>
-        </span>
-        <span className="soft-in mt-8 px-6 text-center text-[22px] font-semibold leading-tight sm:text-3xl" style={at(1200)}>
+        <Name glow />
+        <span className="soft-in mt-8 px-6 text-center text-[22px] font-semibold leading-tight sm:text-3xl" style={at(150)}>
           Can you beat the trenches?
         </span>
-        <span className="soft-in mt-2 px-6 text-center text-[14px] text-paper/60 sm:text-base" style={at(1450)}>
+        <span className="soft-in mt-2 px-6 text-center text-[14px] text-paper/60 sm:text-base" style={at(400)}>
           Run a real Solana wallet&apos;s real day.
         </span>
-        <span className="soft-in mt-14" style={at(2400)}>
+        <span className="soft-in mt-14" style={at(1100)}>
           <span className="breathe block text-[12px] font-medium uppercase tracking-[0.32em] text-[#d8c08a]">Tap to start</span>
         </span>
       </button>
-      <nav className="soft-in absolute inset-x-0 bottom-[max(4rem,calc(env(safe-area-inset-bottom)+3rem))] z-30 flex flex-wrap justify-center gap-x-5 gap-y-2 px-4 text-[13px] text-paper/60" style={at(2400)}>
+      <nav className="soft-in absolute inset-x-0 bottom-[max(4rem,calc(env(safe-area-inset-bottom)+3rem))] z-30 flex flex-wrap justify-center gap-x-5 gap-y-2 px-4 text-[13px] text-paper/60" style={at(1100)}>
         <Link href="/report" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
           Trench Report
         </Link>

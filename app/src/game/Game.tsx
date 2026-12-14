@@ -265,11 +265,8 @@ export default function Game({
         </CanvasBoundary>
       )}
 
-      {!pack && (
-        <div className="absolute inset-0 grid place-items-center">
-          <p className="font-display animate-pulse text-paper/70">Loading today&apos;s wallet…</p>
-        </div>
-      )}
+      {/* the same loading screen as before the game code arrived, so the name never blinks out while the day loads */}
+      {!pack && <LoadingShell over />}
 
       {pack && status === "brief" && stage === "title" && !settled && <LoadingShell over />}
       {pack && status === "brief" && stage === "title" && settled && (
