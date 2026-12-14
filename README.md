@@ -164,13 +164,9 @@ The API key stays on the server. Runs read precomputed packs. The daily jobs, wa
 
 ## Screenshots
 
-| The front door | A wallet's graded trades | The lesson after a run | The Trench Report |
+| A wallet's graded trades | The lesson after a run | A live call | The Trench Report |
 |---|---|---|---|
-| ![Title screen: the name, the question and tap to start](docs/screenshots/title.png) | ![A real wallet's trades graded, with its costliest habit and the base rate for that moment](docs/screenshots/grade.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![The Trench Report with the worst day](docs/screenshots/report.png) |
-
-| A live call, graded on the next 90 minutes of real price |
-|---|
-| ![A live call on a trending Solana pool with the real price, the signal, the base rate and SELL, HOLD, BUY MORE](docs/screenshots/live.png) |
+| ![A real wallet's trades graded, with its costliest habit and the base rate for that moment](docs/screenshots/grade.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![A live call on a trending Solana pool with the real price, the signal, the base rate and SELL, HOLD, BUY MORE](docs/screenshots/live.png) | ![The Trench Report with the worst day](docs/screenshots/report.png) |
 
 ## Run it locally
 
