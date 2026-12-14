@@ -39,7 +39,6 @@ export type Runtime = {
   fx: { shake: number; flash: number; flashRight: boolean; fov: number; signal: number; stumble: number; lookBack: number; surge: number };
   coins: Coin[];
   coinsCollected: number;
-  shakes: number; // shake outs already played on screen
   powerupsUsed: number; // hints bought this run
   sound: Sound;
   introT: number;
@@ -87,7 +86,6 @@ export function createRuntime(pack: RunPack, sound: Sound, mode: Mode = "daily")
     fx: { shake: 0, flash: 0, flashRight: true, fov: 62, signal: 0, stumble: 0, lookBack: 0, surge: 0 },
     coins: [],
     coinsCollected: 0,
-    shakes: 0,
     powerupsUsed: 0,
     sound,
     introT: 0,

@@ -553,9 +553,6 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
   const share = s.usd + s.theirs > 0 ? s.usd / (s.usd + s.theirs) : 0.5;
   const hit = s.status === "running" && s.tau - s.hitFx.at < 1.3 ? s.hitFx : null;
   const running = s.status === "running";
-  const shakeList = r.step.shakes();
-  const lastShake = shakeList.length ? shakeList[shakeList.length - 1] : null;
-  const shook = running && lastShake !== null && s.tau - lastShake < 2.6 ? lastShake : null;
   const showTip = s.status === "intro" || (running && s.tau < 4.5 && s.pw < 0 && s.gateIn > 3);
   const bought = s.hintGate >= 0 ? [...s.revealed].sort() : [];
   // only the strongest hint bought is shown: one line, one lane
@@ -657,13 +654,6 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
             {ev.right ? "RIGHT CALL" : "WRONG CALL"} · {ev.right ? (Math.abs(money.vsHold) < 1 ? "safe" : `${money.vsHold >= 0 ? "+" : "-"}${usd(Math.abs(money.vsHold))}`) : `missed ${usd(Math.abs(money.vsBest))}`}
           </div>
           {!ev.right && <div className="pop float mt-1 text-[13px] font-bold text-dump sm:text-[15px]">THE DUMP IS CLOSING IN</div>}
-        </div>
-      )}
-
-      {shook !== null && !(ev && money) && (
-        <div key={`s${shook}`} className="pointer-events-none absolute top-[38%] left-1/2 w-max -translate-x-1/2 text-center">
-          <div className="pop font-display float text-[28px] text-dump sm:text-[44px]">SHAKEN OUT</div>
-          <div className="pop float mt-1 text-[14px] font-bold sm:text-[17px]">The Dump caught you and sold your bag to cash</div>
         </div>
       )}
 

@@ -63,7 +63,7 @@ The checks that help (holders, bots, liquidity, smart money) exist only as separ
 8. **Feedback you feel:** a right call pulls you away from the Dump and smooths the road. A wrong call triggers a short look back camera move at the collapse closing in. A callout in dollars shows RIGHT CALL or WRONG CALL with what it was worth.
 9. **HUD:** your bag top left; a live you against them bar with the moment count top centre; the Dump distance top right; the three hint buttons (Clue 15, Peek 25, Answer 40 coins) along the bottom; and, on the first run only, a USE A HINT prompt at the first gate.
 10. **Endings:**
-   - **Shaken out by the Dump:** the run goes on, but the whole bag is sold to cash at that moment (added Dec 14 2026; before that, a catch ended the run).
+   - **Caught by the Dump:** run over, bag frozen at that value.
    - **Finish (24 h):** a big result line with both bags, then **What this run taught you**: the costliest call in one line (what was happening, what you did, what the price did next, what it cost) and **TRAIN IT ON A REAL DAY**. Every moment against the crowd folds open below. Then REVEAL THE TRADER (free, no sign in needed) and PLAY AGAIN. The reveal shows the identity card, the animated split replay of both bags, the trade table (your lanes against the real wallet's), the leaderboard and a prompt to sign in to save.
 11. **Share:** every run gets a page at `/s/<scoreId>` with a generated result card image (`/api/og/score/<id>`) for X.
 

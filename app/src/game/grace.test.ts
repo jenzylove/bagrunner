@@ -13,17 +13,16 @@ const packs: RunPack[] = readdirSync(dir)
 const wrong = (p: RunPack): Lane[] => p.gates.map((g) => (g.best === 1 ? -1 : 1) as Lane);
 
 describe.runIf(packs.length > 0)("first gates grace", () => {
-  it("the Dump never shakes out a daily run before gate 3, even playing every call wrong into every hazard", () => {
+  it("the Dump never catches a daily run before gate 3, even playing every call wrong into every hazard", () => {
     for (const p of packs) {
       const gate3 = tauOf(p, p.gates[GRACE_GATES - 1].t);
       // standing in the gate lanes and never dodging hits every hazard in them
       const o = outcome(p, timelineFromLanes(p, wrong(p)), "daily");
-      if (o.shakes.length) expect(o.shakes[0]).toBeGreaterThanOrEqual(gate3);
-      expect(o.caught).toBe(false);
+      if (o.caughtAt !== null) expect(o.caughtAt).toBeGreaterThanOrEqual(gate3);
       let seed = 3;
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const b = outcome(p, botTimeline(p, wrong(p), 0, rnd), "daily");
-      if (b.shakes.length) expect(b.shakes[0]).toBeGreaterThanOrEqual(gate3);
+      if (b.caughtAt !== null) expect(b.caughtAt).toBeGreaterThanOrEqual(gate3);
     }
   });
 
@@ -38,7 +37,7 @@ describe.runIf(packs.length > 0)("first gates grace", () => {
   it("the Trenches keep no grace", () => {
     const early = packs.some((p) => {
       const o = outcome(p, botTimeline(p, wrong(p), 0, () => 0.5), "trenches");
-      return o.shakes.length > 0 && o.shakes[0] < tauOf(p, p.gates[GRACE_GATES - 1].t);
+      return o.caughtAt !== null && o.caughtAt < tauOf(p, p.gates[GRACE_GATES - 1].t);
     });
     expect(early).toBe(true);
   });

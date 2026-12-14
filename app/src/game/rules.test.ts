@@ -32,7 +32,7 @@ describe.runIf(packs.length > 0)("jump, hits and hints", () => {
     expect(jumpable("debris") && jumpable("crack") && jumpable("pothole") && !jumpable("coin")).toBe(true);
   });
 
-  it("three hits close together and the Dump shakes you out", () => {
+  it("three hits close together and the Dump catches you", () => {
     const p = packs[0];
     // walk into every hazard from the start: a streak should end the run early
     const items = courseFor(p).filter((x) => x.kind !== "coin");
@@ -40,7 +40,7 @@ describe.runIf(packs.length > 0)("jump, hits and hints", () => {
     for (const it of items.slice(0, 6)) tl.push([Math.max(0.01, it.tau - 0.3), it.lane]);
     const w = walk(p, tl.sort((a, b) => a[0] - b[0]), undefined, "trenches");
     const firstThree = items.slice(0, HIT_STREAK.count);
-    if (firstThree[HIT_STREAK.count - 1].tau - firstThree[0].tau <= HIT_STREAK.within) expect(w.shakes.length).toBeGreaterThan(0);
+    if (firstThree[HIT_STREAK.count - 1].tau - firstThree[0].tau <= HIT_STREAK.within) expect(w.caughtAt).not.toBeNull();
   });
 
   it("the server accepts jumps in a timeline and replays the same bag", () => {

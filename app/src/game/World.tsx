@@ -121,15 +121,6 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
           r.fx.lookBack = 1; // a quick look back at the collapse lurching closer
         }
       }
-      const shakes = r.step.shakes().length;
-      if (shakes > r.shakes) {
-        // shaken out: the Dump reaches you, the bag is sold to cash, and the run goes on
-        r.shakes = shakes;
-        r.sound.caught();
-        buzz([200, 80, 300]);
-        r.fx.shake = 2;
-        r.fx.lookBack = 1;
-      }
       const caught = r.step.caughtAt();
       if (caught !== null) {
         r.status = "caught";

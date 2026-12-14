@@ -95,11 +95,6 @@ export const TRENCHES = { ...DUMP, start: 26, wrongBig: -7, hazard: 1.4, drift: 
  */
 export const GRACE_GATES = 3;
 export const GRACE_GAP = 3; // metres the Dump stays back during the grace
-/**
- * The Dump never ends a run. When it reaches you it shakes you out: the whole bag is sold to cash at that
- * moment (price impact included), and it drops back to this many metres. You run on, and the bag decides who won.
- */
-export const SHAKE_GAP = 18;
 export const dumpFor = (mode: Mode) => (mode === "trenches" ? TRENCHES : DUMP);
 
 type P = Pick<RunPack, "id" | "bag" | "gates" | "prices" | "pool" | "rules" | "window">;
@@ -300,8 +295,8 @@ export function stepper(p: P, mode: Mode = "daily") {
   let hits = 0;
   let coins = 0;
   const hitTaus: number[] = [];
-  const caught: number | null = null; // kept for old scores: the Dump no longer ends a run
-  const shakes: number[] = [];
+  let caught: number | null = null;
+  const shakes: number[] = []; // always empty: the Dump ends the run when it catches you (kept so callers stay simple)
   const gateLanes: Lane[] = [];
   const events: ItemEvent[] = [];
   let bag: Bag = { tokens: p.bag.tokens, cash: p.bag.cash };
@@ -321,12 +316,12 @@ export function stepper(p: P, mode: Mode = "daily") {
     rights: () => outcomes.slice(),
     /** Course items resolved since the last call (taken = hit for candles, collected for coins). */
     drain: () => events.splice(0, events.length),
-    done: () => k > maxK,
+    done: () => caught !== null || k > maxK,
     advance(untilTau: number, tl: Timeline): Frame[] {
       const out: Frame[] = [];
       // floor, never round: a grid point after `untilTau` must not be resolved before the player can still switch
       const until = Math.min(Math.floor(Math.min(untilTau, RUN_SECONDS) / GRID + 1e-9), maxK);
-      for (; k <= until; k++) {
+      for (; caught === null && k <= until; k++) {
         const tau = round2(k * GRID);
         while (next < items.length && items[next].tau <= tau) {
           const it = items[next++];
@@ -369,18 +364,8 @@ export function stepper(p: P, mode: Mode = "daily") {
         const raw = read ? D.max : streak ? Math.min(gap, 0) : gap;
         const grace = mode === "daily" && passed < GRACE_GATES;
         last = { tau, usd, peak, gap: grace ? Math.max(raw, GRACE_GAP) : raw, passed, hits, coins, coinUsd };
-        if (!read && last.gap <= 0) {
-          // shaken out: sell everything at this moment's price, and the Dump falls back
-          const price = priceBefore(p.prices, realT(p, tau));
-          bag = applyLane(bag, -1, price, p.pool.reserveUsd, { ...p.rules, sellFraction: 1 });
-          const after = bagUsd(bag, price) + coinUsd;
-          peak = after;
-          bonus = SHAKE_GAP - D.start + D.drift * tau;
-          hitTaus.length = 0;
-          shakes.push(tau);
-          last = { ...last, usd: after, peak, gap: SHAKE_GAP };
-        }
         out.push(last);
+        if (!read && last.gap <= 0) caught = tau;
       }
       return out;
     },
@@ -411,7 +396,7 @@ export type Outcome = {
   coinUsd: number;
 };
 
-/** The run's result: the bag at the end of the day, after any shake outs. */
+/** The run's result. Caught runs keep the bag value at the moment of the catch. */
 export function outcome(p: P & Pick<RunPack, "ghost">, tl: Timeline, mode: Mode = "daily"): Outcome {
   const { frames, caughtAt, lanes, rights, shakes } = walk(p, tl, RUN_SECONDS, mode);
   const last = frames[frames.length - 1];
