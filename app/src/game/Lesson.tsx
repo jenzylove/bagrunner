@@ -2,10 +2,9 @@
 
 // The one thing a run teaches: the call that cost the most, said in one line, and a real day to train it.
 import { useEffect, useMemo, useState } from "react";
-import { callsOf, MOMENT_LABEL, type MomentKind } from "@/pack/moments";
+import { callsOf, type MomentKind } from "@/pack/moments";
 import type { Lane, RunPack } from "@/pack/types";
-import { pct } from "./format";
-import { EdgeLine } from "./Edge";
+import { usd } from "./format";
 
 /** Past tense, to finish "When ..., you ..." */
 const PAST: Record<MomentKind, string> = {
@@ -22,10 +21,25 @@ const PAST: Record<MomentKind, string> = {
   quiet: "nothing stood out",
 };
 const DID: Record<Lane, string> = { [-1]: "sold", 0: "held", 1: "bought more" };
-const SHOULD: Record<Lane, string> = { [-1]: "selling", 0: "holding", 1: "buying more" };
+const SHOULD: Record<Lane, string> = { [-1]: "Selling", 0: "Holding", 1: "Buying" };
 
-export function Lesson({ pack, lanes, hints }: { pack: RunPack; lanes: Lane[]; hints?: number[] }) {
-  const calls = useMemo(() => callsOf(pack, lanes, hints), [pack, lanes, hints]);
+/** "Next, the price crashed 41%." in plain words, never a minus sign. */
+function moved(changePct: number): string {
+  const a = Math.round(Math.abs(changePct));
+  if (a === 0) return "Next, the price barely moved.";
+  const word = changePct >= 0 ? (a >= 20 ? "jumped" : "rose") : a >= 20 ? "crashed" : "fell";
+  return `Next, the price ${word} ${a}%.`;
+}
+
+/** What the right call was worth in dollars: selling saves, buying makes, holding does whichever the price did. */
+function worth(best: Lane, changePct: number, dollars: number): string {
+  if (dollars < 0.01) return `${SHOULD[best]} was the right call there.`;
+  const saved = best === -1 || (best === 0 && changePct < 0);
+  return `${SHOULD[best]} there would have ${saved ? "saved" : "made"} you ${usd(dollars)}.`;
+}
+
+export function Lesson({ pack, lanes, hints, shakes }: { pack: RunPack; lanes: Lane[]; hints?: number[]; shakes?: number[] }) {
+  const calls = useMemo(() => callsOf(pack, lanes, hints, shakes), [pack, lanes, hints, shakes]);
   const miss = useMemo(() => calls.filter((c) => !c.right).sort((a, b) => b.impactPct - a.impactPct)[0] ?? null, [calls]);
   const [next, setNext] = useState<{ id: string; tests: number } | null>(null);
 
@@ -52,10 +66,8 @@ export function Lesson({ pack, lanes, hints }: { pack: RunPack; lanes: Lane[]; h
             you <span className="text-sell">{DID[miss.lane]}</span>.
           </h2>
           <p className="mt-4 text-[17px] leading-snug text-paper/85">
-            The price then moved <span className={g.next.changePct >= 0 ? "text-buy" : "text-sell"}>{pct(g.next.changePct, 0)}</span>. {SHOULD[miss.best][0].toUpperCase() + SHOULD[miss.best].slice(1)} was the right call
-            {miss.impactPct > 0 ? <>, and this one cost you {miss.impactPct}% of the bag.</> : "."}
+            {moved(g.next.changePct)} {worth(miss.best, g.next.changePct, (miss.impactPct / 100) * pack.bag.startUsd)}
           </p>
-          <EdgeLine kind={miss.moment} className="mt-3" lead="Across every real wallet day" />
           <p className="mt-2 text-[14px] text-paper/60">It counts toward the weak spot on your Trench Profile. More runs make the read surer.</p>
         </>
       ) : (
@@ -66,7 +78,7 @@ export function Lesson({ pack, lanes, hints }: { pack: RunPack; lanes: Lane[]; h
       </a>
       {miss && next && next.tests > 0 && (
         <p className="mt-2 text-center text-[13px] text-paper/60">
-          Next: a real wallet day with {next.tests} moment{next.tests === 1 ? "" : "s"} where {MOMENT_LABEL[miss.moment]}.
+          Another real trader&apos;s day with {next.tests} of these moments
         </p>
       )}
     </div>

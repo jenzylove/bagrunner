@@ -14,11 +14,11 @@ const share = (c: [number, number, number], l: Lane) => {
 const VERB: Record<Lane, string> = { [-1]: "sold", 0: "held", 1: "bought more" };
 const top = (c: [number, number, number]): Lane => ([-1, 0, 1] as Lane[]).reduce((a, b) => (c[laneIndex(b)] > c[laneIndex(a)] ? b : a), 0 as Lane);
 
-export function CrowdCard({ pack, lanes, scoreId, isPublic }: { pack: RunPack; lanes: Lane[]; scoreId?: string | null; isPublic: boolean }) {
+export function CrowdCard({ pack, lanes, scoreId, isPublic, shakes }: { pack: RunPack; lanes: Lane[]; scoreId?: string | null; isPublic: boolean; shakes?: number[] }) {
   const [crowd, setCrowd] = useState<Crowd | null>(null);
   const [board, setBoard] = useState<{ plays: number; beatThem: number } | null>(null);
   const [open, setOpen] = useState(false);
-  const calls = useMemo(() => callsOf(pack, lanes), [pack, lanes]);
+  const calls = useMemo(() => callsOf(pack, lanes, [], shakes), [pack, lanes, shakes]);
 
   // read once the score is saved, so the crowd includes this run
   useEffect(() => {

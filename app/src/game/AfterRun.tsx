@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { RunPack } from "@/pack/types";
 import type { Verdict } from "@/pack/verdict";
 import { useAccount } from "@/wallet/Account";
@@ -34,6 +35,12 @@ const plain = (e: unknown, fallback: string) => {
   if (m.includes("reject") || m.includes("cancel") || m.includes("denied")) return "Signing was cancelled.";
   return fallback;
 };
+
+/**
+ * The finish screen can lift the leaderboard out of this block and into its folded "Show more" part.
+ * Inside a provider the board renders only into the given element (none while folded); without one it renders inline.
+ */
+export const BoardSlot = createContext<{ el: HTMLElement | null } | null>(null);
 
 export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPack; result: RunResult; own: boolean; onScore?: (id: string) => void; restored?: Pending | null }) {
   const { account, signTx, error: accErr } = useAccount();
@@ -116,11 +123,9 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
   };
 
   const beatPct = board && board.plays ? Math.round((board.beatThem / board.plays) * 100) : null;
+  const slot = useContext(BoardSlot);
 
-  return (
-    <div className="flex flex-col gap-3">
-      {/* a bag's day has one player: no leaderboard */}
-      {(
+  const boardCard = (
       <div className="glass rise rounded-3xl p-4 sm:p-5">
         <div className="flex items-baseline justify-between cond text-[11px] text-paper/65">
           <span>LEADERBOARD · THIS WALLET DAY</span>
@@ -140,12 +145,14 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
           {!board && <div className="text-xs text-paper/40">Loading…</div>}
         </div>
       </div>
-      )}
+  );
 
+  return (
+    <div className="flex flex-col gap-3">
       {!account ? (
         <SignIn
           title="Connect your wallet"
-          note="Sign this score on Solana. Signed scores rank first and show your wallet."
+          note="Sign your score on Solana. It ranks first, and your profile follows your wallet."
           handoff={score && handoffToken ? `/claim?s=${score.id}&t=${handoffToken}&p=${encodeURIComponent(result.packId)}` : null}
         />
       ) : (
@@ -162,10 +169,11 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
               {busy === "sign" ? "Saving…" : "Save my score on Solana (free)"}
             </button>
           )}
-          <p className="mt-2 text-[10px] text-paper/40">Signed scores rank first and show your wallet. Signing is free for you: it proves who played, and the server checks the number.</p>
+          <p className="mt-2 text-[10px] text-paper/40">Sign your score on Solana. It ranks first, and your profile follows your wallet. Signing is free for you.</p>
         </div>
       )}
       {(msg || accErr) && <p className="text-center text-xs text-sell">{msg ?? accErr}</p>}
+      {!slot ? boardCard : slot.el ? createPortal(boardCard, slot.el) : null}
     </div>
   );
 }

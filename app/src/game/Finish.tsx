@@ -11,6 +11,7 @@ import { realT } from "./run";
 import { Replay } from "./Replay";
 import { CrowdCard } from "./Crowd";
 import { Lesson } from "./Lesson";
+import { BoardSlot } from "./AfterRun";
 import { runnerTitle, saveRun, TITLE_AFTER, type Title } from "./titles";
 
 export function shareText(pack: RunPack, res: RunResult, url: string) {
@@ -39,7 +40,6 @@ export function Finish({
   onAgain,
   cta,
   scoreId,
-  startRevealed = false,
   own = false,
   train = null,
 }: {
@@ -48,15 +48,20 @@ export function Finish({
   onAgain: () => void;
   cta?: React.ReactNode;
   scoreId?: string | null;
+  /** Kept for callers; the folded part now starts closed either way. */
   startRevealed?: boolean;
   own?: boolean;
   train?: LeakKind | null;
 }) {
-  const [revealed, setRevealed] = useState(startRevealed);
+  const [more, setMore] = useState(false);
+  const [boardEl, setBoardEl] = useState<HTMLElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [title, setTitle] = useState<{ t: Title | null; runs: number; train: number[] | null } | null>(null);
   const saved = useRef(false);
-  const rights = useMemo(() => gateRights(pack, result.lanes), [pack, result]);
+  // game seconds of each Dump shake out (older stored runs have none), and the same moments in real time
+  const shakes = useMemo(() => result.shakes ?? [], [result]);
+  const shakeTimes = useMemo(() => shakes.map((x) => realT(pack, x)), [shakes, pack]);
+  const rights = useMemo(() => gateRights(pack, result.lanes, shakeTimes), [pack, result, shakeTimes]);
   const trainCount = useMemo(() => (train ? result.lanes.filter((l, i) => leakOf(l, pack.gates[i].best) === train).length : 0), [train, result, pack]);
   useEffect(() => {
     if (saved.current) return;
@@ -134,6 +139,13 @@ export function Finish({
                 : `You were behind them and the Dump caught you. Stay ahead of it to the end to win.`}
             </div>
           )}
+          {!result.caught && shakes.length > 0 && (
+            <div className="mt-3 text-[15px] text-paper/80">
+              {shakes.length === 1
+                ? `The Dump shook you out once, at ${clock(realT(pack, shakes[0]))}, and sold your bag to cash.`
+                : `The Dump shook you out ${shakes.length} times and sold your bag to cash each time.`}
+            </div>
+          )}
           <div className="mt-2 text-[13px] text-paper/60">
             From {usd(pack.bag.startUsd)} · {right}/{result.lanes.length} right calls · {pct((result.finalUsd / pack.bag.startUsd - 1) * 100)}
             {result.coinUsd > 0.5 && <> · {usd(result.coinUsd)} from coins</>}
@@ -145,58 +157,19 @@ export function Finish({
         </div>
 
 
-        {own && <MirrorReport pack={pack} result={result} />}
+        <Lesson pack={pack} lanes={result.lanes} hints={result.hints} shakes={shakeTimes} />
 
-        <Lesson pack={pack} lanes={result.lanes} hints={result.hints} />
+        {/* always mounted so the score is saved the moment the run ends; its leaderboard moves into Show more */}
+        <BoardSlot.Provider value={{ el: boardEl }}>{cta}</BoardSlot.Provider>
 
-        {result.lanes.length > 0 && <CrowdCard pack={pack} lanes={result.lanes} scoreId={scoreId} isPublic={!own && !/^(own|mine|bag|prac|demo)-/.test(pack.id)} />}
+        <button onClick={() => setMore((m) => !m)} aria-expanded={more} className="font-display rounded-full bg-white/10 py-3.5">
+          {more ? "SHOW LESS" : "SHOW MORE"}
+        </button>
 
-        {train && trainList && (
-          <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10">
-            <div className="text-[13px] font-bold text-gold">TRAINING · {LEAK_LABEL[train].toUpperCase()}</div>
-            <div className="mt-1 text-[17px] font-semibold">
-              {LEAK_LABEL[train]} this run: {trainCount}
-              {trainList.length > 1 && (
-                <span className="text-paper/70">
-                  {" "}
-                  · first training run {trainList[0]} → now {trainList[trainList.length - 1]}
-                </span>
-              )}
-            </div>
-            <p className="mt-2 text-[13px] text-paper/60">Run your own wallet again after your next real trades to see if it carried over.</p>
-            <a href={`/play?train=${train}`} className="font-display mt-3 inline-block rounded-full bg-white/10 px-5 py-2.5 text-sm">
-              TRAIN AGAIN
-            </a>
-          </div>
-        )}
-
-        {title && (
-          <div className="rise flex items-baseline justify-between gap-3 border-y border-white/10 py-3">
-            <span className="text-[13px] font-semibold text-paper/70">Runner title</span>
-            {title.t ? (
-              <span className="text-right">
-                <span className="font-display text-gold">{title.t.name}</span>
-                <span className="block text-[13px] text-paper/60">{title.t.why}</span>
-              </span>
-            ) : (
-              <span className="text-[13px] text-paper/70">
-                {TITLE_AFTER - title.runs} more run{TITLE_AFTER - title.runs === 1 ? "" : "s"} to earn yours
-              </span>
-            )}
-          </div>
-        )}
-
-        {!revealed ? (
-          <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => setRevealed(true)} className="font-display rounded-full bg-white/10 py-4 text-lg ring-1 ring-gold/60">
-              {own ? "SEE THE FULL DAY" : "REVEAL THE TRADER"}
-            </button>
-            <button onClick={onAgain} className="font-display rounded-full bg-white/10 py-4 text-lg">
-              PLAY AGAIN
-            </button>
-          </div>
-        ) : (
+        {more && (
           <>
+            {own && <MirrorReport pack={pack} result={result} />}
+
             {!own && (
               <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-2 ring-gold/70">
                 <div className="text-[12px] font-semibold text-paper/65">
@@ -241,19 +214,46 @@ export function Finish({
               })}
             </div>
 
-          </>
-        )}
+            {result.lanes.length > 0 && <CrowdCard pack={pack} lanes={result.lanes} shakes={shakeTimes} scoreId={scoreId} isPublic={!own && !/^(own|mine|bag|prac|demo)-/.test(pack.id)} />}
 
-        <div className="flex justify-center gap-6 text-[14px] font-semibold text-paper/70">
-          <a href="/me" className="hover:text-paper">Your Trench Profile →</a>
-          <a href="/report" className="hover:text-paper">This week&apos;s report →</a>
-        </div>
+            {/* the leaderboard from the sign step renders here */}
+            <div ref={setBoardEl} />
 
-        {/* always mounted so the score is saved the moment the run ends; shown once revealed */}
-        <div className={revealed ? "" : "hidden"}>{cta}</div>
+            {train && trainList && (
+              <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10">
+                <div className="text-[13px] font-bold text-gold">TRAINING · {LEAK_LABEL[train].toUpperCase()}</div>
+                <div className="mt-1 text-[17px] font-semibold">
+                  {LEAK_LABEL[train]} this run: {trainCount}
+                  {trainList.length > 1 && (
+                    <span className="text-paper/70">
+                      {" "}
+                      · first training run {trainList[0]} → now {trainList[trainList.length - 1]}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-2 text-[13px] text-paper/60">Run your own wallet again after your next real trades to see if it carried over.</p>
+                <a href={`/play?train=${train}`} className="font-display mt-3 inline-block rounded-full bg-white/10 px-5 py-2.5 text-sm">
+                  TRAIN AGAIN
+                </a>
+              </div>
+            )}
 
-        {revealed && (
-          <>
+            {title && (
+              <div className="rise flex items-baseline justify-between gap-3 border-y border-white/10 py-3">
+                <span className="text-[13px] font-semibold text-paper/70">Runner title</span>
+                {title.t ? (
+                  <span className="text-right">
+                    <span className="font-display text-gold">{title.t.name}</span>
+                    <span className="block text-[13px] text-paper/60">{title.t.why}</span>
+                  </span>
+                ) : (
+                  <span className="text-[13px] text-paper/70">
+                    {TITLE_AFTER - title.runs} more run{TITLE_AFTER - title.runs === 1 ? "" : "s"} to earn yours
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2">
               <button onClick={onAgain} className="font-display rounded-full bg-white/10 py-3.5">
                 PLAY AGAIN
@@ -273,6 +273,12 @@ export function Finish({
               </a>
               <a href={`/proof/${pack.id}`} className="hover:text-paper">
                 See the data behind this run →
+              </a>
+              <a href="/me" className="hover:text-paper">
+                Your Trench Profile →
+              </a>
+              <a href="/report" className="hover:text-paper">
+                This week&apos;s report →
               </a>
             </div>
           </>
