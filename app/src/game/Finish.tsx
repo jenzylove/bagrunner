@@ -10,6 +10,7 @@ import { gateRights } from "@/pack/build";
 import { realT } from "./run";
 import { Replay } from "./Replay";
 import { CrowdCard } from "./Crowd";
+import { Lesson } from "./Lesson";
 import { runnerTitle, saveRun, TITLE_AFTER, type Title } from "./titles";
 
 export function shareText(pack: RunPack, res: RunResult, url: string) {
@@ -146,6 +147,8 @@ export function Finish({
 
         {own && <MirrorReport pack={pack} result={result} />}
 
+        {!own && <Lesson pack={pack} lanes={result.lanes} hints={result.hints} />}
+
         {result.lanes.length > 0 && <CrowdCard pack={pack} lanes={result.lanes} scoreId={scoreId} isPublic={!own && !/^own-/.test(pack.id)} />}
 
         {train && trainList && (
@@ -184,8 +187,8 @@ export function Finish({
         )}
 
         {!revealed ? (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button onClick={() => setRevealed(true)} className="font-display rounded-full bg-gold py-4 text-lg text-ink shadow-[0_0_40px_rgba(255,200,61,0.35)]">
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setRevealed(true)} className="font-display rounded-full bg-white/10 py-4 text-lg ring-1 ring-gold/60">
               {own ? "SEE THE FULL DAY" : "REVEAL THE TRADER"}
             </button>
             <button onClick={onAgain} className="font-display rounded-full bg-white/10 py-4 text-lg">
@@ -240,6 +243,11 @@ export function Finish({
 
           </>
         )}
+
+        <div className="flex justify-center gap-6 text-[14px] font-semibold text-paper/70">
+          <a href="/me" className="hover:text-paper">Your Trench Profile →</a>
+          <a href="/report" className="hover:text-paper">This week&apos;s report →</a>
+        </div>
 
         {/* always mounted so the score is saved the moment the run ends; shown once revealed */}
         <div className={revealed ? "" : "hidden"}>{cta}</div>

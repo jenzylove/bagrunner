@@ -30,6 +30,7 @@ export type Profile = {
   crowdAccuracy: number | null;
   moments: MomentStat[];
   weak: MomentStat | null;
+  weakEarly: boolean; // true when the weak spot comes from fewer than MIN_CALLS calls: a first read, not yet a pattern
   strong: MomentStat | null;
   habit: { name: string; why: string } | null;
   recent: { packId: string; symbol: string; wallet: string; identity: string; at: number; right: number; calls: number; beatThem: boolean; caught: boolean }[];
@@ -85,7 +86,11 @@ export function profileOf(p: Player, week: Week | null): Profile {
     };
   });
   const ranked = moments.filter((m) => m.calls >= MIN_CALLS);
-  const weak = [...ranked].filter((m) => m.right < m.calls).sort((a, b) => b.lostPct - a.lostPct || a.accuracy - b.accuracy)[0] ?? null;
+  const costliest = (list: MomentStat[]) => [...list].filter((m) => m.right < m.calls).sort((a, b) => b.lostPct - a.lostPct || a.accuracy - b.accuracy)[0] ?? null;
+  // a pattern needs MIN_CALLS; until then the costliest single miss is shown as a first read, so one run already has a lesson
+  const settled = costliest(ranked);
+  const weak = settled ?? costliest(moments);
+  const weakEarly = !settled && !!weak;
   const strong = [...ranked].filter((m) => m !== weak && m.accuracy >= 50).sort((a, b) => b.accuracy - a.accuracy || b.calls - a.calls)[0] ?? null;
   const ct = crowdTotals(week);
   const finished = p.runs.filter((r) => !r.caught);
@@ -102,6 +107,7 @@ export function profileOf(p: Player, week: Week | null): Profile {
     crowdAccuracy: ct.calls >= 10 ? pctOf(ct.right, ct.calls) : null,
     moments: moments.sort((a, b) => b.calls - a.calls),
     weak,
+    weakEarly,
     strong,
     habit: calls >= 3 ? habitTitle(leaks) : null,
     recent: [...p.runs]

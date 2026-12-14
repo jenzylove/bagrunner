@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CoinGeckoBadge } from "@/game/CoinGecko";
-import { dayLabel, LANE_CLASS, LANE_NAME } from "@/game/format";
+import { dayLabel } from "@/game/format";
 import { MOMENT_LABEL, MOMENT_TITLE } from "@/pack/moments";
-import type { MomentStat, Profile } from "@/pack/profile";
+import type { Profile } from "@/pack/profile";
 import type { Lane } from "@/pack/types";
 import { deviceId } from "@/wallet/lite";
 
@@ -71,28 +71,41 @@ export default function MeClient({ shared }: { shared: string | null }) {
 
         {p && (
           <>
-            <h1 className="font-display mt-1 text-[40px] leading-none text-gold sm:text-6xl">{p.habit?.name ?? "Still reading you"}</h1>
-            <p className="mt-2 text-[16px] text-paper/80">{p.habit?.why ?? "A pattern shows after a few more calls."}</p>
+            <h1 className="font-display mt-1 text-[44px] leading-none text-gold sm:text-7xl">{p.habit?.name ?? "Still reading you"}</h1>
+            <p className="mt-2 text-[16px] text-paper/75">{p.habit?.why ?? "A pattern shows after a few more calls."}</p>
 
-            {/* where you stand */}
-            <div className="mt-6 grid grid-cols-3 gap-2">
-              <Cell big={`${p.accuracy}%`} label="of calls right" sub={p.crowdAccuracy !== null ? `players: ${p.crowdAccuracy}%` : `${p.right} of ${p.calls}`} good={p.crowdAccuracy === null ? null : p.accuracy >= p.crowdAccuracy} />
-              <Cell big={`${p.beatThem}/${p.runs}`} label="real wallets beaten" sub={`${p.caught} caught by the Dump`} good={null} />
-              <Cell big={`${p.beatHold}/${p.runs}`} label="beat doing nothing" sub="same bag, no moves" good={null} />
-            </div>
-
-            {/* the pattern */}
+            {/* the weak spot is the point of the profile */}
             {p.weak ? (
-              <Pattern m={p.weak} tone="weak" />
+              <section className="rise mt-7 rounded-[28px] bg-gradient-to-b from-sell/[0.16] to-transparent p-6 ring-1 ring-sell/40 sm:p-8">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-[12px] font-bold uppercase tracking-[0.18em] text-sell">Your weak spot</span>
+                  {p.weakEarly && <span className="text-[12px] text-paper/55">first read</span>}
+                </div>
+                <h2 className="font-display mt-3 text-[30px] uppercase leading-[0.95] sm:text-[44px]">
+                  When {MOMENT_LABEL[p.weak.kind]}, you {VERB[p.weak.usual]}.
+                </h2>
+                <p className="mt-3 text-[16px] text-paper/80">
+                  Right {p.weak.right} of {p.weak.calls}
+                  {p.weak.lostPct > 0 && <> · cost you {p.weak.lostPct}% of your bags</>}
+                  {p.weak.crowdAccuracy !== null && <> · players get it right {p.weak.crowdAccuracy}% of the time</>}
+                </p>
+                {p.weakEarly && <p className="mt-1 text-[13px] text-paper/55">One more call at this kind of moment turns this read into a pattern.</p>}
+                {mine && data?.next && (
+                  <Link href={`/play?pack=${data.next.id}`} className="font-display mt-6 block rounded-full bg-gold py-4 text-center text-lg text-ink shadow-[0_0_40px_rgba(255,200,61,0.35)]">
+                    {data.next.tests > 0 ? `TRAIN IT: ${data.next.tests} MOMENT${data.next.tests > 1 ? "S" : ""} WHERE ${MOMENT_LABEL[p.weak.kind].toUpperCase()}` : "RUN ANOTHER REAL WALLET"}
+                  </Link>
+                )}
+              </section>
             ) : (
-              <div className="glass mt-4 rounded-2xl p-5 text-[15px] text-paper/80">No weak spot yet: no kind of moment has cost you twice. Keep running.</div>
-            )}
-            {p.strong && <Pattern m={p.strong} tone="strong" />}
-
-            {mine && data?.next && (
-              <Link href={`/play?pack=${data.next.id}`} className="font-display mt-4 block rounded-full bg-gold py-4 text-center text-lg text-ink shadow-[0_0_40px_rgba(255,200,61,0.35)]">
-                {p.weak && data.next.tests > 0 ? `TEST IT: ${data.next.tests} MOMENT${data.next.tests > 1 ? "S" : ""} WHERE ${MOMENT_TITLE[p.weak.kind].toUpperCase()}` : "RUN ANOTHER REAL WALLET"}
-              </Link>
+              <section className="rise mt-7 rounded-[28px] bg-gradient-to-b from-buy/[0.12] to-transparent p-6 ring-1 ring-buy/30 sm:p-8">
+                <div className="text-[12px] font-bold uppercase tracking-[0.18em] text-buy">No weak spot yet</div>
+                <h2 className="font-display mt-3 text-[30px] uppercase leading-[0.95] sm:text-[44px]">Every call you made was right.</h2>
+                {mine && data?.next && (
+                  <Link href={`/play?pack=${data.next.id}`} className="font-display mt-6 block rounded-full bg-gold py-4 text-center text-lg text-ink">
+                    RUN ANOTHER REAL WALLET
+                  </Link>
+                )}
+              </section>
             )}
             {!mine && (
               <Link href="/" className="font-display mt-4 block rounded-full bg-gold py-4 text-center text-lg text-ink">
@@ -100,9 +113,19 @@ export default function MeClient({ shared }: { shared: string | null }) {
               </Link>
             )}
 
-            {/* every kind of moment */}
-            <div className="mt-8 text-[13px] font-semibold text-paper/70">Every kind of moment you have called</div>
-            <div className="mt-2">
+            {/* where you stand, one quiet row */}
+            <div className="mt-8 grid grid-cols-3 divide-x divide-white/10 text-center">
+              <Stat big={`${p.accuracy}%`} label={p.crowdAccuracy !== null ? `calls right · players ${p.crowdAccuracy}%` : "calls right"} />
+              <Stat big={`${p.beatThem}/${p.runs}`} label="real wallets beaten" />
+              <Stat big={`${p.beatHold}/${p.runs}`} label="beat doing nothing" />
+            </div>
+            {p.strong && (
+              <p className="mt-5 text-center text-[15px] text-paper/75">
+                You read best when {MOMENT_LABEL[p.strong.kind]}: <span className="text-buy">right {p.strong.right} of {p.strong.calls}</span>
+              </p>
+            )}
+
+            <Fold title={`Every kind of moment you have called (${p.moments.length})`}>
               {p.moments.map((m) => (
                 <div key={m.kind} className="border-t border-white/5 py-2.5">
                   <div className="flex items-baseline justify-between gap-3 text-[14px]">
@@ -114,24 +137,24 @@ export default function MeClient({ shared }: { shared: string | null }) {
                   <Bar you={m.accuracy} crowd={m.crowdAccuracy} />
                 </div>
               ))}
-            </div>
-            <p className="mt-2 text-[11px] text-paper/45">Gold: you. White tick: everyone this week at the same kind of moment (shown from 5 calls). Each moment is named only from CoinGecko data before it.</p>
+              <p className="mt-2 text-[11px] text-paper/45">Gold: you. White tick: everyone this week at the same kind of moment (shown from 5 calls). Each moment is named only from CoinGecko data before it.</p>
+            </Fold>
 
-            {/* recent runs */}
-            <div className="mt-8 text-[13px] font-semibold text-paper/70">Recent runs</div>
-            <ul className="mt-2">
-              {p.recent.map((r, i) => (
-                <li key={i} className="flex items-baseline justify-between gap-3 border-t border-white/5 py-2 text-[13px]">
-                  <span className="min-w-0 truncate">
-                    <span className="font-semibold">{r.symbol.toUpperCase()}</span> · wallet {r.wallet} · {IDENTITY[r.identity] ?? "a Trader"}
-                  </span>
-                  <span className={`shrink-0 ${r.caught ? "text-dump" : r.beatThem ? "text-buy" : "text-paper/60"}`}>
-                    {r.right}/{r.calls} · {r.caught ? "caught" : r.beatThem ? "beat them" : "lost"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-1 text-[11px] text-paper/45">Last run {dayLabel(p.recent[0]?.at ?? 0)}.</p>
+            <Fold title={`Recent runs (${p.recent.length})`}>
+              <ul>
+                {p.recent.map((r, i) => (
+                  <li key={i} className="flex items-baseline justify-between gap-3 border-t border-white/5 py-2 text-[13px]">
+                    <span className="min-w-0 truncate">
+                      <span className="font-semibold">{r.symbol.toUpperCase()}</span> · wallet {r.wallet} · {IDENTITY[r.identity] ?? "a Trader"}
+                    </span>
+                    <span className={`shrink-0 ${r.caught ? "text-dump" : r.beatThem ? "text-buy" : "text-paper/60"}`}>
+                      {r.right}/{r.calls} · {r.caught ? "caught" : r.beatThem ? "beat them" : "lost"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[11px] text-paper/45">Last run {dayLabel(p.recent[0]?.at ?? 0)}.</p>
+            </Fold>
 
             <div className="mt-8 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button onClick={share} className="font-display rounded-full bg-white/10 py-3.5">
@@ -173,41 +196,24 @@ export function Header() {
   );
 }
 
-function Cell({ big, label, sub, good }: { big: string; label: string; sub: string; good: boolean | null }) {
+function Stat({ big, label }: { big: string; label: string }) {
   return (
-    <div className="glass rounded-2xl p-3">
-      <div className={`font-display text-[26px] leading-none sm:text-4xl ${good === null ? "text-paper" : good ? "text-buy" : "text-sell"}`}>{big}</div>
-      <div className="mt-1 text-[12px] leading-tight text-paper/70">{label}</div>
-      <div className="mt-0.5 text-[11px] leading-tight text-paper/45">{sub}</div>
+    <div className="px-2">
+      <div className="font-display text-[30px] leading-none sm:text-5xl">{big}</div>
+      <div className="mt-1.5 text-[12px] leading-tight text-paper/60">{label}</div>
     </div>
   );
 }
 
-function Pattern({ m, tone }: { m: MomentStat; tone: "weak" | "strong" }) {
-  const weak = tone === "weak";
+export function Fold({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className={`mt-4 rounded-2xl p-5 ring-1 ${weak ? "bg-sell/10 ring-sell/40" : "bg-buy/10 ring-buy/30"}`}>
-      <div className={`text-[12px] font-bold uppercase tracking-wider ${weak ? "text-sell" : "text-buy"}`}>{weak ? "Your weak spot" : "What you read best"}</div>
-      <p className="mt-1 text-[18px] font-semibold leading-snug">
-        When {MOMENT_LABEL[m.kind]}, you {VERB[m.usual]} {m.usualShare}% of the time
-        {weak ? (
-          <>
-            , and you are right {m.right} of {m.calls} times.{m.lostPct > 0 && <> It cost you {m.lostPct}% of your bags.</>}
-          </>
-        ) : (
-          <>
-            , and you are right {m.right} of {m.calls} times.
-          </>
-        )}
-      </p>
-      {m.crowdAccuracy !== null && (
-        <p className="mt-1 text-[14px] text-paper/70">
-          Players this week get it right {m.crowdAccuracy}% of the time here ({m.crowdCalls} calls).
-        </p>
-      )}
-      <p className="mt-1 text-[13px] text-paper/55">
-        Most picked here: <span className={LANE_CLASS[m.usual]}>{LANE_NAME[m.usual]}</span>
-      </p>
+    <div className="mt-6 border-t border-white/10 pt-4">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between text-left text-[14px] font-semibold text-paper/75 hover:text-paper">
+        <span>{title}</span>
+        <span>{open ? "▴" : "▾"}</span>
+      </button>
+      {open && <div className="mt-2">{children}</div>}
     </div>
   );
 }

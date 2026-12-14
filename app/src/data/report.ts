@@ -23,5 +23,11 @@ export async function getReport(week?: string | null): Promise<Report | null> {
   const market = marketHalf([...curated, ...played]);
   const players = playersHalf(tally);
   const next = w < now ? shift(w, 7) : null;
-  return { week: w, start: range.start, end: range.end, current: w === now, headline: headlineOf(market, players), market, players, prev: shift(w, -7), next };
+  const headline = headlineOf(market, players);
+  // early in a new week there is no finding yet: the default report shows last week's, and links forward to this one
+  if (!week && !headline) {
+    const last = await getReport(shift(w, -7));
+    if (last?.headline) return last;
+  }
+  return { week: w, start: range.start, end: range.end, current: w === now, headline, market, players, prev: shift(w, -7), next };
 }

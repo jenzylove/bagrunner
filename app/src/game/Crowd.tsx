@@ -2,7 +2,6 @@
 
 // After a run: every moment, what the data showed before it, your call, the crowd's call and what the price did.
 // Then the closure: your calls now sit in your Trench Profile and this week's Trench Report.
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { callsOf, laneIndex, MOMENT_LABEL, MOMENT_TITLE, momentOf, type Crowd } from "@/pack/moments";
 import type { Lane, RunPack } from "@/pack/types";
@@ -18,6 +17,7 @@ const top = (c: [number, number, number]): Lane => ([-1, 0, 1] as Lane[]).reduce
 export function CrowdCard({ pack, lanes, scoreId, isPublic }: { pack: RunPack; lanes: Lane[]; scoreId?: string | null; isPublic: boolean }) {
   const [crowd, setCrowd] = useState<Crowd | null>(null);
   const [board, setBoard] = useState<{ plays: number; beatThem: number } | null>(null);
+  const [open, setOpen] = useState(false);
   const calls = useMemo(() => callsOf(pack, lanes), [pack, lanes]);
 
   // read once the score is saved, so the crowd includes this run
@@ -45,7 +45,10 @@ export function CrowdCard({ pack, lanes, scoreId, isPublic }: { pack: RunPack; l
 
   return (
     <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10 sm:p-6">
-      <div className="text-[12px] font-bold uppercase tracking-wider text-gold">Every moment of this run</div>
+      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={open}>
+        <span className="text-[12px] font-bold uppercase tracking-wider text-gold">Every moment of this run</span>
+        <span className="text-[13px] font-semibold text-paper/60">{open ? "Hide" : `See all ${calls.length}`} {open ? "▴" : "▾"}</span>
+      </button>
       <p className="mt-1 text-[17px] font-semibold leading-snug">
         {calls.filter((c) => c.right).length} of {calls.length} calls right.{" "}
         {lost > 0.05 ? <>Your wrong calls cost {lost.toFixed(1)}% of the bag.</> : <>No call cost you anything.</>}
@@ -64,6 +67,8 @@ export function CrowdCard({ pack, lanes, scoreId, isPublic }: { pack: RunPack; l
           )}
         </p>
       )}
+      {open && (
+        <>
       {trap && trap.wrong >= 50 && (
         <p className="mt-3 rounded-2xl bg-sell/10 px-4 py-3 text-[14px] leading-snug ring-1 ring-sell/30">
           At {clock(trap.g.t).slice(0, 5)}, when {MOMENT_LABEL[momentOf(pack, trap.g)]}, {share(trap.c, top(trap.c))}% of players {VERB[top(trap.c)]}. The price then moved {pct(trap.g.next.changePct, 0)}.
@@ -97,18 +102,8 @@ export function CrowdCard({ pack, lanes, scoreId, isPublic }: { pack: RunPack; l
       </div>
       <p className="mt-1 text-[11px] text-paper/45">Each moment is named only from CoinGecko data before it. The last column is what the price did until the next moment.</p>
 
-      <div className="mt-4 rounded-2xl bg-gold/10 p-4 ring-1 ring-gold/40">
-        <div className="text-[15px] font-semibold">{isPublic ? "Your calls are now in this week's Trench Report." : "Your calls are in your Trench Profile."}</div>
-        <div className="mt-0.5 text-[13px] text-paper/70">Your profile shows your pattern across every run, and which moment costs you most.</div>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <Link href="/me" className="font-display rounded-full bg-gold py-3 text-center text-[15px] text-ink">
-            YOUR TRENCH PROFILE
-          </Link>
-          <Link href="/report" className="font-display rounded-full bg-white/10 py-3 text-center text-[15px]">
-            THIS WEEK&apos;S REPORT
-          </Link>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

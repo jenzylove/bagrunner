@@ -32,6 +32,16 @@ describe("trench profile", () => {
     expect(p.crowdAccuracy).toBeNull();
   });
 
+  it("one run with one costly miss already gives a first read, marked as early", () => {
+    const one: Player = { key: "dev-one", runs: [run("1", [call("whales_selling", 0, 1, 9.7), call("after_pump", 1, 1), call("quiet", 0, 0, 0)])] };
+    const p = profileOf(one, null);
+    expect(p.weak?.kind).toBe("whales_selling");
+    expect(p.weakEarly).toBe(true);
+    expect(profileOf(player, null).weakEarly).toBe(false);
+    const clean: Player = { key: "dev-clean", runs: [run("1", [call("after_pump", 1, 1)])] };
+    expect(profileOf(clean, null).weak).toBeNull();
+  });
+
   it("compares with the crowd only when the week has enough calls", () => {
     let w = null;
     for (let i = 0; i < 6; i++) w = addToWeek(w, "2026-W50", `dev-p${i}`, run(`c${i}`, [call("whales_selling", -1, -1), call("after_pump", 1, 1)]));
