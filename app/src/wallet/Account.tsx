@@ -55,6 +55,12 @@ export const isPhone = () => typeof navigator !== "undefined" && /Android|iPhone
 export const openInWallet = (w: WalletName, path: string) => {
   const url = encodeURIComponent(window.location.origin + path);
   const ref = encodeURIComponent(window.location.origin);
+  // on Android an intent names the Phantom app itself, so an in app browser (X, Telegram) opens Phantom instead of the store
+  if (w === "phantom" && isAndroid()) {
+    const fallback = encodeURIComponent("https://phantom.com/download");
+    window.location.href = `intent://phantom.app/ul/browse/${url}?ref=${ref}#Intent;scheme=https;package=app.phantom;S.browser_fallback_url=${fallback};end`;
+    return;
+  }
   window.location.href = w === "phantom" ? `https://phantom.app/ul/browse/${url}?ref=${ref}` : `https://solflare.com/ul/v1/browse/${url}?ref=${ref}`;
 };
 export const WALLET_LABEL: Record<WalletName, string> = { phantom: "Phantom", solflare: "Solflare" };
@@ -153,7 +159,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<Ctx>(
-    () => ({ account, privyEnabled: !!appId, connectWallet, loginPrivy, logout, signTx, error }),
+    () => ({ account, privyEnabled: !!appId, connectWallet, loginPrivy, logout, signTx, error: account ? null : error }),
+    // a connect error only matters while no wallet is connected; a later success clears it from view
     [account, appId, connectWallet, loginPrivy, logout, signTx, error],
   );
 

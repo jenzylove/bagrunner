@@ -11,7 +11,7 @@ type Saved = { token: string; address: string; b64: string };
 /** True on Android Chrome (or any Android browser) with no wallet injected into the page. */
 export const isAndroid = () => typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 
-const identity = () => ({ name: "BAGRUNNER", uri: window.location.origin, icon: "favicon.ico" });
+const identity = () => ({ name: "BAGRUNNER", uri: window.location.origin, icon: "icon.png" });
 const load = () => import("@solana-mobile/mobile-wallet-adapter-protocol-web3js");
 
 function saved(): Saved | null {

@@ -26,9 +26,15 @@ export function SignIn({ title, note, handoff }: { title: string; note: string; 
             </button>
           ))
         ) : android ? (
-          <button onClick={() => connectWallet("mobile")} className="font-display rounded-2xl bg-gold py-3.5 text-sm text-ink">
-            Connect a Solana wallet
-          </button>
+          <>
+            {/* Phantom first, opened in its own browser: a normal connect, no warning about an unverified app */}
+            <button onClick={() => openInWallet("phantom", handoff ?? window.location.pathname + window.location.search)} className={`font-display rounded-2xl py-3.5 text-sm ${WALLET_STYLE.phantom}`}>
+              Connect Phantom
+            </button>
+            <button onClick={() => connectWallet("mobile")} className="rounded-2xl py-2.5 text-[13px] text-paper/70 underline decoration-white/20 underline-offset-4">
+              Use another Solana wallet
+            </button>
+          </>
         ) : phone && handoff ? (
           (["phantom", "solflare"] as WalletName[]).map((w) => (
             <button key={w} onClick={() => openInWallet(w, handoff)} className={`font-display rounded-2xl py-3.5 text-sm ${WALLET_STYLE[w]}`}>
