@@ -12,6 +12,9 @@
 
 [![Live](https://img.shields.io/badge/live-bagrunner.jdollar.site-ffc83d)](https://bagrunner.jdollar.site) [![Built for Long Tail](https://img.shields.io/badge/built%20for-Long%20Tail%20%C2%B7%20Superteam%20x%20CoinGecko-14F195)](https://superteam.fun/earn) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![X](https://img.shields.io/badge/X-%40dollar782-black)](https://x.com/dollar782)
 
+
+![A real wallet day in BAGRUNNER: the road splits into SELL, HOLD and BUY MORE at a real moment of the wallet's day](docs/screenshots/run.png)
+
 </div>
 
 ## Start here
@@ -164,9 +167,9 @@ The API key stays on the server. Runs read precomputed packs. The daily jobs, wa
 
 ## Screenshots
 
-| A wallet's graded trades | The lesson after a run | A live call | The Trench Report |
-|---|---|---|---|
-| ![A real wallet's trades graded, with its costliest habit and the base rate for that moment](docs/screenshots/grade.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![A live call on a trending Solana pool with the real price, the signal, the base rate and SELL, HOLD, BUY MORE](docs/screenshots/live.png) | ![The Trench Report with the worst day](docs/screenshots/report.png) |
+| A wallet's graded trades | The lesson after a run | A live call |
+|---|---|---|
+| ![A real wallet's trades graded, with its costliest habit and the base rate for that moment](docs/screenshots/grade.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![A live call on a trending Solana pool with the real price, the signal, the base rate and SELL, HOLD, BUY MORE](docs/screenshots/live.png) |
 
 ## Run it locally
 
