@@ -9,19 +9,6 @@ import { clock, usd } from "./format";
 import type { Mode } from "./run";
 
 export function Title({ onStart }: { onStart: () => void }) {
-  // the honest number, recomputed live from every curated real wallet day
-  const [truth, setTruth] = useState<{ wallets: number; moves: number; right: number; beatHold: number } | null>(null);
-  const [headline, setHeadline] = useState<string | null>(null);
-  useEffect(() => {
-    fetch("/api/report")
-      .then((r) => r.json())
-      .then((j) => typeof j.headline === "string" && setHeadline(j.headline))
-      .catch(() => {});
-    fetch("/api/truth")
-      .then((r) => r.json())
-      .then((j) => typeof j.moves === "number" && setTruth(j))
-      .catch(() => {});
-  }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === " " || e.key === "Enter") {
@@ -58,20 +45,6 @@ export function Title({ onStart }: { onStart: () => void }) {
         <span className="soft-in mt-2 px-6 text-center text-[14px] text-paper/60 sm:text-base" style={at(1450)}>
           Run a real Solana wallet&apos;s real day.
         </span>
-        {headline ? (
-          <span className="soft-in mt-7 max-w-[22rem] px-6 text-center text-[13px] leading-snug text-paper/60 sm:max-w-md sm:text-sm" style={at(1900)}>
-            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold/75">Trench Report</span>
-            <br />
-            {headline}
-          </span>
-        ) : (
-          truth &&
-          truth.moves > 0 && (
-            <span className="soft-in mt-7 max-w-[22rem] px-6 text-center text-[13px] leading-snug text-paper/60 sm:max-w-none sm:text-sm" style={at(1900)}>
-              Real wallets called it right {truth.right} times out of {truth.moves}. Only {truth.beatHold} of {truth.wallets} beat doing nothing.
-            </span>
-          )
-        )}
         <span className="soft-in mt-14" style={at(2400)}>
           <span className="breathe block text-[12px] font-medium uppercase tracking-[0.32em] text-[#d8c08a]">Tap to start</span>
         </span>
@@ -85,12 +58,6 @@ export function Title({ onStart }: { onStart: () => void }) {
         </Link>
         <Link href="/live" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
           Live call
-        </Link>
-        <Link href="/play?mode=read" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
-          Quick read
-        </Link>
-        <Link href="/me" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
-          Profile
         </Link>
       </nav>
     </>
