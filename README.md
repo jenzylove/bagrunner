@@ -166,7 +166,7 @@ The API key stays on the server. Runs read precomputed packs. The daily jobs, wa
 
 | The front door | A wallet's graded trades | The lesson after a run | The Trench Report |
 |---|---|---|---|
-| ![Title screen with the week's finding](docs/screenshots/title.png) | ![A real wallet's trades graded, with its costliest habit and the base rate for that moment](docs/screenshots/grade.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![The Trench Report with the worst day](docs/screenshots/report.png) |
+| ![Title screen: the name, the question and tap to start](docs/screenshots/title.png) | ![A real wallet's trades graded, with its costliest habit and the base rate for that moment](docs/screenshots/grade.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![The Trench Report with the worst day](docs/screenshots/report.png) |
 
 | A live call, graded on the next 90 minutes of real price |
 |---|
