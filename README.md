@@ -100,6 +100,8 @@ flowchart LR
 
 ## How CoinGecko API is used
 
+**Why CoinGecko:** one API gives a real wallet's trades, the pool's minute candles, holders, liquidity events, wallet PnL and the day's trending pools, up to 30 days back. Without it, every run would need our own Solana indexer.
+
 | Endpoint | What it does in the game |
 |---|---|
 | `onchain/networks/solana/trending_pools` | Finds the day's dramatic tokens for the Daily Wallet; live billboards in the city |
