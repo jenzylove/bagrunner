@@ -164,13 +164,9 @@ The API key stays on the server. Runs read precomputed packs. The daily jobs, wa
 
 ## Screenshots
 
-| A wallet's graded trades | Quick read, no 3D needed | The lesson after a run | Your weak spot |
+| The front door | A wallet's graded trades | The lesson after a run | The Trench Report |
 |---|---|---|---|
-| ![A real wallet's trades graded, with its costliest habit and the base rate for that moment](docs/screenshots/grade.png) | ![The same real day as cards with the price chart, the signals and the base rate](docs/screenshots/quickread.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![The Trench Profile with the weak spot and the training button](docs/screenshots/profile.png) |
-
-| The front door | The Trench Report |
-|---|---|
-| ![Title screen with the week's finding](docs/screenshots/title.png) | ![The Trench Report with the worst day](docs/screenshots/report.png) |
+| ![Title screen with the week's finding](docs/screenshots/title.png) | ![A real wallet's trades graded, with its costliest habit and the base rate for that moment](docs/screenshots/grade.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![The Trench Report with the worst day](docs/screenshots/report.png) |
 
 ## Run it locally
 

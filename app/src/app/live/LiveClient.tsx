@@ -230,7 +230,16 @@ export default function LiveClient() {
         )}
 
         <section className="mt-8 rounded-2xl bg-white/[0.03] p-4 text-[13px] leading-snug text-paper/60 ring-1 ring-white/10">
-          Call it from X: this live call is also a Solana Action. Paste <span className="break-all text-paper/80">solana-action:{origin}/api/actions/daily?live=1</span> into a Blink client. Your call is signed as a memo; nothing else moves.
+          Make this call from your Solana wallet: it is also a Blink.{" "}
+          <a
+            href={`https://dial.to/?action=${encodeURIComponent(`solana-action:${origin}/api/actions/daily?live=1`)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-gold underline underline-offset-2"
+          >
+            Open it as a Blink
+          </a>
+          . Your call is signed as a memo; nothing else moves.
         </section>
         <p className="mt-6 text-[12px] text-paper/45">Signals read only trades, candles, holders and liquidity stamped before the moment. Not financial advice.</p>
       </div>

@@ -7,6 +7,7 @@ export function GET() {
       rules: [
         { pathPattern: "/", apiPath: "/api/actions/daily" },
         { pathPattern: "/play", apiPath: "/api/actions/daily" },
+        { pathPattern: "/live", apiPath: "/api/actions/daily?live=1" },
         { pathPattern: "/api/actions/**", apiPath: "/api/actions/**" },
       ],
     },

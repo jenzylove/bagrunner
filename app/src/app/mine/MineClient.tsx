@@ -89,11 +89,21 @@ export function MineView({ address, sample }: { address: string; sample: boolean
   const [err, setErr] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [tries, setTries] = useState(0);
+  const [secs, setSecs] = useState(0);
   useEffect(() => {
     let dead = false;
-    fetch("/api/mine", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address }) })
-      .then(async (r) => ({ ok: r.ok, j: await r.json().catch(() => null) }))
-      .catch(() => ({ ok: false, j: null }))
+    const build = () =>
+      fetch("/api/mine", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address }) })
+        .then(async (r) => ({ ok: r.ok, j: await r.json().catch(() => null) }))
+        .catch(() => ({ ok: false, j: null }));
+    // A curated trader is graded ahead of time: show that grade at once instead of rebuilding it.
+    const cached = sample
+      ? fetch(`/api/mine?address=${address}`)
+          .then(async (r) => (r.ok ? await r.json().catch(() => null) : null))
+          .catch(() => null)
+      : Promise.resolve(null);
+    cached
+      .then((c) => (c?.grade ? { ok: true, j: c } : build()))
       .then(({ ok, j }) => {
         if (dead) return;
         if (!ok || !j) setErr(j?.error ?? "We could not read this wallet right now. Try again in a minute.");
@@ -102,10 +112,17 @@ export function MineView({ address, sample }: { address: string; sample: boolean
     return () => {
       dead = true;
     };
-  }, [address, tries]);
+  }, [address, tries, sample]);
   useEffect(() => {
     if (m || err) return;
-    const id = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 7000);
+    const t0 = Date.now();
+    // The steps follow the real build: reading trades is quick, rebuilding the days takes most of the minute.
+    const at = [0, 6, 14, 55, 80];
+    const id = setInterval(() => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      setSecs(s);
+      setStep(at.filter((x) => s >= x).length - 1);
+    }, 1000);
     return () => clearInterval(id);
   }, [m, err]);
 
@@ -130,7 +147,9 @@ export function MineView({ address, sample }: { address: string; sample: boolean
                 </li>
               ))}
             </ul>
-            <p className="mt-5 text-[13px] text-paper/50">This takes about a minute the first time.</p>
+            <p className="mt-5 text-[13px] text-paper/50">
+              {secs}s · the first grade of a wallet takes one to two minutes: every trade day is rebuilt from minute prices. After that it opens at once for six hours.
+            </p>
           </div>
         )}
         {err && (

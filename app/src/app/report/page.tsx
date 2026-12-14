@@ -21,7 +21,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/report">): 
   const sp = await searchParams;
   const week = typeof sp.week === "string" && WEEK_RE.test(sp.week) ? sp.week : "";
   const title = "BAGRUNNER · Trench Report";
-  const description = "Who wins the Solana trenches this week: what real wallets did, what came next after each kind of moment, and where players get fooled.";
+  const description = "Who wins the Solana trenches this week: what wallets in hot Solana tokens did, what came next after each kind of moment, and where players get fooled.";
   const img = `/api/og/report${week ? `?week=${week}` : ""}`;
   return { title, description, openGraph: { title, description, images: [{ url: img, width: 1200, height: 630 }] }, twitter: { card: "summary_large_image", title, description, images: [img] } };
 }
@@ -67,7 +67,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
                 <h2 className="font-display mt-3 text-[28px] uppercase leading-[0.95] sm:text-[42px]">
                   {m.worst.symbol.toUpperCase()}: {m.worst.lostPct}% behind doing nothing.
                 </h2>
-                <p className="mt-3 text-[15px] text-paper/75">Wallet {m.worst.wallet}, read as {m.worst.identity}. Same bag, same day. Can you do better?</p>
+                <p className="mt-3 text-[15px] text-paper/75">Wallet {m.worst.wallet}, read as {m.worst.identity}. You start with their exact bag, on that day&apos;s real prices. Can you do better?</p>
                 <Link href={`/play?pack=${m.worst.packId}`} className="font-display mt-6 block rounded-full bg-gold py-4 text-center text-lg text-ink shadow-[0_0_40px_rgba(255,200,61,0.35)]">
                   RUN THE WORST DAY
                 </Link>
@@ -75,7 +75,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
             )}
 
             <div className="mt-8 grid grid-cols-3 divide-x divide-white/10 text-center">
-              <Stat big={String(m.wallets)} label="real wallet days" />
+              <Stat big={String(m.wallets)} label="wallet days" />
               <Stat big={m.traderMoves ? `${pc(m.traderRight, m.traderMoves)}%` : "–"} label="of traders' moves right" />
               <Stat big={pl ? `${pl.accuracy}%` : "–"} label={pl ? "of player calls right" : "no player runs yet"} />
             </div>
@@ -106,16 +106,21 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
             <h2 className="mt-2 text-[22px] font-semibold leading-snug sm:text-[26px]">
               {realEdges.length
                 ? `${realEdges.length} of ${r.allTime.edges.length} kinds of moment beat the odds, across ${r.allTime.moments.toLocaleString("en-US")} real moments.`
-                : `None of ${r.allTime.edges.length} kinds of moment beats the odds yet, across ${r.allTime.moments.toLocaleString("en-US")} real moments.`}
+                : `No single signal beats the odds yet, across ${r.allTime.moments.toLocaleString("en-US")} real moments.`}
             </h2>
+            {!realEdges.length && (
+              <p className="mt-2 text-[15px] text-paper/80">
+                So the skill is not guessing direction. It is not trading into the move, and your weak spot shows the one moment where you do.
+              </p>
+            )}
             <p className="mt-2 text-[13px] text-paper/60">
               Every wallet day on record{r.allTime.since ? ` since ${day(r.allTime.since)}` : ""} ({r.allTime.wallets}). Each kind of moment against the base rate: any moment fell next {pc(r.allTime.base.fell, r.allTime.base.moments)}% of the time and rose {pc(r.allTime.base.rose, r.allTime.base.moments)}%. An edge needs {MIN_SIGNAL_MOMENTS} moments or more and a lead of two standard errors.
             </p>
-            <div className="mt-3">
+            <Fold title={`Every kind of moment against the odds (${r.allTime.edges.length})`}>
               {r.allTime.edges.map((e) => (
                 <EdgeRow key={e.kind} e={e} />
               ))}
-            </div>
+            </Fold>
           </section>
         )}
 

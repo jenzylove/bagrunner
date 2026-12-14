@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   if (!r) return new Response("Not found", { status: 404 });
   const kit = await ogKit(req.url);
   const cells: [string, string][] = [];
-  if (r.market) cells.push([`${r.market.holdWon}/${r.market.wallets}`, "real wallets beaten by holding"]);
+  if (r.market) cells.push([`${r.market.holdWon}/${r.market.wallets}`, "wallets beaten by holding"]);
   if (r.players) cells.push([`${r.players.accuracy}%`, `of ${r.players.calls} player calls right`]);
   if (r.market?.traderMoves) cells.push([`${Math.round((r.market.traderRight / r.market.traderMoves) * 100)}%`, "of traders' moves right"]);
   return new ImageResponse(

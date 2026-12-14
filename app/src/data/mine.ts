@@ -73,11 +73,40 @@ export async function buildMine(address: string, log: (s: string) => void = () =
   return { ...rec, grade: packs.length ? gradeTrades(packs, now, await edges()) : null };
 }
 
-/** A real curated wallet to try the grader on, without pasting anything: one with the most moments on record. */
-export async function sampleTrader(skip: string[] = []): Promise<string | null> {
+/** Curated non bot wallets with the most moments on record: the traders the grader offers to try. */
+async function candidates(skip: string[] = []): Promise<string[]> {
   const days = (await getLedger({ fill: 0 })).filter((d) => d.address && !skip.includes(d.address) && d.identity.kind !== "bot");
   const by = new Map<string, number>();
   for (const d of days) by.set(d.address, (by.get(d.address) ?? 0) + d.moments.filter((m) => m.ghost !== null && m.ghost !== 0).length);
-  const top = [...by].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  return top.length ? top[Math.floor(Math.random() * top.length)][0] : null;
+  return [...by].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([a]) => a);
+}
+
+const graded = async (address: string) => {
+  const rec = await readJSON<MineRecord>(`mine/${address}.json`);
+  return !!rec && !rec.error && rec.packIds.length > 0;
+};
+
+/** A real curated wallet to try the grader on, without pasting anything. Wallets already graded come first, so the try opens at once. */
+export async function sampleTrader(skip: string[] = []): Promise<string | null> {
+  const top = await candidates(skip);
+  if (!top.length) return null;
+  const ready = (await Promise.all(top.map(async (a) => ((await graded(a)) ? a : null)))).filter((a): a is string => !!a);
+  const pool = ready.length ? ready : top;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/** Grade curated traders ahead of time so "try it on a real trader" never waits. Stops before the deadline. */
+export async function warmSamples(opts: { max: number; deadline: number; log?: (s: string) => void }): Promise<string[]> {
+  const done: string[] = [];
+  for (const a of await candidates()) {
+    if (done.length >= opts.max || Date.now() > opts.deadline) break;
+    if (await graded(a)) continue;
+    try {
+      await buildMine(a, opts.log);
+      done.push(a);
+    } catch (e) {
+      opts.log?.(`warm ${a.slice(0, 4)} failed: ${(e as Error).message}`);
+    }
+  }
+  return done;
 }

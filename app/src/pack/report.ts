@@ -117,7 +117,7 @@ export function headlineOf(m: MarketHalf | null, pl: PlayersHalf | null, span = 
   const lines: { score: number; text: string }[] = [];
   if (pl?.trap && pl.trap.accuracy < 50 && pl.trap.calls >= HEADLINE_MIN_CALLS)
     lines.push({ score: 100 - pl.trap.accuracy, text: `Players got "${TRAP_NAME[pl.trap.kind]}" right only ${pl.trap.accuracy}% of the time ${span}, across ${pl.trap.calls} calls.` });
-  if (m && m.wallets >= 3 && m.holdWon / m.wallets >= 0.5) lines.push({ score: Math.round((m.holdWon / m.wallets) * 100), text: `Trading left ${m.holdWon} of ${m.wallets} real wallets worse off than doing nothing ${span}.` });
+  if (m && m.wallets >= 3 && m.holdWon / m.wallets >= 0.5) lines.push({ score: Math.round((m.holdWon / m.wallets) * 100), text: `Trading left ${m.holdWon} of ${m.wallets} wallets in hot Solana tokens worse off than doing nothing ${span}.` });
   if (m && m.traderMoves >= 10) lines.push({ score: 100 - Math.round((m.traderRight / m.traderMoves) * 100), text: `Real wallets called ${m.traderRight} of ${m.traderMoves} moves right ${span}.` });
   return lines.sort((a, b) => b.score - a.score)[0]?.text ?? null;
 }

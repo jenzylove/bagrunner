@@ -56,7 +56,7 @@ export function Lesson({ pack, lanes, hints }: { pack: RunPack; lanes: Lane[]; h
             {miss.impactPct > 0 ? <>, and this one cost you {miss.impactPct}% of the bag.</> : "."}
           </p>
           <EdgeLine kind={miss.moment} className="mt-3" lead="Across every real wallet day" />
-          <p className="mt-2 text-[14px] text-paper/60">It is now the weak spot on your Trench Profile.</p>
+          <p className="mt-2 text-[14px] text-paper/60">It counts toward the weak spot on your Trench Profile. More runs make the read surer.</p>
         </>
       ) : (
         <h2 className="font-display mt-3 text-[30px] uppercase leading-[0.95] sm:text-[46px]">Every call right. Try a harder day.</h2>

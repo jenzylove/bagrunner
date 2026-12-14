@@ -64,7 +64,7 @@ export async function GET(req: Request) {
       type: "action",
       icon: `${site()}/api/og/daily`,
       title: `Today's wallet: ${pack.wallet.short} on ${pack.token.symbol.toUpperCase()}`,
-      description: `A real Solana wallet's real day. It started with ${"$" + Math.round(pack.bag.startUsd).toLocaleString("en-US")}. Call it before you play: did it end the day up or down? Your call is signed on Solana, and the answer shows the moment you sign. Then play their day at ${site().replace("https://", "")}.`,
+      description: `A real Solana wallet's real day. It started with ${"$" + Math.round(pack.bag.startUsd).toLocaleString("en-US")}. Call it before you play: did it end the day up or down? Your call is signed on Solana, and the answer shows the moment you sign. Then play their day at ${site().replace("https://", "")}. Data by CoinGecko API.`,
       label: "Make your call",
       links: {
         actions: [
