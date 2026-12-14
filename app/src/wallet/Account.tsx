@@ -1,21 +1,25 @@
 "use client";
 
 // Sign in after a run: Google or email through Privy (a Solana wallet is made silently), or a wallet
-// (Phantom or Solflare). On a phone a wallet only exists inside its own app, so we open this page there.
+// (Phantom or Solflare). On Android, the Mobile Wallet Adapter opens the system picker of installed wallets.
+// On iPhone a wallet only exists inside its own app, so we open this page there.
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { useSignTransaction, useWallets } from "@privy-io/react-auth/solana";
 import { Transaction } from "@solana/web3.js";
 import { walletAddress } from "@/wallet/lite";
+import { connectMobile, forgetMobile, isAndroid, signMobile } from "@/wallet/mobile";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 export type WalletName = "phantom" | "solflare";
-type Kind = WalletName | "privy";
+/** "mobile" is any Android wallet reached through the Mobile Wallet Adapter (Phantom, Jupiter, Solflare...). */
+export type Connector = WalletName | "mobile";
+type Kind = Connector | "privy";
 export type Account = { address: string; kind: Kind } | null;
 
 type Ctx = {
   account: Account;
   privyEnabled: boolean;
-  connectWallet: (w: WalletName) => Promise<void>;
+  connectWallet: (w: Connector) => Promise<void>;
   loginPrivy: () => void;
   logout: () => Promise<void>;
   signTx: (b64: string) => Promise<string>;
@@ -44,6 +48,8 @@ const provider = (w: WalletName) => (w === "phantom" ? phantom() : solflare());
 
 /** Wallets present in this browser (a desktop extension, or a wallet app's own browser). */
 export const walletsHere = (): WalletName[] => (["phantom", "solflare"] as WalletName[]).filter((w) => !!provider(w));
+/** Android with no wallet in the page: use the system wallet picker instead of a wallet's own browser. */
+export const mobileAdapterHere = () => typeof window !== "undefined" && isAndroid() && walletsHere().length === 0;
 export const isPhone = () => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 /** Open a page of this site inside the wallet app's browser (works when the app is installed). */
 export const openInWallet = (w: WalletName, path: string) => {
@@ -91,6 +97,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
           .catch(() => localStorage.removeItem(KEY));
       }
       if (saved?.kind === "solflare") localStorage.removeItem(KEY); // Solflare asks again each visit
+      // an Android wallet keeps its authorization token; it is reused when the next signature is asked for
+      if (saved?.kind === "mobile" && saved.address) Promise.resolve(saved).then(setAccount);
     } catch {}
   }, []);
 
@@ -102,13 +110,13 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     // keep the latest functions without re-rendering; only an address change updates state
     privy.current = h;
     if (!h.address) return;
-    setAccount((a) => (a?.kind === "phantom" || a?.kind === "solflare" || (a?.kind === "privy" && a.address === h.address) ? a : { address: h.address!, kind: "privy" }));
+    setAccount((a) => (a?.kind === "phantom" || a?.kind === "solflare" || a?.kind === "mobile" || (a?.kind === "privy" && a.address === h.address) ? a : { address: h.address!, kind: "privy" }));
   }, []);
 
-  const connectWallet = useCallback(async (w: WalletName) => {
+  const connectWallet = useCallback(async (w: Connector) => {
     setError(null);
     try {
-      setAccount({ address: await walletAddress(w), kind: w });
+      setAccount({ address: w === "mobile" ? await connectMobile() : await walletAddress(w), kind: w });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -122,6 +130,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     if (account?.kind === "phantom" || account?.kind === "solflare") await provider(account.kind)?.disconnect().catch(() => {});
     if (account?.kind === "privy") await privy.current?.logout().catch(() => {});
+    if (account?.kind === "mobile") forgetMobile(); // dropping the token is enough; no need to open the wallet
     localStorage.removeItem(KEY);
     setAccount(null);
   }, [account]);
@@ -129,6 +138,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const signTx = useCallback(
     async (txB64: string) => {
       if (!account) throw new Error("Sign in first.");
+      if (account.kind === "mobile") return signMobile(txB64, account.address);
       if (account.kind === "phantom" || account.kind === "solflare") {
         const p = provider(account.kind);
         if (!p) throw new Error(`${WALLET_LABEL[account.kind]} is not available.`);

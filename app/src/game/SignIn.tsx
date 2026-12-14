@@ -1,16 +1,17 @@
 "use client";
 
 // Connect a wallet first: Solana is the front door, not an option. Phantom or Solflare in this browser,
-// or on a phone, this run opens inside the wallet app. Google stays as a small fallback for people with no wallet.
+// on Android the system picker of installed wallets, or on iPhone this run opens inside the wallet app. Google stays as a small fallback for people with no wallet.
 import { useState } from "react";
-import { isPhone, openInWallet, useAccount, WALLET_LABEL, walletsHere, type WalletName } from "@/wallet/Account";
+import { isPhone, mobileAdapterHere, openInWallet, useAccount, WALLET_LABEL, walletsHere, type WalletName } from "@/wallet/Account";
 
 const WALLET_STYLE: Record<WalletName, string> = { phantom: "bg-[#ab9ff2] text-ink", solflare: "bg-[#fc7227] text-ink" };
 
 export function SignIn({ title, note, handoff }: { title: string; note: string; handoff: string | null }) {
   const { privyEnabled, connectWallet, loginPrivy, error } = useAccount();
   const [here] = useState<WalletName[]>(() => (typeof window === "undefined" ? [] : walletsHere()));
-  const phone = typeof window !== "undefined" && isPhone();
+  const [android] = useState(() => mobileAdapterHere());
+  const phone = typeof window !== "undefined" && isPhone() && !android;
 
   return (
     <div className="glass rise rounded-3xl p-5">
@@ -24,6 +25,10 @@ export function SignIn({ title, note, handoff }: { title: string; note: string; 
               Connect {WALLET_LABEL[w]}
             </button>
           ))
+        ) : android ? (
+          <button onClick={() => connectWallet("mobile")} className="font-display rounded-2xl bg-gold py-3.5 text-sm text-ink">
+            Connect a Solana wallet
+          </button>
         ) : phone && handoff ? (
           (["phantom", "solflare"] as WalletName[]).map((w) => (
             <button key={w} onClick={() => openInWallet(w, handoff)} className={`font-display rounded-2xl py-3.5 text-sm ${WALLET_STYLE[w]}`}>
