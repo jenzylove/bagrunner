@@ -22,7 +22,7 @@ type W = Pick<RunPack, "window" | "gates">;
  * (start, each gate, end). Long stretches shrink and short ones grow (fourth root weights), and the order
  * of everything is kept, so the day is still the real day, just played at an even rhythm.
  */
-export const LEAD = 5;
+export const LEAD = 8; // about three seconds to learn the swipe, then "Moment 1 coming up", then the gate
 const PACE_POWER = 0.25;
 const TAIL_WEIGHT = 0.6;
 type Knots = { tau: number[]; t: number[] };
