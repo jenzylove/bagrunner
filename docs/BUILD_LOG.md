@@ -55,6 +55,7 @@ Dates and hashes come from `git log`. Newest last.
 | 2026-12-14 | ba7b261 | Grade real trades (`/mine`): paste any Solana wallet, or try a real curated trader. Every buy and sell from the last two weeks is graded on what the price did next, with the costliest habit, its base rate and a real day to train it. Lessons, Quick read and the profile show the base rate for each moment |
 | 2026-12-14 | 4a358b9 | Live call (`/live`): a real moment on a trending pool right now, calls taken for 30 minutes and graded on the next 90 minutes of price, using only candles after the cutoff. Also a Solana Action (`/api/actions/daily?live=1`), and a live record next to the replay record on the profile |
 | 2026-12-14 | | Daily runs can't be caught before gate 3, so a first run reaches real calls. The trade grade separates wrong-way trades from trades into a small move. README, plan and demo script lead with grading real trades |
+| 2026-12-14 | 7b48167 | Trying the grade on a real trader opens at once: curated traders are graded ahead of time (daily job and `scripts/warm.ts`), and a first grade shows its real progress with a seconds counter. The report folds its edge list and says what the skill is when no signal beats the odds. Plainer copy on the live call (an Open it as a Blink link), the worst day card and the headline (wallets in hot Solana tokens). Blink text credits CoinGecko. |
 
 ## Checks run
 - 2026-12-08: `npx vitest run` in `app/`: 5 test files, 37 tests, all passing.
