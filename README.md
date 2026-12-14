@@ -12,8 +12,6 @@
 
 [![Live](https://img.shields.io/badge/live-bagrunner.jdollar.site-ffc83d)](https://bagrunner.jdollar.site) [![Built for Long Tail](https://img.shields.io/badge/built%20for-Long%20Tail%20%C2%B7%20Superteam%20x%20CoinGecko-14F195)](https://superteam.fun/earn) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![X](https://img.shields.io/badge/X-%40dollar782-black)](https://x.com/dollar782)
 
-![A run in progress: the runner on a rainy night road, with the Clue, Peek and Answer hints](docs/screenshots/gate.png)
-
 </div>
 
 ## Start here
@@ -141,9 +139,9 @@ The API key stays on the server. Runs read precomputed packs. The daily job and 
 
 ## Screenshots
 
-| The front door | The lesson after a run | Your weak spot | The Trench Report | The proof page |
-|---|---|---|---|---|
-| ![Title screen with the week's finding](docs/screenshots/title.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![The Trench Profile with the weak spot and the training button](docs/screenshots/profile.png) | ![The Trench Report with the worst day of the week](docs/screenshots/report.png) | ![The proof page: price chart with every moment](docs/screenshots/proof.png) |
+| The front door | The lesson after a run | Your weak spot | The Trench Report |
+|---|---|---|---|
+| ![Title screen with the week's finding](docs/screenshots/title.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![The Trench Profile with the weak spot and the training button](docs/screenshots/profile.png) | ![The Trench Report with the worst day of the week](docs/screenshots/report.png) |
 
 ## Run it locally
 
