@@ -83,6 +83,9 @@ export function Title({ onStart }: { onStart: () => void }) {
         <Link href="/mine" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
           Grade real trades
         </Link>
+        <Link href="/live" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
+          Live call
+        </Link>
         <Link href="/play?mode=read" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
           Quick read
         </Link>

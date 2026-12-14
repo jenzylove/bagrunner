@@ -7,13 +7,14 @@ import { CoinGeckoBadge } from "@/game/CoinGecko";
 import { dayLabel } from "@/game/format";
 import { MOMENT_LABEL, MOMENT_TITLE } from "@/pack/moments";
 import type { Profile } from "@/pack/profile";
+import type { LiveRecord } from "@/pack/live";
 import type { Lane } from "@/pack/types";
 import { deviceId } from "@/wallet/lite";
 
 const VERB: Record<Lane, string> = { [-1]: "sell", 0: "hold", 1: "buy more" };
 const IDENTITY: Record<string, string> = { legend: "a Legend", dev: "the Dev", bot: "a Bot", exit: "Exit Liquidity", trader: "a Trader" };
 
-type Data = { profile?: Profile; next?: { id: string; tests: number } | null; empty?: boolean; error?: string };
+type Data = { live?: LiveRecord | null; profile?: Profile; next?: { id: string; tests: number } | null; empty?: boolean; error?: string };
 
 export default function MeClient({ shared }: { shared: string | null }) {
   const [key, setKey] = useState<string | null>(null);
@@ -121,6 +122,27 @@ export default function MeClient({ shared }: { shared: string | null }) {
               <Stat big={`${p.beatThem}/${p.runs}`} label="real wallets beaten" />
               <Stat big={`${p.beatHold}/${p.runs}`} label="beat doing nothing" />
             </div>
+            {/* replay record against live record: the proof that training carries over to moments nobody knows the end of */}
+            <div className="mt-5 rounded-2xl bg-white/[0.03] p-4 text-[14px] leading-snug ring-1 ring-white/10">
+              <div className="flex flex-wrap justify-between gap-2">
+                <span>
+                  Replay record: <span className="font-semibold">{p.right} of {p.calls} right ({p.accuracy}%)</span>
+                </span>
+                <span>
+                  Live record:{" "}
+                  {data?.live?.graded ? (
+                    <span className="font-semibold">
+                      {data.live.right} of {data.live.graded} right ({data.live.accuracy}%)
+                    </span>
+                  ) : (
+                    <span className="text-paper/55">{data?.live?.pending ? `${data.live.pending} waiting on the price` : "no live calls yet"}</span>
+                  )}
+                </span>
+              </div>
+              <Link href="/live" className="mt-2 inline-block text-[13px] text-gold underline">
+                {mine ? "Make today's live call: a real moment nobody knows the end of yet" : "See the live call"}
+              </Link>
+            </div>
             {p.strong && (
               <p className="mt-5 text-center text-[15px] text-paper/75">
                 You read best when {MOMENT_LABEL[p.strong.kind]}: <span className="text-buy">right {p.strong.right} of {p.strong.calls}</span>
@@ -179,13 +201,16 @@ export default function MeClient({ shared }: { shared: string | null }) {
 
 export function Header() {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <Link href="/" className="font-display text-xl">
         BAG<span className="text-gold">RUNNER</span>
       </Link>
-      <nav className="flex gap-4 text-[13px] text-paper/65">
+      <nav className="flex flex-wrap gap-x-3.5 gap-y-1 text-[13px] text-paper/65">
         <Link href="/mine" className="hover:text-paper">
           Grade
+        </Link>
+        <Link href="/live" className="hover:text-paper">
+          Live
         </Link>
         <Link href="/me" className="hover:text-paper">
           Profile
