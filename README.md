@@ -6,7 +6,7 @@
 
 **Paste any Solana wallet and see which of its trades cost money, and the habit behind them. Train that habit on real wallet days, check it against every day on record, then test it on a live moment nobody knows the end of yet.**
 
-[Grade a real trader](https://bagrunner.jdollar.site/mine) · [Play it now](https://bagrunner.jdollar.site) · [Live call](https://bagrunner.jdollar.site/live) · [Demo video](https://youtu.be/tHuQB-PF4RA) · [The Trench Report](https://bagrunner.jdollar.site/report) · [The data behind every run](https://bagrunner.jdollar.site/proof) · Data by [CoinGecko API](https://www.coingecko.com/en/api)
+[Grade a real trader](https://bagrunner.jdollar.site/mine) · [Play it now](https://bagrunner.jdollar.site) · [Live call](https://bagrunner.jdollar.site/live) · [Demo video](https://youtu.be/wlqFH3WgQyA) · [The Trench Report](https://bagrunner.jdollar.site/report) · [The data behind every run](https://bagrunner.jdollar.site/proof) · Data by [CoinGecko API](https://www.coingecko.com/en/api)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black) ![Three.js](https://img.shields.io/badge/Three.js-React%20Three%20Fiber-white) ![Solana](https://img.shields.io/badge/Solana-mainnet-9945FF) ![CoinGecko](https://img.shields.io/badge/CoinGecko-Analyst%20API-8DC63F) ![Tests](https://img.shields.io/badge/tests-97%20passing-39ff88)
 
@@ -22,7 +22,7 @@
 | Which signals work | [The Trench Report](https://bagrunner.jdollar.site/report): the last 7 days, and every kind of moment against the base rate |
 | Make a live call | [/live](https://bagrunner.jdollar.site/live): a real moment right now, graded on the next 90 minutes |
 | Play | [bagrunner.jdollar.site](https://bagrunner.jdollar.site): tap to start, then RUN. No wallet, no sign up. [Quick read](https://bagrunner.jdollar.site/play?mode=read) is the same day as cards |
-| Watch | [The demo video](https://youtu.be/tHuQB-PF4RA), under 2 minutes |
+| Watch | [The demo video](https://youtu.be/wlqFH3WgQyA), under 2 minutes |
 | Your weak spot | [Your Trench Profile](https://bagrunner.jdollar.site/me), fills in after one run |
 | Check the data | [/proof](https://bagrunner.jdollar.site/proof): every moment, every hint's cutoff, every real trade on Solscan |
 | Five minute walk through | [Judge fast path](#judge-fast-path-five-minutes-no-keys-no-wallet) |
