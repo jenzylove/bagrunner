@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { edgeSentence } from "@/pack/edge";
 import { useEffect, useState } from "react";
 import { CoinGeckoBadge } from "@/game/CoinGecko";
 import { dayLabel } from "@/game/format";
@@ -90,6 +91,7 @@ export default function MeClient({ shared }: { shared: string | null }) {
                   {p.weak.crowdAccuracy !== null && <> · players get it right {p.weak.crowdAccuracy}% of the time</>}
                 </p>
                 {p.weakEarly && <p className="mt-1 text-[13px] text-paper/55">One more call at this kind of moment turns this read into a pattern.</p>}
+                {p.weak.edge && <p className="mt-2 text-[13px] leading-snug text-paper/65">Across every real wallet day: {edgeSentence(p.weak.edge)}</p>}
                 {mine && data?.next && (
                   <Link href={`/play?pack=${data.next.id}`} className="font-display mt-6 block rounded-full bg-gold py-4 text-center text-lg text-ink shadow-[0_0_40px_rgba(255,200,61,0.35)]">
                     {data.next.tests > 0 ? `TRAIN IT: ${data.next.tests} MOMENT${data.next.tests > 1 ? "S" : ""} WHERE ${MOMENT_LABEL[p.weak.kind].toUpperCase()}` : "RUN ANOTHER REAL WALLET"}
@@ -182,6 +184,9 @@ export function Header() {
         BAG<span className="text-gold">RUNNER</span>
       </Link>
       <nav className="flex gap-4 text-[13px] text-paper/65">
+        <Link href="/mine" className="hover:text-paper">
+          Grade
+        </Link>
         <Link href="/me" className="hover:text-paper">
           Profile
         </Link>

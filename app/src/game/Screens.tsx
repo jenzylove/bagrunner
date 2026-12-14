@@ -76,15 +76,18 @@ export function Title({ onStart }: { onStart: () => void }) {
           <span className="breathe block text-[12px] font-medium uppercase tracking-[0.32em] text-[#d8c08a]">Tap to start</span>
         </span>
       </button>
-      <nav className="soft-in absolute inset-x-0 bottom-[max(4rem,calc(env(safe-area-inset-bottom)+3rem))] z-30 flex justify-center gap-6 text-[13px] text-paper/60" style={at(2400)}>
+      <nav className="soft-in absolute inset-x-0 bottom-[max(4rem,calc(env(safe-area-inset-bottom)+3rem))] z-30 flex flex-wrap justify-center gap-x-5 gap-y-2 px-4 text-[13px] text-paper/60" style={at(2400)}>
         <Link href="/report" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
-          This week&apos;s report
+          Trench Report
+        </Link>
+        <Link href="/mine" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
+          Grade real trades
         </Link>
         <Link href="/play?mode=read" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
           Quick read
         </Link>
         <Link href="/me" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
-          Your profile
+          Profile
         </Link>
       </nav>
     </>

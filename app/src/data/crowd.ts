@@ -8,7 +8,7 @@ const KEY_RE = /^(dev-[a-z0-9]{6,24}|[1-9A-HJ-NP-Za-km-z]{32,44})$/;
 export const validKey = (k: unknown): k is string => typeof k === "string" && KEY_RE.test(k);
 
 /** Packs built from someone's own bag or wallet never join the crowd or the weekly report. */
-export const isPublicPack = (id: string) => !/^(own|bag|prac|demo)-/.test(id);
+export const isPublicPack = (id: string) => !/^(own|bag|prac|demo|mine)-/.test(id);
 
 export const holdUsdOf = (p: RunPack) => bagUsd({ tokens: p.bag.tokens, cash: p.bag.cash }, priceBefore(p.prices, p.window.end));
 

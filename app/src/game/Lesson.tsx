@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { callsOf, MOMENT_LABEL, type MomentKind } from "@/pack/moments";
 import type { Lane, RunPack } from "@/pack/types";
 import { pct } from "./format";
+import { EdgeLine } from "./Edge";
 
 /** Past tense, to finish "When ..., you ..." */
 const PAST: Record<MomentKind, string> = {
@@ -54,6 +55,7 @@ export function Lesson({ pack, lanes, hints }: { pack: RunPack; lanes: Lane[]; h
             The price then moved <span className={g.next.changePct >= 0 ? "text-buy" : "text-sell"}>{pct(g.next.changePct, 0)}</span>. {SHOULD[miss.best][0].toUpperCase() + SHOULD[miss.best].slice(1)} was the right call
             {miss.impactPct > 0 ? <>, and this one cost you {miss.impactPct}% of the bag.</> : "."}
           </p>
+          <EdgeLine kind={miss.moment} className="mt-3" lead="Across every real wallet day" />
           <p className="mt-2 text-[14px] text-paper/60">It is now the weak spot on your Trench Profile.</p>
         </>
       ) : (

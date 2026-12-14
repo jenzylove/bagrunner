@@ -2,6 +2,7 @@
 import { habitTitle, leakOf, type LeakKind } from "./verdict";
 import { laneIndex, MOMENT_KINDS, type MomentKind, type MomentTally, type Player, type Week } from "./moments";
 import type { Lane } from "./types";
+import { edgeFor, type Edge } from "./edge";
 
 export const MIN_CALLS = 2; // a pattern needs at least this many calls at one kind of moment
 
@@ -15,6 +16,8 @@ export type MomentStat = {
   usualShare: number; // 0..100
   crowdAccuracy: number | null; // everyone this week at the same kind of moment
   crowdCalls: number;
+  /** what this kind of moment did next across every wallet day on record, against any moment */
+  edge: Edge | null;
 };
 
 export type Profile = {
@@ -50,7 +53,10 @@ export function crowdTotals(w: Week | null): { calls: number; right: number } {
   return { calls, right };
 }
 
-export function profileOf(p: Player, week: Week | null): Profile {
+/** A miss where the data had a real edge was readable, so it ranks above an equally costly coin flip. */
+export const READABLE_WEIGHT = 1.5;
+
+export function profileOf(p: Player, week: Week | null, edges: Edge[] = []): Profile {
   const by = new Map<MomentKind, MomentTally>();
   const leaks: { kind: LeakKind }[] = [];
   let calls = 0;
@@ -83,10 +89,12 @@ export function profileOf(p: Player, week: Week | null): Profile {
       usualShare: pctOf(t.lanes[laneIndex(usual)], t.calls),
       crowdAccuracy: cw && cw.calls >= 5 ? pctOf(cw.right, cw.calls) : null,
       crowdCalls: cw?.calls ?? 0,
+      edge: edgeFor(edges, k),
     };
   });
   const ranked = moments.filter((m) => m.calls >= MIN_CALLS);
-  const costliest = (list: MomentStat[]) => [...list].filter((m) => m.right < m.calls).sort((a, b) => b.lostPct - a.lostPct || a.accuracy - b.accuracy)[0] ?? null;
+  const weight = (m: MomentStat) => m.lostPct * (m.edge?.real ? READABLE_WEIGHT : 1);
+  const costliest = (list: MomentStat[]) => [...list].filter((m) => m.right < m.calls).sort((a, b) => weight(b) - weight(a) || a.accuracy - b.accuracy)[0] ?? null;
   // a pattern needs MIN_CALLS; until then the costliest single miss is shown as a first read, so one run already has a lesson
   const settled = costliest(ranked);
   const weak = settled ?? costliest(moments);

@@ -26,7 +26,8 @@ export async function addToLedger(packs: RunPack[]): Promise<number> {
  */
 export async function getLedger(opts: { fill?: number } = {}): Promise<DaySummary[]> {
   const cur = (await readJSON<Ledger>(KEY)) ?? { v: 1, days: [] };
-  const have = new Set(cur.days.map((d) => d.id));
+  // a day summarised before a field was added is summarised again
+  const have = new Set(cur.days.filter((d) => d.address !== undefined).map((d) => d.id));
   const idx = await getIndex();
   const stored = (await listKeys("packs/")).map((k) => k.replace(/^packs\//, "").replace(/\.json$/, ""));
   const known = [...new Set([...(idx?.daily ? [idx.daily] : []), ...(idx?.pool ?? []), ...(idx?.trenches ?? []), ...(idx?.archive ?? []), ...stored])];

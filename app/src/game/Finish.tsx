@@ -147,9 +147,9 @@ export function Finish({
 
         {own && <MirrorReport pack={pack} result={result} />}
 
-        {!own && <Lesson pack={pack} lanes={result.lanes} hints={result.hints} />}
+        <Lesson pack={pack} lanes={result.lanes} hints={result.hints} />
 
-        {result.lanes.length > 0 && <CrowdCard pack={pack} lanes={result.lanes} scoreId={scoreId} isPublic={!own && !/^own-/.test(pack.id)} />}
+        {result.lanes.length > 0 && <CrowdCard pack={pack} lanes={result.lanes} scoreId={scoreId} isPublic={!own && !/^(own|mine|bag|prac|demo)-/.test(pack.id)} />}
 
         {train && trainList && (
           <div className="rise rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10">

@@ -15,6 +15,7 @@ import { Finish } from "./Finish";
 import type { RunResult } from "./Game";
 import { clock, HINT_ORDER, LANE_CLASS, LANE_NAME, pct, POWERUPS, usd } from "./format";
 import { outcome, timelineFromLanes } from "./run";
+import { EdgeLine } from "./Edge";
 
 const AfterRun = dynamic(() => import("./AfterRunWithAccount"), { ssr: false, loading: () => <div className="h-24" /> });
 
@@ -187,6 +188,7 @@ export function ReadDay({ pack, own = false, train = null, reason, resume = null
                 ))}
               </ul>
             )}
+            <EdgeLine kind={kind} className="mt-3" lead="On every day on record" />
             <p className="mt-3 text-[13px] text-paper/55">Only data from before {clock(g.t)}. What do you do with your bag?</p>
             <div className="mt-4 grid grid-cols-3 gap-2">
               {([-1, 0, 1] as Lane[]).map((l) => (
