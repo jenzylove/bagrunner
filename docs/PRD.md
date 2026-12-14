@@ -86,7 +86,7 @@ The signals name each moment (`app/src/pack/moments.ts`: whales selling, a bot p
 |---|---|
 | The Dev | The token developer in CoinGecko token info is this wallet |
 | A Bot | 2,000 or more tokens traded all time, or 50 or more trades an hour on a latest run of 100 trades or more (PnL and recent wallet trades) |
-| Legend | Over $25,000 realised profit all time (wallet PnL), |
+| Legend | Over $25,000 realised profit all time (wallet PnL) |
 | Exit Liquidity | Bought within 15% of the day's top and ended down, or lost 20% or more of the bag in the day |
 | The Trader | None of the above fired |
 
