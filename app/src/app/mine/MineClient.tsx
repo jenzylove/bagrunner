@@ -161,10 +161,11 @@ export function MineView({ address, sample }: { address: string; sample: boolean
           <>
             <h1 className="font-display mt-4 text-[32px] leading-[1.0] sm:text-5xl">
               {g.right} of {g.total} trades right.{" "}
-              {g.costUsd > 0 ? <span className="text-sell">The wrong ones cost about {usd(g.costUsd)}.</span> : <span className="text-buy">No costly mistakes.</span>}
+              {g.costUsd > 0 ? <span className="text-sell">{g.against} went the wrong way, costing about {usd(g.costUsd)}.</span> : <span className="text-buy">No costly mistakes.</span>}
             </h1>
             <p className="mt-2 text-[13px] text-paper/55">
-              {g.days.map((d) => `${d.symbol.toUpperCase()} on ${dayLabel(d.start)}`).join(" · ")}. Each trade is graded on the price move to the next decision (5% or more counts). Cost is the trade&apos;s own dollars times that move.
+              {g.days.map((d) => `${d.symbol.toUpperCase()} on ${dayLabel(d.start)}`).join(" · ")}. Each trade is graded on the price move to the next decision: a move of 5% or more decides it, and a trade into a smaller move counts as not right, since holding did as well
+              {g.total - g.right - g.against > 0 ? ` (${g.total - g.right - g.against} here)` : ""}. Cost is the trade&apos;s own dollars times the move against it.
             </p>
 
             {g.habit && (
@@ -258,7 +259,7 @@ function TradeRow({ x }: { x: GradedTrade }) {
         <span>
           <span className={x.lane === -1 ? "text-sell" : "text-buy"}>{x.lane === -1 ? "Sold" : "Bought"}</span> {usd(x.usd)} of {x.symbol.toUpperCase()}
         </span>
-        <span className={`shrink-0 font-semibold ${x.right ? "text-buy" : "text-sell"}`}>{x.right ? "right" : x.costUsd > 0 ? `-${usd(x.costUsd)}` : "wrong"}</span>
+        <span className={`shrink-0 font-semibold ${x.right ? "text-buy" : "text-sell"}`}>{x.right ? "right" : x.costUsd > 0 ? `-${usd(x.costUsd)}` : x.best === 0 ? "no big move" : "wrong"}</span>
       </div>
       <div className="mt-0.5 text-[12px] text-paper/55">
         {dayLabel(x.t)} {clock(x.t)} · {MOMENT_TITLE[x.kind]} · then {pct(x.chg, 0)} by {clock(x.nextT)}

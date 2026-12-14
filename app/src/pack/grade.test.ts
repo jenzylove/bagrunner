@@ -21,6 +21,9 @@ describe("grading real trades", () => {
     expect(g.trades.every((x) => x.lane === -1 || x.lane === 1)).toBe(true);
     expect(g.right).toBe(g.trades.filter((x) => x.lane === x.best).length);
     expect(g.byKind.reduce((s, k) => s + k.trades, 0)).toBe(g.total);
+    // every trade is right, against a move of 5% or more, or into a smaller move
+    expect(g.against).toBe(g.trades.filter((x) => !x.right && x.best !== 0).length);
+    expect(g.right + g.against).toBeLessThanOrEqual(g.total);
   });
 
   it("charges a wrong trade its own dollars times the move, and a flat move nothing", () => {

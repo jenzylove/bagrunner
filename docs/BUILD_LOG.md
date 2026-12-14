@@ -50,9 +50,15 @@ Dates and hashes come from `git log`. Newest last.
 | 2026-12-13 | 405a7fe | The title waits until the city draws smoothly, with a loading screen instead of a black or stuttering start |
 | 2026-12-14 | e98d2eb | Every run ends with its lesson: the costliest call in one line and TRAIN IT ON A REAL DAY (`/api/next`). The weak spot shows from the first miss as a first read. Profile, report and proof lead with one finding and fold the detail away |
 | 2026-12-14 | | Past weeks' findings say "last week"; the report shows last week until the new week has a finding; README, PRD and screenshots match the live site |
+| 2026-12-14 | 1adfae1 | Quick read: the same real day as cards with a price chart, for browsers that can't draw 3D or players who want the short version (`/play?mode=read`). The server replays it like any run. A broken or lost WebGL context falls back to it, and client errors are logged |
+| 2026-12-14 | 4d9b48d | The Trench Report covers the last 7 days by default, keeps a ledger of every wallet day on record, and shows which kinds of moment really predict the next move against the base rate (z test, 8 moment minimum). A backfill job adds older wallet days from the last 30 days |
+| 2026-12-14 | ba7b261 | Grade real trades (`/mine`): paste any Solana wallet, or try a real curated trader. Every buy and sell from the last two weeks is graded on what the price did next, with the costliest habit, its base rate and a real day to train it. Lessons, Quick read and the profile show the base rate for each moment |
+| 2026-12-14 | 4a358b9 | Live call (`/live`): a real moment on a trending pool right now, calls taken for 30 minutes and graded on the next 90 minutes of price, using only candles after the cutoff. Also a Solana Action (`/api/actions/daily?live=1`), and a live record next to the replay record on the profile |
+| 2026-12-14 | | Daily runs can't be caught before gate 3, so a first run reaches real calls. The trade grade separates wrong-way trades from trades into a small move. README, plan and demo script lead with grading real trades |
 
 ## Checks run
 - 2026-12-08: `npx vitest run` in `app/`: 5 test files, 37 tests, all passing.
 - 2026-12-09: `npx vitest run` in `app/`: 6 test files, 45 tests, all passing.
 - 2026-12-10: Calls judged on what the bag can do (SELL with no tokens plays as HOLD), Clue rules out one truly wrong lane, mission card states real holdings, paste any wallet from the mission card, no rank on caught runs, gate labels hide up close. `npx vitest run`: 8 files, 55 tests passing.
 - 2026-12-14: `npx vitest run` in `app/`: 12 files, 74 tests passing. `tsc` clean, eslint 0 errors.
+- 2026-12-14 (later): `npx vitest run` in `app/`: 17 files, 97 tests passing. `tsc` clean, eslint 0 errors. Quick read, the report, the grade and the live call checked in a headless browser with no errors.

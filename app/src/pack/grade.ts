@@ -31,6 +31,8 @@ export type Grade = {
   days: { packId: string; symbol: string; start: number }[];
   total: number;
   right: number;
+  /** trades the price moved 5% or more against; the rest of the wrong ones met a move too small to matter, where holding did as well */
+  against: number;
   costUsd: number; // dollars the wrong trades cost on the moves that followed
   byKind: KindGrade[];
   habit: Habit | null; // the costliest (kind of moment, side) pair with at least two wrong trades, or the costliest one
@@ -102,6 +104,7 @@ export function gradeTrades(packs: RunPack[], now: number, edges: Edge[] = []): 
     days: packs.map((p) => ({ packId: p.id, symbol: p.token.symbol, start: p.window.start })),
     total: trades.length,
     right: trades.filter((x) => x.right).length,
+    against: trades.filter((x) => !x.right && x.best !== 0).length,
     costUsd: Math.round(trades.reduce((s, x) => s + Math.max(0, x.costUsd), 0)),
     byKind: [...kinds.values()].map((k) => ({ ...k, costUsd: Math.round(k.costUsd) })).sort((a, b) => b.costUsd - a.costUsd || b.trades - a.trades),
     habit,

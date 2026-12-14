@@ -37,6 +37,12 @@ export type Mode = "daily" | "trenches" | "read";
 export const MODES: Mode[] = ["daily", "trenches", "read"];
 export const modeOf = (x: unknown): Mode => (x === "trenches" || x === "read" ? x : "daily");
 export const TRENCHES = { ...DUMP, start: 26, wrongBig: -7, hazard: 1.4, drift: 0.09, drawdown: 36 };
+/**
+ * The Dump cannot catch a daily run before this many gates are passed: a first run on a new device should reach
+ * a few real calls before it can end. The server replays the same rule, so scores stay verifiable. Trenches keep no grace.
+ */
+export const GRACE_GATES = 3;
+export const GRACE_GAP = 3; // metres the Dump stays back during the grace
 export const dumpFor = (mode: Mode) => (mode === "trenches" ? TRENCHES : DUMP);
 
 type P = Pick<RunPack, "id" | "bag" | "gates" | "prices" | "pool" | "rules" | "window">;
@@ -300,7 +306,9 @@ export function stepper(p: P, mode: Mode = "daily") {
         const gap = Math.min(D.max, D.start + bonus - D.drift * tau - D.drawdown * draw);
         // a run of hits close together: the Dump catches you
         const streak = hitTaus.filter((h) => tau - h <= HIT_STREAK.within).length >= HIT_STREAK.count;
-        last = { tau, usd, peak, gap: read ? D.max : streak ? Math.min(gap, 0) : gap, passed, hits, coins, coinUsd };
+        const raw = read ? D.max : streak ? Math.min(gap, 0) : gap;
+        const grace = mode === "daily" && passed < GRACE_GATES;
+        last = { tau, usd, peak, gap: grace ? Math.max(raw, GRACE_GAP) : raw, passed, hits, coins, coinUsd };
         out.push(last);
         if (!read && last.gap <= 0) caught = tau;
       }
