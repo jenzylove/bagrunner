@@ -5,6 +5,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { loadPending, returningFromSignIn, type Pending } from "@/game/pending";
 import type { LeakKind } from "@/pack/verdict";
 import { LoadingShell } from "@/game/LoadingShell";
+import { hasWebGL } from "@/game/webgl";
+import type { Mode } from "@/game/run";
 
 export { LoadingShell };
 
@@ -13,6 +15,8 @@ const readResume = () => (resumeCache === undefined ? (resumeCache = returningFr
 const noop = () => () => {};
 
 const Game = dynamic(() => import("@/game/Game"), { ssr: false, loading: () => <LoadingShell /> });
+// no 3D code is loaded on this path: a browser without WebGL still plays the real day
+const ReadGame = dynamic(() => import("@/game/ReadGame"), { ssr: false, loading: () => <LoadingShell /> });
 
 
 export default function PlayClient({
@@ -25,7 +29,7 @@ export default function PlayClient({
   pack?: string;
   next?: boolean;
   own?: boolean;
-  mode?: "daily" | "trenches";
+  mode?: Mode;
   train?: LeakKind | null;
 }) {
   const pick = next || (mode === "trenches" && !pack) || !!train;
@@ -51,7 +55,10 @@ export default function PlayClient({
   }, [pick, pack, mode, train]);
   // coming back from Google or email sign in: resume the finished run instead of a fresh dossier
   const resume = useSyncExternalStore(noop, readResume, () => undefined);
+  const [gl] = useState(hasWebGL);
   if (!ready || resume === undefined) return <LoadingShell />;
+  if (resume?.mode === "read" || (!resume && mode === "read")) return <ReadGame packId={resume?.packId ?? id} own={resume?.own ?? own} train={train} resume={resume} />;
+  if (!gl) return <ReadGame packId={resume?.packId ?? id} own={resume?.own ?? own} train={train} resume={resume} reason="no3d" />;
   if (resume) return <Game packId={resume.packId} own={resume.own} mode={resume.mode} resume={resume} />;
   return <Game packId={id} own={own} mode={mode} train={train} />;
 }

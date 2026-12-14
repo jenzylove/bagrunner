@@ -1,6 +1,10 @@
 "use client";
 
-export default function Error({ reset }: { error: Error; reset: () => void }) {
+import { useEffect } from "react";
+import { reportClientError } from "@/game/webgl";
+
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => reportClientError("route", error), [error]);
   return (
     <main className="fixed inset-0 grid place-items-center bg-ink p-8 text-center">
       <div>

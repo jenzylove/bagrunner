@@ -18,7 +18,7 @@ export function Replay({ pack, result }: { pack: RunPack; result: RunResult }) {
     const N = 120;
     const ts = Array.from({ length: N + 1 }, (_, k) => start + ((end - start) * k) / N);
     // yours: the same grid walk the server scored
-    const frames = walk(pack, result.timeline).frames;
+    const frames = walk(pack, result.timeline, undefined, result.mode).frames;
     const mine = ts.map((t) => {
       const tau = ((t - start) / (end - start)) * 90;
       const f = frames[Math.min(frames.length - 1, Math.max(0, Math.round(tau / 0.1)))];

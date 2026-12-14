@@ -29,8 +29,13 @@ export const DUMP = {
   drawdown: 30, // and much faster while the bag bleeds: metres per 100% drawdown from the peak
 };
 
-/** Trenches: the hardest real days, a hungrier Dump, walls that hurt more. Part of the score, so the server replays it. */
-export type Mode = "daily" | "trenches";
+/**
+ * Trenches: the hardest real days, a hungrier Dump, walls that hurt more. Part of the score, so the server replays it.
+ * Read: the same real day played as cards, for browsers that cannot draw 3D. Only the calls count: no road, no coins, no Dump.
+ */
+export type Mode = "daily" | "trenches" | "read";
+export const MODES: Mode[] = ["daily", "trenches", "read"];
+export const modeOf = (x: unknown): Mode => (x === "trenches" || x === "read" ? x : "daily");
 export const TRENCHES = { ...DUMP, start: 26, wrongBig: -7, hazard: 1.4, drift: 0.09, drawdown: 36 };
 export const dumpFor = (mode: Mode) => (mode === "trenches" ? TRENCHES : DUMP);
 
@@ -217,9 +222,11 @@ export function walk(p: P, tl: Timeline, untilTau = RUN_SECONDS, mode: Mode = "d
  */
 export function stepper(p: P, mode: Mode = "daily") {
   const D = dumpFor(mode);
+  const read = mode === "read";
+  const courseNow = (o: boolean[]) => (read ? [] : courseFor(p, o));
   const gateTaus = p.gates.map((g) => tauOf(p, g.t));
   const outcomes: boolean[] = [];
-  let items = courseFor(p, outcomes);
+  let items = courseNow(outcomes);
   const coinCap = p.bag.startUsd * COURSE.coinCap;
   let coinUsd = 0;
   let k = 0;
@@ -284,7 +291,7 @@ export function stepper(p: P, mode: Mode = "daily") {
           // the road ahead reacts to the call: rebuild the later stretches, keep everything already passed
           outcomes.push(right);
           const done = items.slice(0, next);
-          items = [...done, ...courseFor(p, outcomes).filter((x) => x.tau > (done.length ? done[done.length - 1].tau : -1) && x.tau > tau)];
+          items = [...done, ...courseNow(outcomes).filter((x) => x.tau > (done.length ? done[done.length - 1].tau : -1) && x.tau > tau)];
           next = done.length;
         }
         const usd = bagUsd(bag, priceBefore(p.prices, realT(p, tau))) + coinUsd;
@@ -293,9 +300,9 @@ export function stepper(p: P, mode: Mode = "daily") {
         const gap = Math.min(D.max, D.start + bonus - D.drift * tau - D.drawdown * draw);
         // a run of hits close together: the Dump catches you
         const streak = hitTaus.filter((h) => tau - h <= HIT_STREAK.within).length >= HIT_STREAK.count;
-        last = { tau, usd, peak, gap: streak ? Math.min(gap, 0) : gap, passed, hits, coins, coinUsd };
+        last = { tau, usd, peak, gap: read ? D.max : streak ? Math.min(gap, 0) : gap, passed, hits, coins, coinUsd };
         out.push(last);
-        if (last.gap <= 0) caught = tau;
+        if (!read && last.gap <= 0) caught = tau;
       }
       return out;
     },

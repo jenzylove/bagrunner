@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { RunPack } from "@/pack/types";
 import { LEAK_LABEL, type LeakKind } from "@/pack/verdict";
 import { clock, usd } from "./format";
+import type { Mode } from "./run";
 
 export function Title({ onStart }: { onStart: () => void }) {
   // the honest number, recomputed live from every curated real wallet day
@@ -79,6 +80,9 @@ export function Title({ onStart }: { onStart: () => void }) {
         <Link href="/report" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
           This week&apos;s report
         </Link>
+        <Link href="/play?mode=read" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
+          Quick read
+        </Link>
         <Link href="/me" className="underline decoration-white/20 underline-offset-4 hover:text-paper">
           Your profile
         </Link>
@@ -96,7 +100,7 @@ const seenRules = () => {
   }
 };
 
-export function Mission({ pack, onRun, own = false, mode = "daily", train = null, ready = true }: { pack: RunPack; onRun: () => void; own?: boolean; mode?: "daily" | "trenches"; train?: LeakKind | null; ready?: boolean }) {
+export function Mission({ pack, onRun, own = false, mode = "daily", train = null, ready = true }: { pack: RunPack; onRun: () => void; own?: boolean; mode?: Mode; train?: LeakKind | null; ready?: boolean }) {
   // first visit: the story, then how to play, then RUN. After that: the story and RUN, rules one tap away.
   const [returning] = useState(seenRules);
   const [step, setStep] = useState<"story" | "rules">("story");

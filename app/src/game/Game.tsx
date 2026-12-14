@@ -4,7 +4,7 @@ import { CoinGeckoCredit } from "./CoinGecko";
 import { PerformanceMonitor, Preload } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import dynamic from "next/dynamic";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applyLane, bagUsd, ghostUsdAt, priceBefore, replayTrades } from "@/pack/build";
 import type { Bag, Lane, RunPack } from "@/pack/types";
 import * as THREE from "three";
@@ -21,10 +21,27 @@ import type { LeakKind } from "@/pack/verdict";
 import type { Pending } from "./pending";
 import World from "./World";
 import { LoadingShell } from "./LoadingShell";
+import { ReadDay } from "./ReadDay";
+import { canRenderHalfFloat, reportClientError } from "./webgl";
 
 if (typeof window !== "undefined") preloadModels();
 
 const AfterRun = dynamic(() => import("./AfterRunWithAccount"), { ssr: false, loading: () => <div className="h-24" /> });
+
+/** If the 3D scene fails (no GPU, lost context, a driver bug), the player gets the same real day as cards, never an error page. */
+class CanvasBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    reportClientError("canvas", e);
+    this.props.onFail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 export type RunResult = {
   packId: string;
@@ -66,6 +83,8 @@ export default function Game({
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
   const [scoreId, setScoreId] = useState<string | null>(null);
+  const [no3d, setNo3d] = useState(false);
+  const fail3d = useCallback(() => setNo3d(true), []);
   // adaptive quality: phones that cannot hold the frame rate get a lower resolution and lighter effects
   // phones get a fixed resolution: resizing the canvas mid run reads as a jolt
   const [phone] = useState(() => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
@@ -198,15 +217,26 @@ export default function Game({
       </div>
     );
 
+  if (pack && (no3d || mode === "read")) return <ReadDay pack={pack} own={own} train={train} reason={no3d ? "no3d" : "chosen"} resume={resume && resume.packId === pack.id ? resume : null} />;
+
   return (
     <main className="fixed inset-0 touch-none select-none overflow-hidden bg-ink">
       {pack && (
+        <CanvasBoundary onFail={fail3d}>
         <Canvas
           key={pack.id}
           frameloop="always"
           dpr={dpr}
           camera={{ fov: 62, near: 0.1, far: 400, position: [0, 3, 8] }}
           gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
+          onCreated={({ gl }) => {
+            gl.domElement.addEventListener("webglcontextlost", (e) => {
+              e.preventDefault();
+              reportClientError("contextlost", new Error("WebGL context lost"));
+              // mid run the world freezes; on the title or the finish screen the cards take over
+              if (statusRef.current !== "running") fail3d();
+            });
+          }}
           className="!absolute inset-0"
         >
           <Suspense fallback={null}>
@@ -229,6 +259,7 @@ export default function Game({
             </PerformanceMonitor>
           </Suspense>
         </Canvas>
+        </CanvasBoundary>
       )}
 
       {!pack && (
@@ -765,7 +796,7 @@ function WarmUp({ active, onReady }: { active: boolean; onReady: () => void }) {
       });
       // compile for both outputs: the effects layer (an off screen target) and the screen
       const prev = gl.getRenderTarget();
-      const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+      const target = new THREE.WebGLRenderTarget(4, 4, { type: canRenderHalfFloat(gl) ? THREE.HalfFloatType : THREE.UnsignedByteType });
       gl.setRenderTarget(target);
       const a = gl.compileAsync(scene, camera);
       gl.setRenderTarget(prev);

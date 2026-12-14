@@ -50,7 +50,7 @@ export function AfterRun({ pack, result, own, onScore, restored }: { pack: RunPa
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
-    const boardUrl = `/api/board/${result.mode === "trenches" ? `${result.packId}--trenches` : result.packId}`;
+    const boardUrl = `/api/board/${result.mode === "daily" ? result.packId : `${result.packId}--${result.mode}`}`;
     if (own) fetch(`/api/verdict/${pack.id}`).then((r) => r.json()).then(setVerdict).catch(() => {});
     if (restored) {
       // back from Google or email sign in: the score is already saved, only the claim is left

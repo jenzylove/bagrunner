@@ -14,6 +14,7 @@ import { currentX, LANE_WIDTH, laneX, switchProgress } from "./lanes";
 import { distAt, HAZARD, JUMP_AIR, momentum, realT, RUN_SECONDS } from "./run";
 import { heightAt, HEIGHT_PER_LN, nextGate, smoothLnAt, SPILL, type Runtime, type Status } from "./runtime";
 import { tierHint } from "./tiers";
+import { canRenderHalfFloat } from "./webgl";
 
 type RtRef = React.MutableRefObject<Runtime | null>;
 
@@ -1196,6 +1197,9 @@ function Billboards({ rt }: { rt: RtRef }) {
 
 function Fx({ rt, lite }: { rt: RtRef; lite: boolean }) {
   const offset = useMemo(() => new THREE.Vector2(0, 0), []);
+  // GPUs that cannot render to half floats get 8 bit effect buffers instead of a black or broken screen
+  const gl = useThree((s) => s.gl);
+  const fbt = canRenderHalfFloat(gl) ? THREE.HalfFloatType : THREE.UnsignedByteType;
   useFrame(() => {
     const r = rt.current;
     if (!r) return;
@@ -1204,11 +1208,11 @@ function Fx({ rt, lite }: { rt: RtRef; lite: boolean }) {
   });
   return (
     lite ? (
-      <EffectComposer multisampling={0}>
+      <EffectComposer multisampling={0} frameBufferType={fbt}>
         <Bloom intensity={0.8} luminanceThreshold={0.78} mipmapBlur levels={4} />
       </EffectComposer>
     ) : (
-      <EffectComposer multisampling={0}>
+      <EffectComposer multisampling={0} frameBufferType={fbt}>
         <Bloom intensity={0.7} luminanceThreshold={0.82} luminanceSmoothing={0.2} mipmapBlur />
         <Noise opacity={0.045} />
         <ChromaticAberration offset={offset} blendFunction={BlendFunction.NORMAL} radialModulation={false} modulationOffset={0} />

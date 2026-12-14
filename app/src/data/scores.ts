@@ -1,6 +1,6 @@
 // Scores, leaderboards and the live "beat the real wallet" counter. Server only.
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Mode } from "@/game/run";
+import { modeOf, type Mode } from "@/game/run";
 import { verifyScore } from "@/pack/verdict";
 import type { Lane, RunPack } from "@/pack/types";
 import { readJSON, writeJSON } from "./store";
@@ -50,7 +50,7 @@ export async function getPack(id: string): Promise<RunPack | null> {
 }
 
 /** Daily and Trenches runs of the same wallet day rank on separate boards. */
-export const boardId = (packId: string, mode: Mode = "daily") => (mode === "trenches" ? `${packId}--trenches` : packId);
+export const boardId = (packId: string, mode: Mode = "daily") => (mode === "daily" ? packId : `${packId}--${mode}`);
 
 export async function getBoard(id: string): Promise<Board> {
   if (!/^[A-Za-z0-9-]{3,100}$/.test(id)) return { packId: id, plays: 0, beatThem: 0, caught: 0, entries: [] };
@@ -67,7 +67,7 @@ export async function getScore(id: string): Promise<ScoreEntry | null> {
 }
 
 export async function submitScore(input: { packId: string; timeline: unknown; claimedUsd: unknown; player?: string | null; mode?: unknown; device?: unknown; hints?: unknown }) {
-  const mode: Mode = input.mode === "trenches" ? "trenches" : "daily";
+  const mode: Mode = modeOf(input.mode);
   const pack = await getPack(input.packId);
   if (!pack) return { ok: false as const, status: 404, reason: "Unknown run." };
   const checked = verifyScore(pack, input.timeline, input.claimedUsd, mode);
