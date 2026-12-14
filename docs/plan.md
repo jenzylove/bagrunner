@@ -41,4 +41,4 @@ Pushes to `master` do not deploy (git deploys are off in `app/vercel.json`).
 
 ## Checks
 
-`npx next typegen && npx tsc --noEmit`, `npx eslint src` (0 errors), `npx vitest run` (17 files, 97 tests).
+`npx next typegen && npx tsc --noEmit`, `npx eslint src` (0 errors), `npx vitest run` (17 files, 98 tests).

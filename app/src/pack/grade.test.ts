@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { edgesOf } from "./edge";
-import { gradeTrades, habitSentence } from "./grade";
+import { gradeTrades, habitLabel, habitSentence } from "./grade";
 import { marketHalf } from "./report";
 import type { RunPack } from "./types";
 
@@ -42,6 +42,14 @@ describe("grading real trades", () => {
     expect(g.habit.wrong).toBeGreaterThan(0);
     const s = habitSentence(g.habit, "you");
     expect(s).toMatch(/^When .+, you (sold|bought) \d+ times?, and \d+ of those went the wrong way, costing about \$[\d,]+/);
+  });
+
+  it("calls one wrong trade a call, not a habit", () => {
+    const one = { kind: "after_pump" as const, lane: 1 as const, trades: 1, wrong: 1, costUsd: 120, edge: null };
+    expect(habitSentence(one, "they")).toMatch(/, they bought, and the price went the other way, costing about \$120 on the move that followed\.$/);
+    expect(habitLabel(one, "they")).toBe("Their costliest call");
+    expect(habitLabel({ ...one, trades: 4, wrong: 2 }, "you")).toBe("Your costliest habit");
+    expect(habitSentence({ ...one, trades: 4, wrong: 2 })).toMatch(/you bought 4 times, and 2 of those went the wrong way/);
   });
 
   it("splits the last two weeks", () => {

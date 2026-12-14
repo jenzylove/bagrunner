@@ -208,7 +208,7 @@ export function ReadDay({ pack, own = false, train = null, reason, resume = null
           <section className="rise mt-5 rounded-3xl bg-[#0a0716] p-5 ring-1 ring-white/10" key={`r${shown}`}>
             <div className={`text-[12px] font-bold uppercase tracking-[0.18em] ${last.right ? "text-buy" : "text-sell"}`}>{last.right ? "Right call" : "Wrong call"}</div>
             <h2 className="mt-2 text-[22px] font-semibold leading-snug">
-              You <span className={LANE_CLASS[last.lane]}>{DID[last.lane]}</span>
+              You <span className={LANE_CLASS[last.lane]}>{last.lane === 0 && bags[shown].tokens === 0 ? "stayed in cash" : DID[last.lane]}</span>
               {last.eff !== last.lane ? (last.lane === -1 ? " with no tokens to sell, so it was a hold" : " with no cash left, so it was a hold") : ""}. The price then moved{" "}
               <span className={g.next.changePct >= 0 ? "text-buy" : "text-sell"}>{pct(g.next.changePct, 0)}</span> by {clock(g.next.t)}.
             </h2>

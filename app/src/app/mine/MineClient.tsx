@@ -7,7 +7,7 @@ import { Fold, Header } from "@/app/me/MeClient";
 import { CoinGeckoBadge } from "@/game/CoinGecko";
 import { clock, dayLabel, pct, usd } from "@/game/format";
 import { edgeSentence } from "@/pack/edge";
-import { habitSentence, type GradedTrade } from "@/pack/grade";
+import { habitLabel, habitSentence, type GradedTrade } from "@/pack/grade";
 import { MOMENT_TITLE } from "@/pack/moments";
 import type { LeakKind } from "@/pack/verdict";
 import type { Mine } from "@/data/mine";
@@ -189,7 +189,7 @@ export function MineView({ address, sample }: { address: string; sample: boolean
 
             {g.habit && (
               <section className="rise mt-7 rounded-[28px] bg-gradient-to-b from-sell/[0.16] to-transparent p-6 ring-1 ring-sell/40 sm:p-8">
-                <div className="text-[12px] font-bold uppercase tracking-[0.18em] text-sell">{who === "you" ? "Your" : "Their"} costliest habit</div>
+                <div className="text-[12px] font-bold uppercase tracking-[0.18em] text-sell">{habitLabel(g.habit, who)}</div>
                 <h2 className="mt-3 text-[22px] font-semibold leading-snug sm:text-[26px]">{habitSentence(g.habit, who)}</h2>
                 {g.habit.edge && <p className="mt-3 text-[14px] leading-snug text-paper/70">Across every wallet day on record: {edgeSentence(g.habit.edge)}</p>}
                 {g.leak && (

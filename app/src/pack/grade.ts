@@ -114,8 +114,15 @@ export function gradeTrades(packs: RunPack[], now: number, edges: Edge[] = []): 
   };
 }
 
-/** The habit in one plain sentence, with the count and the dollars. */
+/** The habit in one plain sentence, with the count and the dollars. One wrong trade is a call, not a habit, and reads as one. */
 export function habitSentence(h: Habit, who: "you" | "they" = "you"): string {
   const did = h.lane === -1 ? "sold" : "bought";
-  return `When ${MOMENT_LABEL[h.kind]}, ${who} ${did} ${h.trades} time${h.trades === 1 ? "" : "s"}, and ${h.wrong} of those went the wrong way, costing about $${Math.round(h.costUsd).toLocaleString("en-US")} on the moves that followed.`;
+  const usd = `$${Math.round(h.costUsd).toLocaleString("en-US")}`;
+  if (h.trades === 1) return `When ${MOMENT_LABEL[h.kind]}, ${who} ${did}, and the price went the other way, costing about ${usd} on the move that followed.`;
+  return `When ${MOMENT_LABEL[h.kind]}, ${who} ${did} ${h.trades} times, and ${h.wrong} of those went the wrong way, costing about ${usd} on the moves that followed.`;
+}
+
+/** The card's label: a habit needs at least two wrong trades of the same kind. */
+export function habitLabel(h: Habit, who: "you" | "they" = "you"): string {
+  return `${who === "you" ? "Your" : "Their"} costliest ${h.wrong >= 2 ? "habit" : "call"}`;
 }

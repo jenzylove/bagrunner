@@ -8,7 +8,7 @@
 
 [Grade a real trader](https://bagrunner.jdollar.site/mine) · [Play it now](https://bagrunner.jdollar.site) · [Live call](https://bagrunner.jdollar.site/live) · [Demo video](https://youtu.be/wlqFH3WgQyA) · [The Trench Report](https://bagrunner.jdollar.site/report) · [The data behind every run](https://bagrunner.jdollar.site/proof) · Data by [CoinGecko API](https://www.coingecko.com/en/api)
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black) ![Three.js](https://img.shields.io/badge/Three.js-React%20Three%20Fiber-white) ![Solana](https://img.shields.io/badge/Solana-mainnet-9945FF) ![CoinGecko](https://img.shields.io/badge/CoinGecko-Analyst%20API-8DC63F) ![Tests](https://img.shields.io/badge/tests-97%20passing-39ff88)
+![Next.js](https://img.shields.io/badge/Next.js-16-black) ![Three.js](https://img.shields.io/badge/Three.js-React%20Three%20Fiber-white) ![Solana](https://img.shields.io/badge/Solana-mainnet-9945FF) ![CoinGecko](https://img.shields.io/badge/CoinGecko-Analyst%20API-8DC63F) ![Tests](https://img.shields.io/badge/tests-98%20passing-39ff88)
 
 [![Live](https://img.shields.io/badge/live-bagrunner.jdollar.site-ffc83d)](https://bagrunner.jdollar.site) [![Built for Long Tail](https://img.shields.io/badge/built%20for-Long%20Tail%20%C2%B7%20Superteam%20x%20CoinGecko-14F195)](https://superteam.fun/earn) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![X](https://img.shields.io/badge/X-%40dollar782-black)](https://x.com/dollar782)
 
@@ -168,6 +168,10 @@ The API key stays on the server. Runs read precomputed packs. The daily jobs, wa
 |---|---|---|---|
 | ![Title screen with the week's finding](docs/screenshots/title.png) | ![A real wallet's trades graded, with its costliest habit and the base rate for that moment](docs/screenshots/grade.png) | ![The finish names the costliest call and offers a real day to train it](docs/screenshots/finish.png) | ![The Trench Report with the worst day](docs/screenshots/report.png) |
 
+| A live call, graded on the next 90 minutes of real price |
+|---|
+| ![A live call on a trending Solana pool with the real price, the signal, the base rate and SELL, HOLD, BUY MORE](docs/screenshots/live.png) |
+
 ## Run it locally
 
 ```bash
@@ -175,7 +179,7 @@ cd app
 cp .env.example .env        # add your CoinGecko API key
 npm install
 npm run dev                 # http://localhost:3000
-npm test                    # 97 tests
+npm test                    # 98 tests
 ```
 
 | Variable | Needed for |
