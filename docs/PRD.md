@@ -253,7 +253,7 @@ Server side (Node / TypeScript)
 - [x] No fabricated results; demo uses real wallets and real outcomes
 - [x] Live link, public repo
 - [x] README: setup, `.env.example`, "How CoinGecko API is used", "How Solana is used", 2 to 4 screenshots or GIFs, Sources
-- [x] Video under 3 minutes, public: https://youtu.be/wlqFH3WgQyA
+- [x] Video under 3 minutes, public: https://youtu.be/tHuQB-PF4RA
 - [ ] Submitted on Superteam Earn, Consumer Apps track only
 - [ ] X post tagging @coingecko_api and @superteam
 - [x] Analyst API key claimed
