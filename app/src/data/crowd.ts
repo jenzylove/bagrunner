@@ -1,5 +1,6 @@
 // Every verified run feeds four records: the crowd on that wallet day, the player's profile, the week's tally and the day's. Server only.
 import { bagUsd, priceBefore } from "@/pack/build";
+import { realT } from "@/game/run";
 import { addToCrowd, addToPlayer, addToWeek, callsOf, isoWeek, type Crowd, type Player, type RunRecord, type Week } from "@/pack/moments";
 import type { Lane, RunPack } from "@/pack/types";
 import { readJSON, writeJSON } from "./store";
@@ -33,7 +34,7 @@ export async function getDay(day: string): Promise<Week | null> {
   return readJSON<Week>(`days/${day}.json`);
 }
 
-export async function recordRun(input: { pack: RunPack; scoreId: string; lanes: Lane[]; hints?: number[]; finalUsd: number; caught: boolean; key: string | null; at: number }) {
+export async function recordRun(input: { pack: RunPack; scoreId: string; lanes: Lane[]; hints?: number[]; shakes?: number[]; finalUsd: number; caught: boolean; key: string | null; at: number }) {
   const { pack, lanes } = input;
   const run: RunRecord = {
     scoreId: input.scoreId,
@@ -45,7 +46,7 @@ export async function recordRun(input: { pack: RunPack; scoreId: string; lanes: 
     caught: input.caught,
     beatThem: !input.caught && input.finalUsd > pack.ghost.final.usd,
     beatHold: !input.caught && input.finalUsd > holdUsdOf(pack),
-    calls: callsOf(pack, lanes, input.hints),
+    calls: callsOf(pack, lanes, input.hints, (input.shakes ?? []).map((s) => realT(pack, s))),
   };
   const jobs: Promise<void>[] = [];
   if (input.key) jobs.push(getPlayer(input.key).then((p) => writeJSON(`players/${input.key}.json`, addToPlayer(p, input.key!, run))));

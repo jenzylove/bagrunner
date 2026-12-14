@@ -3,7 +3,7 @@ import { outcome, type Mode, type Timeline } from "@/game/run";
 import { round2, simulate } from "./build";
 import type { HintKind, Lane, RunPack } from "./types";
 
-export type Checked = { ok: true; finalUsd: number; caught: boolean; right: number; lanes: Lane[]; hits: number; coins: number } | { ok: false; reason: string };
+export type Checked = { ok: true; finalUsd: number; caught: boolean; shakes: number[]; right: number; lanes: Lane[]; hits: number; coins: number } | { ok: false; reason: string };
 
 /** The server's recompute: the lane timeline is the only input that counts. A claimed bag that differs is rejected. */
 export function verifyScore(pack: RunPack, timeline: unknown, claimedUsd: unknown, mode: Mode = "daily"): Checked {
@@ -19,7 +19,7 @@ export function verifyScore(pack: RunPack, timeline: unknown, claimedUsd: unknow
   const o = outcome(pack, timeline as Timeline, mode);
   if (typeof claimedUsd !== "number" || Math.abs(claimedUsd - o.finalUsd) > 0.011)
     return { ok: false, reason: "The claimed bag does not match the recomputed run." };
-  return { ok: true, finalUsd: o.finalUsd, caught: o.caught, right: o.correct.filter(Boolean).length, lanes: o.lanes, hits: o.hits, coins: o.coins };
+  return { ok: true, finalUsd: o.finalUsd, caught: o.caught, shakes: o.shakes, right: o.correct.filter(Boolean).length, lanes: o.lanes, hits: o.hits, coins: o.coins };
 }
 
 export type Leak = { kind: "sold_early" | "bought_top" | "held_drop" | "missed_rise"; gate: number; text: string };

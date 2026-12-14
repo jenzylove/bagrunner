@@ -3,7 +3,7 @@ import { priceBefore } from "@/pack/build";
 import type { Lane, RunPack } from "@/pack/types";
 import { Sound } from "./audio";
 import { initialLane, type LaneState } from "./lanes";
-import { airborne, distAt, JUMP, realT, stepper, tauAtDist, type Frame, type HazardKind, type Mode, type Timeline } from "./run";
+import { airborne, distAt, JUMP, realT, RUN_SECONDS, stepper, tauAtDist, type Frame, type HazardKind, type Mode, type Timeline } from "./run";
 import { TIER_COST, type Tier } from "./tiers";
 
 export type Status = "brief" | "intro" | "running" | "caught" | "finished";
@@ -39,6 +39,7 @@ export type Runtime = {
   fx: { shake: number; flash: number; flashRight: boolean; fov: number; signal: number; stumble: number; lookBack: number; surge: number };
   coins: Coin[];
   coinsCollected: number;
+  shakes: number; // shake outs already played on screen
   powerupsUsed: number; // hints bought this run
   sound: Sound;
   introT: number;
@@ -86,6 +87,7 @@ export function createRuntime(pack: RunPack, sound: Sound, mode: Mode = "daily")
     fx: { shake: 0, flash: 0, flashRight: true, fov: 62, signal: 0, stumble: 0, lookBack: 0, surge: 0 },
     coins: [],
     coinsCollected: 0,
+    shakes: 0,
     powerupsUsed: 0,
     sound,
     introT: 0,
@@ -97,10 +99,22 @@ export function createRuntime(pack: RunPack, sound: Sound, mode: Mode = "daily")
   };
 }
 
+/**
+ * The road's log price at game time tau. Where quiet hours are squeezed into a few game seconds, the smoothing
+ * window widens by the same factor, so the road never steps between frames.
+ */
+export function roadLnAt(rt: Pick<Runtime, "pack" | "lnSum">, tau: number): number {
+  const p = rt.pack;
+  const t = realT(p, tau);
+  const linear = (p.window.end - p.window.start) / RUN_SECONDS;
+  const rate = linear > 0 ? (realT(p, tau + 0.4) - realT(p, tau - 0.4)) / 0.8 / linear : 1;
+  return smoothLnAt(rt as Runtime, t, SMOOTH_MIN * Math.max(1, rate));
+}
+
 /** Road height at an absolute distance: real price history behind the runner, recent momentum ahead (never the future). */
 export function heightAt(rt: Runtime, d: number): number {
   if (rt.status === "brief") return 0; // the title and mission show a calm flat road: no hint of the day's shape
-  if (d <= rt.dist) return HEIGHT_PER_LN * (smoothLnAt(rt, realT(rt.pack, Math.max(0, tauAtDist(d)))) - Math.log(rt.p0));
+  if (d <= rt.dist) return HEIGHT_PER_LN * (roadLnAt(rt, Math.max(0, tauAtDist(d))) - Math.log(rt.p0));
   const slope = Math.max(-0.09, Math.min(0.09, rt.mom * 0.12));
   const ahead = d - rt.dist;
   return rt.hNow + slope * ahead * Math.max(0, 1 - ahead / 360);
@@ -168,7 +182,7 @@ function prefixLn(close: number[]): Float64Array {
  * is one continuous surface instead of stepping at every candle.
  */
 export const SMOOTH_MIN = 20;
-export function smoothLnAt(rt: Runtime, t: number): number {
+export function smoothLnAt(rt: Runtime, t: number, minutes = SMOOTH_MIN): number {
   const { t0, close } = rt.pack.prices;
   const n = close.length;
   const S = rt.lnSum;
@@ -184,7 +198,7 @@ export function smoothLnAt(rt: Runtime, t: number): number {
   const first = t0;
   const last = t0 + n * 60;
   const hi = Math.min(Math.max(t, first + 60), last);
-  const lo = Math.max(hi - SMOOTH_MIN * 60, first);
+  const lo = Math.max(hi - minutes * 60, first);
   const span = (hi - lo) / 60;
   return (at(hi) - at(lo)) / span;
 }

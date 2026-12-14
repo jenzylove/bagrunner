@@ -2,8 +2,8 @@
 // Clue: rules out one lane that really is wrong for the bag you hold (always true, half the answer).
 // Peek: the real price for the 30 minutes after the moment (stronger, can still turn).
 // Answer: where the real price stood at the next decision (the right lane).
-import { applyLane, effectiveLane, priceBefore } from "@/pack/build";
-import type { Bag, Lane, RunPack } from "@/pack/types";
+import { bagAt, effectiveLane, priceBefore } from "@/pack/build";
+import type { Lane, RunPack } from "@/pack/types";
 import { clock } from "./format";
 
 export type Tier = 0 | 1 | 2;
@@ -23,16 +23,10 @@ export type TierHint = { lean: Lane | null; out?: Lane; line: string; source: st
 const LANE_WORD: Record<Lane, string> = { [-1]: "SELL", 0: "HOLD", 1: "BUY MORE" };
 
 /** The bag on arrival at gate i, after the lanes already played. */
-function bagAt(pack: Pick<RunPack, "bag" | "gates" | "pool" | "rules">, i: number, lanes: Lane[]): Bag {
-  let bag: Bag = { tokens: pack.bag.tokens, cash: pack.bag.cash };
-  for (let k = 0; k < i; k++) bag = applyLane(bag, (lanes[k] ?? 0) as Lane, pack.gates[k].price, pack.pool.reserveUsd, pack.rules);
-  return bag;
-}
-
 /** A lane that is truly wrong at gate i for this bag, preferring the one furthest from the real move. Null when every lane plays the same. */
-export function wrongLane(pack: Pick<RunPack, "bag" | "gates" | "pool" | "rules">, i: number, lanes: Lane[] = []): Lane | null {
+export function wrongLane(pack: Pick<RunPack, "bag" | "gates" | "pool" | "rules"> & Partial<Pick<RunPack, "prices">>, i: number, lanes: Lane[] = [], shakes: number[] = []): Lane | null {
   const g = pack.gates[i];
-  const bag = bagAt(pack, i, lanes);
+  const bag = bagAt(pack, i, lanes, shakes);
   const best = effectiveLane(bag, g.best, g.price);
   const wrong = ([-1, 0, 1] as Lane[]).filter((l) => effectiveLane(bag, l, g.price) !== best);
   if (!wrong.length) return null;
@@ -46,10 +40,10 @@ function laneFor(pct: number, threshold: number): Lane {
   return pct > threshold ? 1 : pct < -threshold ? -1 : 0;
 }
 
-export function tierHint(pack: Pick<RunPack, "bag" | "gates" | "pool" | "prices" | "rules" | "window">, i: number, tier: Tier, lanes: Lane[] = []): TierHint {
+export function tierHint(pack: Pick<RunPack, "bag" | "gates" | "pool" | "prices" | "rules" | "window">, i: number, tier: Tier, lanes: Lane[] = [], shakes: number[] = []): TierHint {
   const g = pack.gates[i];
   if (tier === 0) {
-    const out = wrongLane(pack, i, lanes);
+    const out = wrongLane(pack, i, lanes, shakes);
     if (out === null) return { lean: null, line: "Every lane plays the same here", source: "Your bag cannot trade at this moment" };
     return { lean: null, out, line: `Not ${LANE_WORD[out]}`, source: `Real price at ${clock(g.next.t)} · one wrong lane ruled out` };
   }

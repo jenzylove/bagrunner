@@ -5,8 +5,8 @@ import { PerformanceMonitor, Preload } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import dynamic from "next/dynamic";
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { applyLane, bagUsd, ghostUsdAt, priceBefore, replayTrades } from "@/pack/build";
-import type { Bag, Lane, RunPack } from "@/pack/types";
+import { applyLane, bagAt, bagUsd, ghostUsdAt } from "@/pack/build";
+import type { Lane, RunPack } from "@/pack/types";
 import * as THREE from "three";
 import { Sound } from "./audio";
 import { Mission, Title } from "./Screens";
@@ -52,6 +52,8 @@ export type RunResult = {
   coinUsd: number;
   caught: boolean;
   caughtAt: number | null;
+  /** Game seconds the Dump shook you out and sold the bag to cash. */
+  shakes?: number[];
   finalUsd: number;
   coins: number;
   powerupsUsed: number;
@@ -175,6 +177,7 @@ export default function Game({
         coinUsd: Math.round(r.frame.coinUsd * 100) / 100,
         caught: s === "caught",
         caughtAt: r.step.caughtAt(),
+        shakes: r.step.shakes(),
         finalUsd: Math.round(r.frame.usd * 100) / 100,
         coins: r.coinsCollected,
         powerupsUsed: r.powerupsUsed,
@@ -495,9 +498,8 @@ function theirBagAt(p: RunPack, t: number) {
 }
 
 /** What a gate choice was worth in dollars by the next decision: against holding when right, against the best lane when wrong. */
-function gateDollars(p: RunPack, lanes: Lane[], i: number) {
-  let bag: Bag = { tokens: p.bag.tokens, cash: p.bag.cash };
-  for (let k = 0; k < i; k++) bag = applyLane(bag, lanes[k] ?? 0, p.gates[k].price, p.pool.reserveUsd, p.rules);
+function gateDollars(p: RunPack, lanes: Lane[], i: number, shakes: number[] = []) {
+  const bag = bagAt(p, i, lanes, shakes);
   const g = p.gates[i];
   const val = (l: Lane) => bagUsd(applyLane(bag, l, g.price, p.pool.reserveUsd, p.rules), g.next.price);
   const mine = val(lanes[i] ?? 0);
@@ -505,8 +507,8 @@ function gateDollars(p: RunPack, lanes: Lane[], i: number) {
 }
 
 /** The strongest hint bought for a moment: what it read, in one line, and the lane it points to. */
-function HintCard({ p, gate, tier, lanes }: { p: RunPack; gate: number; tier: Tier; lanes: Lane[] }) {
-  const h = tierHint(p, gate, tier, lanes);
+function HintCard({ p, gate, tier, lanes, shakes }: { p: RunPack; gate: number; tier: Tier; lanes: Lane[]; shakes: number[] }) {
+  const h = tierHint(p, gate, tier, lanes, shakes);
   const lane = h.lean;
   const out = h.out;
   return (
@@ -548,11 +550,15 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
   const change = p.bag.startUsd > 0 ? Math.round((s.usd / p.bag.startUsd - 1) * 1000) / 10 : 0;
   const dumpClose = s.gap < 10;
   const ev = s.lastEvent && s.tau - s.lastEvent.at < 2.2 ? s.lastEvent : null;
-  const money = ev ? gateDollars(p, r.step.lanes(), ev.i) : null;
+  const shakeTimes = r.step.shakes().map((x) => realT(p, x));
+  const money = ev ? gateDollars(p, r.step.lanes(), ev.i, shakeTimes) : null;
   const ahead = s.usd - s.theirs;
   const share = s.usd + s.theirs > 0 ? s.usd / (s.usd + s.theirs) : 0.5;
   const hit = s.status === "running" && s.tau - s.hitFx.at < 1.3 ? s.hitFx : null;
   const running = s.status === "running";
+  const shakeList = r.step.shakes();
+  const lastShake = shakeList.length ? shakeList[shakeList.length - 1] : null;
+  const shook = running && lastShake !== null && s.tau - lastShake < 2.6 ? lastShake : null;
   const showTip = s.status === "intro" || (running && s.tau < 4.5 && s.pw < 0 && s.gateIn > 3);
   const bought = s.hintGate >= 0 ? [...s.revealed].sort() : [];
   // only the strongest hint bought is shown: one line, one lane
@@ -657,6 +663,13 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
         </div>
       )}
 
+      {shook !== null && !(ev && money) && (
+        <div key={`s${shook}`} className="pointer-events-none absolute top-[38%] left-1/2 w-max -translate-x-1/2 text-center">
+          <div className="pop font-display float text-[28px] text-dump sm:text-[44px]">SHAKEN OUT</div>
+          <div className="pop float mt-1 text-[14px] font-bold sm:text-[17px]">The Dump caught you and sold your bag to cash</div>
+        </div>
+      )}
+
       {beat && (
         <div key={`${beat}${s.gi}`} className="pointer-events-none absolute top-[21%] left-1/2 w-max -translate-x-1/2 text-center sm:top-[20%]">
           {beat === "coming" ? (
@@ -679,7 +692,7 @@ function Hud({ rt, onPause }: { rt: React.MutableRefObject<Runtime | null>; onPa
 
       {/* bottom: the hint dock. Coins fill each ring; a full ring is a hint you can buy for the moment ahead */}
       <div className="absolute inset-x-0 bottom-11 flex flex-col items-center gap-2 px-3 sm:bottom-14">
-        {top !== null && s.hintGate >= 0 && <HintCard key={`${s.hintGate}-${top}`} p={p} gate={s.hintGate} tier={top} lanes={r.step.lanes().slice(0, s.hintGate)} />}
+        {top !== null && s.hintGate >= 0 && <HintCard key={`${s.hintGate}-${top}`} p={p} gate={s.hintGate} tier={top} lanes={r.step.lanes().slice(0, s.hintGate)} shakes={shakeTimes} />}
         {note && (
           <div key={note.n} className="rise rounded-full bg-ink/90 px-3 py-1.5 text-[12px] font-semibold ring-1 ring-white/15">
             {note.text}

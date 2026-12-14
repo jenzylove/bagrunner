@@ -90,6 +90,7 @@ export function ReadDay({ pack, own = false, train = null, reason, resume = null
         coinUsd: 0,
         caught: false,
         caughtAt: null,
+        shakes: [],
         finalUsd: o.finalUsd,
         coins: 0,
         powerupsUsed: 0,

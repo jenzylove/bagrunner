@@ -19,6 +19,8 @@ export type ScoreEntry = {
   coins?: number;
   finalUsd: number;
   caught: boolean;
+  /** Game seconds the Dump shook the runner out (runs from Dec 14 2026 on). */
+  shakes?: number[];
   right: number;
   beatThem: boolean;
   at: number;
@@ -84,6 +86,7 @@ export async function submitScore(input: { packId: string; timeline: unknown; cl
     coins: checked.coins,
     finalUsd: checked.finalUsd,
     caught: checked.caught,
+    shakes: checked.shakes,
     right: checked.right,
     beatThem: !checked.caught && checked.finalUsd > pack.ghost.final.usd,
     mode,
@@ -107,7 +110,7 @@ export async function submitScore(input: { packId: string; timeline: unknown; cl
   // the crowd, the player's profile and the week's report learn from every verified run
   const key = typeof input.device === "string" && input.device.startsWith("dev-") && validKey(input.device) ? input.device : player;
   const hints = Array.isArray(input.hints) ? input.hints.slice(0, entry.lanes.length).map((h) => (Number.isInteger(h) && h >= -1 && h <= 2 ? (h as number) : -1)) : [];
-  await recordRun({ pack, scoreId: entry.id, lanes: entry.lanes, hints, finalUsd: entry.finalUsd, caught: entry.caught, key, at: entry.at }).catch((e) => console.error("recordRun", e));
+  await recordRun({ pack, scoreId: entry.id, lanes: entry.lanes, hints, finalUsd: entry.finalUsd, caught: entry.caught, shakes: entry.shakes, key, at: entry.at }).catch((e) => console.error("recordRun", e));
   const rank = board.entries.findIndex((e) => e.id === entry.id) + 1;
   return { ok: true as const, entry: publicEntry(entry), claimToken: entry.claimToken, rank: rank || null, board: { plays: board.plays, beatThem: board.beatThem } };
 }

@@ -6,13 +6,12 @@ import { Bloom, ChromaticAberration, EffectComposer, Noise, Vignette } from "@re
 import { BlendFunction } from "postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { priceBefore } from "@/pack/build";
 import type { Lane } from "@/pack/types";
 import { buzz } from "./audio";
 import { GateArchModel, RunnerModel, useCoinMesh } from "./Models";
 import { currentX, LANE_WIDTH, laneX, switchProgress } from "./lanes";
 import { distAt, HAZARD, JUMP_AIR, momentum, realT, RUN_SECONDS } from "./run";
-import { heightAt, HEIGHT_PER_LN, nextGate, smoothLnAt, SPILL, type Runtime, type Status } from "./runtime";
+import { heightAt, HEIGHT_PER_LN, nextGate, roadLnAt, SPILL, type Runtime, type Status } from "./runtime";
 import { tierHint } from "./tiers";
 import { canRenderHalfFloat } from "./webgl";
 
@@ -122,6 +121,15 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
           r.fx.lookBack = 1; // a quick look back at the collapse lurching closer
         }
       }
+      const shakes = r.step.shakes().length;
+      if (shakes > r.shakes) {
+        // shaken out: the Dump reaches you, the bag is sold to cash, and the run goes on
+        r.shakes = shakes;
+        r.sound.caught();
+        buzz([200, 80, 300]);
+        r.fx.shake = 2;
+        r.fx.lookBack = 1;
+      }
       const caught = r.step.caughtAt();
       if (caught !== null) {
         r.status = "caught";
@@ -165,7 +173,7 @@ function Driver({ rt, onStatus }: { rt: RtRef; onStatus: (s: Status) => void }) 
 
     if (r.status === "brief") r.idle += dt * 7; // the title glide
     r.dist = r.status === "brief" ? r.idle : distAt(r.tau);
-    r.hNow = r.status === "brief" ? 0 : HEIGHT_PER_LN * (smoothLnAt(r, realT(p, r.tau)) - Math.log(r.p0));
+    r.hNow = r.status === "brief" ? 0 : HEIGHT_PER_LN * (roadLnAt(r, r.tau) - Math.log(r.p0));
 
     // ---------- camera ----------
     const x = currentX(r.lane, now);
@@ -739,7 +747,7 @@ function HintFX({ rt, i }: { rt: RtRef; i: number }) {
     }
     // the strongest hint bought wins; a hint with no lean lights nothing
     const tier = Math.max(...used) as 0 | 1 | 2;
-    const h = tierHint(r.pack, i, tier, r.step.lanes());
+    const h = tierHint(r.pack, i, tier, r.step.lanes(), r.step.shakes().map((x) => realT(r.pack, x)));
     const lean = h.lean ?? h.out ?? null;
     if (lean === null) {
       grp.visible = false;

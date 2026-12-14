@@ -1,6 +1,6 @@
 // What the data showed just before each moment, and what players did there. Pure, unit tested.
 // A moment's kind uses only the pack's pre gate signals and the price before the gate, never the outcome.
-import { applyLane, bagUsd, gateRights, priceBefore } from "./build";
+import { applyLane, bagUsd, gateRights, priceBefore, shakeOut } from "./build";
 import type { Bag, Gate, HintKind, Lane, RunPack } from "./types";
 
 export type MomentKind =
@@ -105,12 +105,14 @@ export type Call = {
  * Every call a run made, with its moment, whether it was right, and what it was worth:
  * the bag after this call against the bag after the right call, both valued at the price when the next decision came.
  */
-export function callsOf(pack: RunPack, lanes: Lane[], hints: number[] = []): Call[] {
-  const rights = gateRights(pack, lanes);
+export function callsOf(pack: RunPack, lanes: Lane[], hints: number[] = [], shakes: number[] = []): Call[] {
+  const rights = gateRights(pack, lanes, shakes);
   const start = pack.bag.startUsd || 1;
   let bag: Bag = { tokens: pack.bag.tokens, cash: pack.bag.cash };
+  let s = 0;
   return lanes.map((lane, i) => {
     const g = pack.gates[i];
+    for (; s < shakes.length && shakes[s] < g.t; s++) bag = shakeOut(bag, pack, shakes[s]);
     const after = applyLane(bag, lane, g.price, pack.pool.reserveUsd, pack.rules);
     let impactPct = 0;
     if (!rights[i]) {

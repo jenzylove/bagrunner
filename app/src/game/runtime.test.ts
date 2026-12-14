@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { RunPack } from "@/pack/types";
-import { realT, RUN_SECONDS } from "./run";
-import { createRuntime, HEIGHT_PER_LN, smoothLnAt } from "./runtime";
+import { RUN_SECONDS } from "./run";
+import { createRuntime, HEIGHT_PER_LN, roadLnAt } from "./runtime";
 import type { Sound } from "./audio";
 
 const dir = path.join(__dirname, "../../public/packs");
@@ -13,7 +13,7 @@ const packs: RunPack[] = readdirSync(dir)
 
 const heights = (pack: RunPack) => {
   const rt = createRuntime(pack, {} as Sound);
-  return (tau: number) => HEIGHT_PER_LN * (smoothLnAt(rt, realT(pack, tau)) - Math.log(rt.p0));
+  return (tau: number) => HEIGHT_PER_LN * (roadLnAt(rt, tau) - Math.log(rt.p0));
 };
 
 describe("road height", () => {

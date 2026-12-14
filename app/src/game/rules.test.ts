@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { Lane, RunPack } from "@/pack/types";
 import { verifyScore } from "@/pack/verdict";
 import { gateRights, simulate } from "@/pack/build";
-import { courseFor, HIT_STREAK, JUMP, jumpable, outcome, tauOf, timelineFromLanes, walk, type Timeline } from "./run";
+import { callsOf } from "@/pack/moments";
+import { courseFor, HIT_STREAK, JUMP, jumpable, outcome, realT, tauOf, timelineFromLanes, walk, type Timeline } from "./run";
 import { tierHint, TIER_COST } from "./tiers";
 
 const dir = path.join(__dirname, "../../public/packs");
@@ -31,15 +32,15 @@ describe.runIf(packs.length > 0)("jump, hits and hints", () => {
     expect(jumpable("debris") && jumpable("crack") && jumpable("pothole") && !jumpable("coin")).toBe(true);
   });
 
-  it("three hits close together and the Dump catches you", () => {
+  it("three hits close together and the Dump shakes you out", () => {
     const p = packs[0];
     // walk into every hazard from the start: a streak should end the run early
     const items = courseFor(p).filter((x) => x.kind !== "coin");
     const tl: Timeline = [];
     for (const it of items.slice(0, 6)) tl.push([Math.max(0.01, it.tau - 0.3), it.lane]);
-    const w = walk(p, tl.sort((a, b) => a[0] - b[0]));
+    const w = walk(p, tl.sort((a, b) => a[0] - b[0]), undefined, "trenches");
     const firstThree = items.slice(0, HIT_STREAK.count);
-    if (firstThree[HIT_STREAK.count - 1].tau - firstThree[0].tau <= HIT_STREAK.within) expect(w.caughtAt).not.toBeNull();
+    if (firstThree[HIT_STREAK.count - 1].tau - firstThree[0].tau <= HIT_STREAK.within) expect(w.shakes.length).toBeGreaterThan(0);
   });
 
   it("the server accepts jumps in a timeline and replays the same bag", () => {
@@ -125,8 +126,10 @@ describe.runIf(packs.length > 0)("calls are judged on what the bag can do", () =
       const lanes = p.gates.map((_, i) => ([0, -1, 1] as Lane[])[i % 3]);
       const tl: Timeline = timelineFromLanes(p, lanes);
       const o = outcome(p, tl);
-      expect(o.correct).toEqual(gateRights(p, o.lanes));
-      expect(simulate(p, o.lanes).correct.slice(0, o.correct.length)).toEqual(o.correct);
+      const shakes = o.shakes.map((x) => realT(p, x));
+      expect(o.correct).toEqual(gateRights(p, o.lanes, shakes));
+      expect(callsOf(p, o.lanes, [], shakes).map((c) => c.right)).toEqual(o.correct);
+      if (!shakes.length) expect(simulate(p, o.lanes).correct.slice(0, o.correct.length)).toEqual(o.correct);
     }
   });
 });

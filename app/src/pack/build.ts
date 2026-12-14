@@ -269,11 +269,33 @@ export function effectiveLane(bag: Bag, lane: Lane, price: number): Lane {
 /** Right call: the lane leaves the bag where the best lane would, given what the bag holds now. */
 export const rightCall = (bag: Bag, lane: Lane, best: Lane, price: number) => effectiveLane(bag, lane, price) === effectiveLane(bag, best, price);
 
-/** Right or wrong for every played gate, walking the bag so each call is judged on what it could actually do. */
-export function gateRights(pack: Pick<RunPack, "bag" | "gates" | "pool" | "rules">, lanes: Lane[]): boolean[] {
+/** The Dump's shake out: the whole bag sold to cash at real time t. */
+export function shakeOut(bag: Bag, pack: Pick<RunPack, "prices" | "pool" | "rules">, t: number): Bag {
+  return applyLane(bag, -1, priceBefore(pack.prices, t), pack.pool.reserveUsd, { ...pack.rules, sellFraction: 1 });
+}
+
+/** The bag just before gate i, after the calls before it and any shake outs (real times) before it. */
+export function bagAt(pack: Pick<RunPack, "bag" | "gates" | "pool" | "rules"> & Partial<Pick<RunPack, "prices">>, i: number, lanes: Lane[], shakes: number[] = []): Bag {
   let bag: Bag = { tokens: pack.bag.tokens, cash: pack.bag.cash };
+  let s = 0;
+  for (let k = 0; k <= i && k < pack.gates.length; k++) {
+    for (; s < shakes.length && shakes[s] < pack.gates[k].t; s++) if (pack.prices) bag = shakeOut(bag, pack as Pick<RunPack, "prices" | "pool" | "rules">, shakes[s]);
+    if (k === i) break;
+    bag = applyLane(bag, (lanes[k] ?? 0) as Lane, pack.gates[k].price, pack.pool.reserveUsd, pack.rules);
+  }
+  return bag;
+}
+
+/**
+ * Right or wrong for every played gate, walking the bag so each call is judged on what it could actually do.
+ * `shakes` are the real times the Dump shook the runner out; each sells the bag before any later gate.
+ */
+export function gateRights(pack: Pick<RunPack, "bag" | "gates" | "pool" | "rules"> & Partial<Pick<RunPack, "prices">>, lanes: Lane[], shakes: number[] = []): boolean[] {
+  let bag: Bag = { tokens: pack.bag.tokens, cash: pack.bag.cash };
+  let s = 0;
   return lanes.map((l, i) => {
     const g = pack.gates[i];
+    for (; s < shakes.length && shakes[s] < g.t; s++) if (pack.prices) bag = shakeOut(bag, pack as Pick<RunPack, "prices" | "pool" | "rules">, shakes[s]);
     const lane = (l ?? 0) as Lane;
     const right = rightCall(bag, lane, g.best, g.price);
     bag = applyLane(bag, lane, g.price, pack.pool.reserveUsd, pack.rules);
